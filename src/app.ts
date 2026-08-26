@@ -1,0 +1,79 @@
+import 'reflect-metadata';
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import { env } from './config';
+import { CONSTANTS } from './config/constants';
+import { errorHandler } from './shared/errors';
+import { requestIdMiddleware } from './presentation/middleware/requestId.middleware';
+import { sanitizeMiddleware } from './presentation/middleware/sanitize.middleware';
+import { healthRouter } from './presentation/routes/health.routes';
+import { v1Router } from './presentation/routes/v1';
+import { logger } from './shared/logger/Logger';
+
+/**
+ * Creates and configures the Express application.
+ * Separated from server.ts to allow testing without starting the HTTP server.
+ */
+export function createApp(): express.Application {
+  const app = express();
+
+  // ─── 1. Request tracking (must be first for correlation ID) ────────────────
+  app.use(requestIdMiddleware);
+
+  // ─── 2. Security middleware ────────────────────────────────────────────────
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: env.CORS_ORIGIN.split(',').map((o) => o.trim()),
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+    }),
+  );
+
+  // ─── 3. Body parsing & NoSQL sanitization ──────────────────────────────────
+  app.use(express.json({ limit: '10mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+  app.use(sanitizeMiddleware);
+
+  // ─── 4. Request logging ────────────────────────────────────────────────────
+  if (env.NODE_ENV !== 'test') {
+    app.use((req, res, next) => {
+      const start = Date.now();
+      res.on('finish', () => {
+        const duration = Date.now() - start;
+        logger.info(
+          {
+            requestId: req.headers['x-request-id'],
+            method: req.method,
+            path: req.path,
+            statusCode: res.statusCode,
+            duration: `${duration}ms`,
+          },
+          `${req.method} ${req.path} ${res.statusCode} ${duration}ms`,
+        );
+      });
+      next();
+    });
+  }
+
+  // ─── 5. Routes ─────────────────────────────────────────────────────────────
+  app.use(healthRouter);
+  app.use(CONSTANTS.API_PREFIX, v1Router);
+
+  // ─── 6. 404 handler ────────────────────────────────────────────────────────
+  app.use((_req, res) => {
+    res.status(404).json({
+      success: false,
+      data: null,
+      message: 'Route not found',
+      errors: [{ field: null, message: 'The requested route does not exist', code: 'NOT_FOUND' }],
+    });
+  });
+
+  // ─── 7. Global error handler ───────────────────────────────────────────────
+  app.use(errorHandler);
+
+  return app;
+}

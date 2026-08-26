@@ -1,0 +1,88 @@
+import 'reflect-metadata';
+import { z } from 'zod';
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+/**
+ * Environment configuration schema.
+ * Validates all required environment variables at startup using Zod.
+ * Fails fast if any required variable is missing or invalid.
+ */
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'staging', 'production', 'test']).default('development'),
+
+  // Server
+  PORT: z.coerce.number().default(3000),
+  HOST: z.string().default('0.0.0.0'),
+
+  // MongoDB
+  MONGODB_URI: z.string().url().default('mongodb://localhost:27017/shopnex'),
+
+  // JWT
+  JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
+  JWT_ACCESS_EXPIRY: z.string().default('15m'),
+  JWT_REFRESH_EXPIRY: z.string().default('7d'),
+
+  // Redis
+  REDIS_HOST: z.string().default('localhost'),
+  REDIS_PORT: z.coerce.number().default(6379),
+  REDIS_PASSWORD: z.string().optional().default(''),
+
+  // Stripe
+  STRIPE_SECRET_KEY: z.string().default(''),
+  STRIPE_WEBHOOK_SECRET: z.string().default(''),
+
+  // Email (SMTP)
+  SMTP_HOST: z.string().default('smtp.mailtrap.io'),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  EMAIL_FROM: z.string().email().default('noreply@shopnex.com'),
+
+  // Cloudinary
+  CLOUDINARY_CLOUD_NAME: z.string().default(''),
+  CLOUDINARY_API_KEY: z.string().default(''),
+  CLOUDINARY_API_SECRET: z.string().default(''),
+
+  // Rate Limiting
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().default(900000),
+  RATE_LIMIT_MAX_REQUESTS: z.coerce.number().default(100),
+
+  // Logging
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+
+  // CORS
+  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+
+  // App
+  APP_NAME: z.string().default('ShopNex API'),
+  APP_URL: z.string().default('http://localhost:3000'),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/**
+ * Parse and validate environment variables.
+ * Throws a descriptive error if validation fails.
+ */
+function loadEnv(): Env {
+  const result = envSchema.safeParse(process.env);
+
+  if (!result.success) {
+    const formatted = result.error.format();
+    const errors = Object.entries(formatted)
+      .filter(([key]) => key !== '_errors')
+      .map(([key, value]) => {
+        const msgs = (value as { _errors: string[] })._errors;
+        return `  ${key}: ${msgs.join(', ')}`;
+      })
+      .join('\n');
+
+    throw new Error(`❌ Environment validation failed:\n${errors}`);
+  }
+
+  return result.data;
+}
+
+export const env = loadEnv();
