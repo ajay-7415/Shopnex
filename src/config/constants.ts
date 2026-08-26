@@ -1,3 +1,5 @@
+import { UserRole } from '../domain/enums/UserRole';
+
 /**
  * Application-wide constants.
  * Centralized configuration values that don't change per environment.
@@ -29,11 +31,7 @@ export const CONSTANTS = {
   } as const,
 
   /** User roles */
-  ROLES: {
-    USER: 'user',
-    ADMIN: 'admin',
-    SUPER_ADMIN: 'super_admin',
-  } as const,
+  ROLES: UserRole,
 
   /** Order statuses */
   ORDER_STATUS: {

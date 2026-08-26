@@ -1,17 +1,9 @@
 import { Router } from 'express';
+import { authRouter } from './auth.routes';
 
 const v1Router = Router();
 
-/**
- * API v1 router.
- * All feature routes will be mounted here as they are built.
- *
- * Phase 3+: auth, users, products, categories, cart, orders, etc.
- */
-
-// Placeholder — routes added in subsequent phases
-// v1Router.use('/auth', authRoutes);
-// v1Router.use('/users', userRoutes);
-// v1Router.use('/products', productRoutes);
+// Mount feature routers
+v1Router.use('/auth', authRouter);
 
 export { v1Router };

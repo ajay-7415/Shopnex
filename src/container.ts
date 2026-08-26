@@ -1,21 +1,12 @@
 import 'reflect-metadata';
 import { container } from 'tsyringe';
+import { UserRepository } from './infrastructure/database/repositories/UserRepository';
+import { AuthService } from './application/services/AuthService';
 
-/**
- * Dependency Injection container setup.
- * Registers all services, repositories, and providers.
- * Services are resolved via constructor injection using tsyringe decorators.
- *
- * Usage in services: @injectable() and @inject("TokenName")
- * Usage in controllers: container.resolve(ServiceClass)
- *
- * Registrations are added as modules are built (Phase 3+).
- */
+// ─── Register Repositories ───────────────────────────────────────────────────
+container.register('UserRepository', { useClass: UserRepository });
 
-// ─── Register config tokens ─────────────────────────────────────────────────
-// These will be populated as we add modules:
-// container.register('UserRepository', { useClass: UserRepository });
-// container.register('AuthService', { useClass: AuthService });
-// etc.
+// ─── Register Services ───────────────────────────────────────────────────────
+container.register(AuthService, { useClass: AuthService });
 
 export { container };

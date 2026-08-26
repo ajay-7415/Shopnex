@@ -1,0 +1,75 @@
+import { Router } from 'express';
+import { container } from 'tsyringe';
+import { AuthController } from '../../controllers/AuthController';
+import { validate } from '../../middleware/validate.middleware';
+import { authenticate } from '../../middleware/auth.middleware';
+import { authRateLimiter } from '../../middleware/rateLimiter.middleware';
+import {
+  registerSchema,
+  loginSchema,
+  refreshTokenSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  changePasswordSchema,
+} from '../../validators/auth.validator';
+import { asyncHandler } from '../../../shared/utils';
+
+const authRouter = Router();
+
+const getController = () => container.resolve(AuthController);
+
+// Public routes
+authRouter.post(
+  '/register',
+  authRateLimiter,
+  validate(registerSchema),
+  asyncHandler((req, res) => getController().register(req, res)),
+);
+
+authRouter.post(
+  '/login',
+  authRateLimiter,
+  validate(loginSchema),
+  asyncHandler((req, res) => getController().login(req, res)),
+);
+
+authRouter.post(
+  '/refresh',
+  validate(refreshTokenSchema),
+  asyncHandler((req, res) => getController().refreshToken(req, res)),
+);
+
+authRouter.post(
+  '/forgot-password',
+  authRateLimiter,
+  validate(forgotPasswordSchema),
+  asyncHandler((req, res) => getController().forgotPassword(req, res)),
+);
+
+authRouter.post(
+  '/reset-password',
+  validate(resetPasswordSchema),
+  asyncHandler((req, res) => getController().resetPassword(req, res)),
+);
+
+// Protected routes
+authRouter.get(
+  '/me',
+  authenticate,
+  asyncHandler((req, res) => getController().getMe(req, res)),
+);
+
+authRouter.post(
+  '/logout',
+  authenticate,
+  asyncHandler((req, res) => getController().logout(req, res)),
+);
+
+authRouter.post(
+  '/change-password',
+  authenticate,
+  validate(changePasswordSchema),
+  asyncHandler((req, res) => getController().changePassword(req, res)),
+);
+
+export { authRouter };
