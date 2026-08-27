@@ -1,5 +1,6 @@
-import { IUser } from '../../domain/entities/User';
+import { IUser, IUserAddress } from '../../domain/entities/User';
 import { UserRole } from '../../domain/enums/UserRole';
+import { PaginationQuery } from '../../shared/utils/pagination';
 
 export interface CreateUserData {
   email: string;
@@ -24,13 +25,29 @@ export interface UpdateUserData {
   lockUntil?: Date | null;
 }
 
+export interface UserQueryFilters {
+  role?: UserRole;
+  isActive?: boolean;
+  search?: string;
+}
+
+export interface PaginatedUsersResult {
+  users: IUser[];
+  total: number;
+}
+
 export interface IUserRepository {
   findById(id: string): Promise<IUser | null>;
   findByEmail(email: string): Promise<IUser | null>;
   findByResetToken(token: string): Promise<IUser | null>;
+  findWithPagination(filters: UserQueryFilters, pagination: PaginationQuery): Promise<PaginatedUsersResult>;
   create(data: CreateUserData): Promise<IUser>;
   update(id: string, data: UpdateUserData): Promise<IUser | null>;
   delete(id: string): Promise<boolean>;
+  addAddress(userId: string, address: Omit<IUserAddress, 'id'>): Promise<IUserAddress[] | null>;
+  updateAddress(userId: string, addressId: string, address: Partial<IUserAddress>): Promise<IUserAddress[] | null>;
+  deleteAddress(userId: string, addressId: string): Promise<IUserAddress[] | null>;
+  setDefaultAddress(userId: string, addressId: string): Promise<IUserAddress[] | null>;
   incrementLoginAttempts(id: string): Promise<void>;
   resetLoginAttempts(id: string): Promise<void>;
 }
