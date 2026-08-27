@@ -1,0 +1,223 @@
+import { injectable, inject } from 'tsyringe';
+import { ICategoryRepository } from '../interfaces/ICategoryRepository';
+import { ICategory } from '../../domain/entities/Category';
+import {
+  CreateCategoryDto,
+  UpdateCategoryDto,
+  CategoryQueryDto,
+  CategoryTreeDto,
+} from '../dtos/category.dto';
+import { NotFoundError, ConflictError, ValidationError } from '../../shared/errors';
+import { toSlug } from '../../shared/utils/slugify';
+import { parsePagination, buildPaginationMeta } from '../../shared/utils/pagination';
+
+@injectable()
+export class CategoryService {
+  constructor(
+    @inject('ICategoryRepository')
+    private readonly categoryRepository: ICategoryRepository
+  ) {}
+
+  async createCategory(dto: CreateCategoryDto): Promise<ICategory> {
+    let slug = dto.slug ? toSlug(dto.slug) : toSlug(dto.name);
+    if (!slug) {
+      slug = `cat-${Date.now()}`;
+    }
+
+    const exists = await this.categoryRepository.existsBySlug(slug);
+    if (exists) {
+      if (dto.slug) {
+        throw new ConflictError(`Category with slug '${slug}' already exists`);
+      }
+      slug = `${slug}-${Math.random().toString(36).substring(2, 7)}`;
+    }
+
+    let level = 0;
+    let parentId: string | null = null;
+
+    if (dto.parentId) {
+      const parent = await this.categoryRepository.findById(dto.parentId);
+      if (!parent) {
+        throw new NotFoundError('Parent category');
+      }
+      level = parent.level + 1;
+      parentId = parent.id;
+    }
+
+    return this.categoryRepository.create({
+      name: dto.name,
+      slug,
+      description: dto.description,
+      image: dto.image,
+      parentId,
+      level,
+      displayOrder: dto.displayOrder ?? 0,
+      isActive: dto.isActive ?? true,
+    });
+  }
+
+  async getCategoryById(id: string): Promise<ICategory> {
+    const category = await this.categoryRepository.findById(id);
+    if (!category) {
+      throw new NotFoundError('Category');
+    }
+    return category;
+  }
+
+  async getCategoryBySlug(slug: string): Promise<ICategory> {
+    const category = await this.categoryRepository.findBySlug(slug);
+    if (!category) {
+      throw new NotFoundError('Category');
+    }
+    return category;
+  }
+
+  async listCategories(query: CategoryQueryDto) {
+    const pagination = parsePagination({ page: query.page, limit: query.limit });
+    const { categories, total } = await this.categoryRepository.findAll({
+      ...query,
+      page: pagination.page,
+      limit: pagination.limit,
+    });
+
+    return {
+      categories,
+      meta: buildPaginationMeta(pagination.page, pagination.limit, total),
+    };
+  }
+
+  async getCategoryTree(onlyActive = true): Promise<CategoryTreeDto[]> {
+    const filter = onlyActive ? { isActive: true } : {};
+    const allCategories = await this.categoryRepository.findAllRaw(filter);
+
+    const categoryMap = new Map<string, CategoryTreeDto>();
+    const roots: CategoryTreeDto[] = [];
+
+    // Initialize map
+    for (const cat of allCategories) {
+      categoryMap.set(cat.id, {
+        id: cat.id,
+        name: cat.name,
+        slug: cat.slug,
+        description: cat.description,
+        image: cat.image,
+        parentId: cat.parentId,
+        level: cat.level,
+        isActive: cat.isActive,
+        displayOrder: cat.displayOrder,
+        productCount: cat.productCount ?? 0,
+        children: [],
+        createdAt: cat.createdAt,
+        updatedAt: cat.updatedAt,
+      });
+    }
+
+    // Build hierarchy
+    for (const cat of allCategories) {
+      const node = categoryMap.get(cat.id)!;
+      if (cat.parentId && categoryMap.has(cat.parentId)) {
+        categoryMap.get(cat.parentId)!.children.push(node);
+      } else {
+        roots.push(node);
+      }
+    }
+
+    // Sort nodes by displayOrder
+    const sortNodes = (nodes: CategoryTreeDto[]) => {
+      nodes.sort((a, b) => a.displayOrder - b.displayOrder);
+      for (const node of nodes) {
+        if (node.children.length > 0) {
+          sortNodes(node.children);
+        }
+      }
+    };
+
+    sortNodes(roots);
+    return roots;
+  }
+
+  async updateCategory(id: string, dto: UpdateCategoryDto): Promise<ICategory> {
+    const category = await this.getCategoryById(id);
+
+    const updates: Partial<ICategory> = {};
+
+    if (dto.name !== undefined) updates.name = dto.name;
+    if (dto.description !== undefined) updates.description = dto.description;
+    if (dto.image !== undefined) updates.image = dto.image;
+    if (dto.displayOrder !== undefined) updates.displayOrder = dto.displayOrder;
+    if (dto.isActive !== undefined) updates.isActive = dto.isActive;
+
+    if (dto.slug !== undefined) {
+      const newSlug = toSlug(dto.slug);
+      if (newSlug !== category.slug) {
+        const exists = await this.categoryRepository.existsBySlug(newSlug, id);
+        if (exists) {
+          throw new ConflictError(`Category with slug '${newSlug}' already exists`);
+        }
+        updates.slug = newSlug;
+      }
+    }
+
+    if (dto.parentId !== undefined) {
+      if (dto.parentId === id) {
+        throw new ValidationError('A category cannot be its own parent');
+      }
+
+      if (dto.parentId === null) {
+        updates.parentId = null;
+        updates.level = 0;
+      } else {
+        const parent = await this.categoryRepository.findById(dto.parentId);
+        if (!parent) {
+          throw new NotFoundError('Parent category');
+        }
+
+        // Check cycle: ensure new parent is not a descendant of current category
+        const isDescendant = await this.isDescendantOf(dto.parentId, id);
+        if (isDescendant) {
+          throw new ValidationError('Cannot set parent to a descendant category');
+        }
+
+        updates.parentId = parent.id;
+        updates.level = parent.level + 1;
+      }
+    }
+
+    const updated = await this.categoryRepository.update(id, updates);
+    if (!updated) {
+      throw new NotFoundError('Category');
+    }
+
+    if (updates.level !== undefined && updates.level !== category.level) {
+      await this.categoryRepository.updateChildrenLevel(id, updates.level);
+    }
+
+    return updated;
+  }
+
+  async deleteCategory(id: string): Promise<void> {
+    const category = await this.getCategoryById(id);
+
+    // Reassign children to category's parent
+    await this.categoryRepository.updateChildrenParent(id, category.parentId || null);
+
+    const deleted = await this.categoryRepository.delete(id);
+    if (!deleted) {
+      throw new NotFoundError('Category');
+    }
+  }
+
+  private async isDescendantOf(targetId: string, ancestorId: string): Promise<boolean> {
+    let currentId: string | null = targetId;
+
+    while (currentId) {
+      if (currentId === ancestorId) {
+        return true;
+      }
+      const parent: ICategory | null = await this.categoryRepository.findById(currentId);
+      currentId = parent?.parentId || null;
+    }
+
+    return false;
+  }
+}
