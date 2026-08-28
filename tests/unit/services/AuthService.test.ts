@@ -3,9 +3,16 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { AuthService } from '../../../src/application/services/AuthService';
 import { IUserRepository } from '../../../src/application/interfaces/IUserRepository';
-import { ConflictError, AuthenticationError, ValidationError, NotFoundError } from '../../../src/shared/errors';
 import { UserRole } from '../../../src/domain/enums/UserRole';
+import {
+  AuthenticationError,
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from '../../../src/shared/errors';
 import { IUser } from '../../../src/domain/entities/User';
+
+jest.setTimeout(30000);
 
 describe('AuthService (Unit Tests)', () => {
   let authService: AuthService;
@@ -231,7 +238,7 @@ describe('AuthService (Unit Tests)', () => {
 
   describe('changePassword', () => {
     it('should change password when current password matches', async () => {
-      const currentHashed = await bcrypt.hash('OldPassword123!', 10);
+      const currentHashed = await bcrypt.hash('OldPassword123!', 1);
       mockUserRepo.findById.mockResolvedValue({ ...mockUser, password: currentHashed });
 
       await expect(
@@ -245,7 +252,7 @@ describe('AuthService (Unit Tests)', () => {
     });
 
     it('should throw AuthenticationError when current password is wrong', async () => {
-      const currentHashed = await bcrypt.hash('CorrectOldPassword123!', 10);
+      const currentHashed = await bcrypt.hash('CorrectOldPassword123!', 1);
       mockUserRepo.findById.mockResolvedValue({ ...mockUser, password: currentHashed });
 
       await expect(

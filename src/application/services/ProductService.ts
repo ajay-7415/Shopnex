@@ -1,0 +1,220 @@
+import { injectable, inject } from 'tsyringe';
+import { IProductRepository } from '../interfaces/IProductRepository';
+import { ICategoryRepository } from '../interfaces/ICategoryRepository';
+import { IProduct, IProductVariant } from '../../domain/entities/Product';
+import { ProductStatus } from '../../domain/enums/ProductStatus';
+import {
+  CreateProductDto,
+  UpdateProductDto,
+  ProductQueryDto,
+  UpdateStockDto,
+} from '../dtos/product.dto';
+import { NotFoundError, ConflictError } from '../../shared/errors';
+import { toSlug } from '../../shared/utils/slugify';
+import { parsePagination, buildPaginationMeta } from '../../shared/utils/pagination';
+
+@injectable()
+export class ProductService {
+  constructor(
+    @inject('IProductRepository')
+    private readonly productRepository: IProductRepository,
+    @inject('ICategoryRepository')
+    private readonly categoryRepository: ICategoryRepository
+  ) {}
+
+  async createProduct(dto: CreateProductDto): Promise<IProduct> {
+    if (dto.categoryId) {
+      const category = await this.categoryRepository.findById(dto.categoryId);
+      if (!category) {
+        throw new NotFoundError('Category');
+      }
+    }
+
+    let slug = dto.slug ? toSlug(dto.slug) : toSlug(dto.name);
+    if (!slug) {
+      slug = `prod-${Date.now()}`;
+    }
+
+    const slugExists = await this.productRepository.existsBySlug(slug);
+    if (slugExists) {
+      if (dto.slug) {
+        throw new ConflictError(`Product with slug '${slug}' already exists`);
+      }
+      slug = `${slug}-${Math.random().toString(36).substring(2, 7)}`;
+    }
+
+    let sku = dto.sku ? dto.sku.trim().toUpperCase() : `SKU-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
+    const skuExists = await this.productRepository.existsBySku(sku);
+    if (skuExists) {
+      if (dto.sku) {
+        throw new ConflictError(`Product with SKU '${sku}' already exists`);
+      }
+      sku = `${sku}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
+    }
+
+    const variants: IProductVariant[] = (dto.variants || []).map((v, i) => ({
+      sku: v.sku ? v.sku.trim().toUpperCase() : `${sku}-V${i + 1}`,
+      name: v.name,
+      price: v.price,
+      compareAtPrice: v.compareAtPrice,
+      stock: v.stock,
+      attributes: v.attributes || {},
+      image: v.image,
+    }));
+
+    let totalStock = dto.stock ?? 0;
+    if (variants.length > 0 && dto.stock === undefined) {
+      totalStock = variants.reduce((acc, curr) => acc + curr.stock, 0);
+    }
+
+    const status = dto.status || (totalStock > 0 ? ProductStatus.PUBLISHED : ProductStatus.OUT_OF_STOCK);
+
+    return this.productRepository.create({
+      name: dto.name,
+      slug,
+      sku,
+      description: dto.description,
+      shortDescription: dto.shortDescription,
+      price: dto.price,
+      compareAtPrice: dto.compareAtPrice,
+      costPrice: dto.costPrice,
+      stock: totalStock,
+      lowStockThreshold: dto.lowStockThreshold ?? 5,
+      status,
+      categoryId: dto.categoryId || null,
+      tags: dto.tags || [],
+      images: dto.images || [],
+      variants,
+      attributes: dto.attributes || {},
+      isFeatured: dto.isFeatured ?? false,
+      isActive: dto.isActive ?? true,
+      averageRating: 0,
+      reviewCount: 0,
+    });
+  }
+
+  async getProductById(id: string): Promise<IProduct> {
+    const product = await this.productRepository.findById(id);
+    if (!product) {
+      throw new NotFoundError('Product');
+    }
+    return product;
+  }
+
+  async getProductBySlug(slug: string): Promise<IProduct> {
+    const product = await this.productRepository.findBySlug(slug);
+    if (!product) {
+      throw new NotFoundError('Product');
+    }
+    return product;
+  }
+
+  async listProducts(query: ProductQueryDto) {
+    const pagination = parsePagination({ page: query.page, limit: query.limit });
+    const { products, total } = await this.productRepository.findAll({
+      ...query,
+      page: pagination.page,
+      limit: pagination.limit,
+    });
+
+    return {
+      products,
+      meta: buildPaginationMeta(pagination.page, pagination.limit, total),
+    };
+  }
+
+  async getFeaturedProducts(limit = 10): Promise<IProduct[]> {
+    return this.productRepository.findFeatured(limit);
+  }
+
+  async updateProduct(id: string, dto: UpdateProductDto): Promise<IProduct> {
+    const product = await this.getProductById(id);
+
+    const updates: Partial<IProduct> = {};
+
+    if (dto.categoryId !== undefined) {
+      if (dto.categoryId !== null) {
+        const category = await this.categoryRepository.findById(dto.categoryId);
+        if (!category) {
+          throw new NotFoundError('Category');
+        }
+        updates.categoryId = dto.categoryId;
+      } else {
+        updates.categoryId = null;
+      }
+    }
+
+    if (dto.name !== undefined) updates.name = dto.name;
+    if (dto.description !== undefined) updates.description = dto.description;
+    if (dto.shortDescription !== undefined) updates.shortDescription = dto.shortDescription;
+    if (dto.price !== undefined) updates.price = dto.price;
+    if (dto.compareAtPrice !== undefined) updates.compareAtPrice = dto.compareAtPrice;
+    if (dto.costPrice !== undefined) updates.costPrice = dto.costPrice;
+    if (dto.stock !== undefined) updates.stock = dto.stock;
+    if (dto.lowStockThreshold !== undefined) updates.lowStockThreshold = dto.lowStockThreshold;
+    if (dto.status !== undefined) updates.status = dto.status;
+    if (dto.tags !== undefined) updates.tags = dto.tags;
+    if (dto.images !== undefined) updates.images = dto.images;
+    if (dto.attributes !== undefined) updates.attributes = dto.attributes;
+    if (dto.isFeatured !== undefined) updates.isFeatured = dto.isFeatured;
+    if (dto.isActive !== undefined) updates.isActive = dto.isActive;
+
+    if (dto.slug !== undefined) {
+      const newSlug = toSlug(dto.slug);
+      if (newSlug !== product.slug) {
+        const exists = await this.productRepository.existsBySlug(newSlug, id);
+        if (exists) {
+          throw new ConflictError(`Product with slug '${newSlug}' already exists`);
+        }
+        updates.slug = newSlug;
+      }
+    }
+
+    if (dto.sku !== undefined) {
+      const newSku = dto.sku.trim().toUpperCase();
+      if (newSku !== product.sku) {
+        const exists = await this.productRepository.existsBySku(newSku, id);
+        if (exists) {
+          throw new ConflictError(`Product with SKU '${newSku}' already exists`);
+        }
+        updates.sku = newSku;
+      }
+    }
+
+    if (dto.variants !== undefined) {
+      updates.variants = dto.variants.map((v, i) => ({
+        id: v.id,
+        sku: v.sku ? v.sku.trim().toUpperCase() : `${updates.sku || product.sku}-V${i + 1}`,
+        name: v.name || `Variant ${i + 1}`,
+        price: v.price ?? product.price,
+        compareAtPrice: v.compareAtPrice,
+        stock: v.stock ?? 0,
+        attributes: v.attributes || {},
+        image: v.image,
+      }));
+    }
+
+    const updated = await this.productRepository.update(id, updates);
+    if (!updated) {
+      throw new NotFoundError('Product');
+    }
+    return updated;
+  }
+
+  async deleteProduct(id: string): Promise<void> {
+    await this.getProductById(id);
+    const deleted = await this.productRepository.delete(id);
+    if (!deleted) {
+      throw new NotFoundError('Product');
+    }
+  }
+
+  async updateStock(id: string, dto: UpdateStockDto): Promise<IProduct> {
+    await this.getProductById(id);
+    const updated = await this.productRepository.updateStock(id, dto.stock, dto.variantId);
+    if (!updated) {
+      throw new NotFoundError('Product');
+    }
+    return updated;
+  }
+}

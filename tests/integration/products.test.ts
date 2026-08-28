@@ -1,0 +1,216 @@
+import request from 'supertest';
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import { createApp } from '../../src/app';
+import { container } from '../../src/container';
+import { IProductRepository } from '../../src/application/interfaces/IProductRepository';
+import { ICategoryRepository } from '../../src/application/interfaces/ICategoryRepository';
+import { UserRole } from '../../src/domain/enums/UserRole';
+import { IProduct } from '../../src/domain/entities/Product';
+import { ProductStatus } from '../../src/domain/enums/ProductStatus';
+import { env } from '../../src/config/env';
+
+describe('Product Endpoints (Integration Tests)', () => {
+  let app: express.Application;
+  let mockProductRepo: jest.Mocked<IProductRepository>;
+  let mockCategoryRepo: jest.Mocked<ICategoryRepository>;
+
+  const mockProduct: IProduct = {
+    id: '507f1f77bcf86cd799439001',
+    name: 'Mechanical Gaming Keyboard',
+    slug: 'mechanical-gaming-keyboard',
+    sku: 'SKU-KEYBOARD-RGB',
+    description: 'RGB Mechanical Keyboard',
+    shortDescription: 'Gaming Keyboard',
+    price: 129.99,
+    compareAtPrice: 149.99,
+    costPrice: 60.0,
+    stock: 25,
+    lowStockThreshold: 5,
+    status: ProductStatus.PUBLISHED,
+    categoryId: '507f1f77bcf86cd799439099',
+    tags: ['gaming', 'keyboard', 'rgb'],
+    images: ['https://example.com/keyboard.jpg'],
+    variants: [],
+    attributes: { switch: 'Cherry MX Red' },
+    averageRating: 4.9,
+    reviewCount: 45,
+    isFeatured: true,
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  const customerToken = jwt.sign(
+    { id: '507f1f77bcf86cd799439011', email: 'customer@example.com', role: UserRole.CUSTOMER },
+    env.JWT_SECRET,
+    { expiresIn: '15m' }
+  );
+
+  const adminToken = jwt.sign(
+    { id: '507f1f77bcf86cd799439022', email: 'admin@example.com', role: UserRole.ADMIN },
+    env.JWT_SECRET,
+    { expiresIn: '15m' }
+  );
+
+  beforeAll(() => {
+    mockProductRepo = {
+      create: jest.fn(),
+      findById: jest.fn(),
+      findBySlug: jest.fn(),
+      findBySku: jest.fn(),
+      findAll: jest.fn(),
+      findFeatured: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      updateStock: jest.fn(),
+      existsBySlug: jest.fn(),
+      existsBySku: jest.fn(),
+    };
+
+    mockCategoryRepo = {
+      create: jest.fn(),
+      findById: jest.fn(),
+      findBySlug: jest.fn(),
+      findAll: jest.fn(),
+      findAllRaw: jest.fn(),
+      findChildren: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      existsBySlug: jest.fn(),
+      updateChildrenParent: jest.fn(),
+      updateChildrenLevel: jest.fn(),
+    };
+
+    container.registerInstance('IProductRepository', mockProductRepo);
+    container.registerInstance('ICategoryRepository', mockCategoryRepo);
+    app = createApp();
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe('Public Endpoints', () => {
+    it('GET /api/v1/products should return paginated list of products', async () => {
+      mockProductRepo.findAll.mockResolvedValue({
+        products: [mockProduct],
+        total: 1,
+      });
+
+      const res = await request(app).get('/api/v1/products?page=1&limit=10');
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data).toHaveLength(1);
+      expect(res.body.meta.total).toBe(1);
+    });
+
+    it('GET /api/v1/products/featured should return featured products', async () => {
+      mockProductRepo.findFeatured.mockResolvedValue([mockProduct]);
+
+      const res = await request(app).get('/api/v1/products/featured');
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data).toHaveLength(1);
+    });
+
+    it('GET /api/v1/products/:id should return product by ID', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+
+      const res = await request(app).get(`/api/v1/products/${mockProduct.id}`);
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.name).toBe('Mechanical Gaming Keyboard');
+    });
+
+    it('GET /api/v1/products/slug/:slug should return product by slug', async () => {
+      mockProductRepo.findBySlug.mockResolvedValue(mockProduct);
+
+      const res = await request(app).get('/api/v1/products/slug/mechanical-gaming-keyboard');
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.slug).toBe('mechanical-gaming-keyboard');
+    });
+  });
+
+  describe('Admin Endpoints', () => {
+    it('POST /api/v1/products should return 401 if unauthenticated', async () => {
+      const res = await request(app).post('/api/v1/products').send({ name: 'Mouse', price: 50 });
+      expect(res.status).toBe(401);
+    });
+
+    it('POST /api/v1/products should return 403 if customer role', async () => {
+      const res = await request(app)
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({ name: 'Mouse', price: 50 });
+
+      expect(res.status).toBe(403);
+    });
+
+    it('POST /api/v1/products should create product when admin authenticated', async () => {
+      mockProductRepo.existsBySlug.mockResolvedValue(false);
+      mockProductRepo.existsBySku.mockResolvedValue(false);
+      mockProductRepo.create.mockResolvedValue(mockProduct);
+
+      const res = await request(app)
+        .post('/api/v1/products')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          name: 'Mechanical Gaming Keyboard',
+          price: 129.99,
+          stock: 25,
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.name).toBe('Mechanical Gaming Keyboard');
+    });
+
+    it('PATCH /api/v1/products/:id should update product when admin authenticated', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockProductRepo.update.mockResolvedValue({
+        ...mockProduct,
+        price: 119.99,
+      });
+
+      const res = await request(app)
+        .patch(`/api/v1/products/${mockProduct.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ price: 119.99 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.price).toBe(119.99);
+    });
+
+    it('PATCH /api/v1/products/:id/stock should update product stock', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockProductRepo.updateStock.mockResolvedValue({
+        ...mockProduct,
+        stock: 50,
+      });
+
+      const res = await request(app)
+        .patch(`/api/v1/products/${mockProduct.id}/stock`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ stock: 50 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.stock).toBe(50);
+    });
+
+    it('DELETE /api/v1/products/:id should delete product', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockProductRepo.delete.mockResolvedValue(true);
+
+      const res = await request(app)
+        .delete(`/api/v1/products/${mockProduct.id}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+    });
+  });
+});

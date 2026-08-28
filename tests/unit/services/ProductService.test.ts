@@ -1,0 +1,229 @@
+import 'reflect-metadata';
+import { ProductService } from '../../../src/application/services/ProductService';
+import { IProductRepository } from '../../../src/application/interfaces/IProductRepository';
+import { ICategoryRepository } from '../../../src/application/interfaces/ICategoryRepository';
+import { NotFoundError, ConflictError } from '../../../src/shared/errors';
+import { IProduct } from '../../../src/domain/entities/Product';
+import { ProductStatus } from '../../../src/domain/enums/ProductStatus';
+
+describe('ProductService (Unit Tests)', () => {
+  let productService: ProductService;
+  let mockProductRepo: jest.Mocked<IProductRepository>;
+  let mockCategoryRepo: jest.Mocked<ICategoryRepository>;
+
+  const mockProduct: IProduct = {
+    id: 'prod-123',
+    name: 'Wireless Noise Canceling Headphones',
+    slug: 'wireless-noise-canceling-headphones',
+    sku: 'SKU-HEADPHONE-01',
+    description: 'Premium sound',
+    shortDescription: 'Wireless headphones',
+    price: 299.99,
+    compareAtPrice: 349.99,
+    costPrice: 150.0,
+    stock: 50,
+    lowStockThreshold: 10,
+    status: ProductStatus.PUBLISHED,
+    categoryId: 'cat-root-1',
+    tags: ['audio', 'wireless', 'bluetooth'],
+    images: ['https://example.com/image.jpg'],
+    variants: [
+      {
+        id: 'var-1',
+        sku: 'SKU-HEADPHONE-01-BLK',
+        name: 'Black',
+        price: 299.99,
+        stock: 30,
+      },
+      {
+        id: 'var-2',
+        sku: 'SKU-HEADPHONE-01-SLV',
+        name: 'Silver',
+        price: 299.99,
+        stock: 20,
+      },
+    ],
+    attributes: { brand: 'Sony', color: 'Black' },
+    averageRating: 4.8,
+    reviewCount: 12,
+    isFeatured: true,
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  beforeEach(() => {
+    mockProductRepo = {
+      create: jest.fn(),
+      findById: jest.fn(),
+      findBySlug: jest.fn(),
+      findBySku: jest.fn(),
+      findAll: jest.fn(),
+      findFeatured: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      updateStock: jest.fn(),
+      existsBySlug: jest.fn(),
+      existsBySku: jest.fn(),
+    };
+
+    mockCategoryRepo = {
+      create: jest.fn(),
+      findById: jest.fn(),
+      findBySlug: jest.fn(),
+      findAll: jest.fn(),
+      findAllRaw: jest.fn(),
+      findChildren: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      existsBySlug: jest.fn(),
+      updateChildrenParent: jest.fn(),
+      updateChildrenLevel: jest.fn(),
+    };
+
+    productService = new ProductService(mockProductRepo, mockCategoryRepo);
+  });
+
+  describe('createProduct', () => {
+    it('should create product with auto-generated slug and SKU when valid', async () => {
+      mockProductRepo.existsBySlug.mockResolvedValue(false);
+      mockProductRepo.existsBySku.mockResolvedValue(false);
+      mockProductRepo.create.mockResolvedValue(mockProduct);
+
+      const result = await productService.createProduct({
+        name: 'Wireless Noise Canceling Headphones',
+        price: 299.99,
+        stock: 50,
+      });
+
+      expect(result).toEqual(mockProduct);
+      expect(mockProductRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Wireless Noise Canceling Headphones',
+          price: 299.99,
+          stock: 50,
+        })
+      );
+    });
+
+    it('should validate category existence if categoryId provided', async () => {
+      mockCategoryRepo.findById.mockResolvedValue(null);
+
+      await expect(
+        productService.createProduct({
+          name: 'Sample',
+          price: 10,
+          categoryId: 'non-existent-cat',
+        })
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it('should throw ConflictError if custom slug exists', async () => {
+      mockProductRepo.existsBySlug.mockResolvedValue(true);
+
+      await expect(
+        productService.createProduct({
+          name: 'Sample',
+          slug: 'custom-slug',
+          price: 10,
+        })
+      ).rejects.toThrow(ConflictError);
+    });
+
+    it('should throw ConflictError if custom SKU exists', async () => {
+      mockProductRepo.existsBySlug.mockResolvedValue(false);
+      mockProductRepo.existsBySku.mockResolvedValue(true);
+
+      await expect(
+        productService.createProduct({
+          name: 'Sample',
+          sku: 'SKU-EXISTING',
+          price: 10,
+        })
+      ).rejects.toThrow(ConflictError);
+    });
+  });
+
+  describe('getProductById', () => {
+    it('should return product when found', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+
+      const result = await productService.getProductById('prod-123');
+      expect(result).toEqual(mockProduct);
+    });
+
+    it('should throw NotFoundError when product does not exist', async () => {
+      mockProductRepo.findById.mockResolvedValue(null);
+
+      await expect(productService.getProductById('invalid-id')).rejects.toThrow(NotFoundError);
+    });
+  });
+
+  describe('getProductBySlug', () => {
+    it('should return product when slug matches', async () => {
+      mockProductRepo.findBySlug.mockResolvedValue(mockProduct);
+
+      const result = await productService.getProductBySlug('wireless-noise-canceling-headphones');
+      expect(result).toEqual(mockProduct);
+    });
+
+    it('should throw NotFoundError when slug not found', async () => {
+      mockProductRepo.findBySlug.mockResolvedValue(null);
+
+      await expect(productService.getProductBySlug('unknown-slug')).rejects.toThrow(NotFoundError);
+    });
+  });
+
+  describe('listProducts & getFeaturedProducts', () => {
+    it('should return paginated products', async () => {
+      mockProductRepo.findAll.mockResolvedValue({
+        products: [mockProduct],
+        total: 1,
+      });
+
+      const result = await productService.listProducts({ page: 1, limit: 10 });
+      expect(result.products).toHaveLength(1);
+      expect(result.meta.total).toBe(1);
+    });
+
+    it('should return featured products list', async () => {
+      mockProductRepo.findFeatured.mockResolvedValue([mockProduct]);
+
+      const result = await productService.getFeaturedProducts(5);
+      expect(result).toHaveLength(1);
+      expect(mockProductRepo.findFeatured).toHaveBeenCalledWith(5);
+    });
+  });
+
+  describe('updateProduct & updateStock', () => {
+    it('should update product details', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockProductRepo.update.mockResolvedValue({
+        ...mockProduct,
+        price: 249.99,
+      });
+
+      const updated = await productService.updateProduct('prod-123', { price: 249.99 });
+      expect(updated.price).toBe(249.99);
+    });
+
+    it('should update product stock', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockProductRepo.updateStock.mockResolvedValue({
+        ...mockProduct,
+        stock: 75,
+      });
+
+      const updated = await productService.updateStock('prod-123', { stock: 75 });
+      expect(updated.stock).toBe(75);
+    });
+
+    it('should delete product', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockProductRepo.delete.mockResolvedValue(true);
+
+      await productService.deleteProduct('prod-123');
+      expect(mockProductRepo.delete).toHaveBeenCalledWith('prod-123');
+    });
+  });
+});

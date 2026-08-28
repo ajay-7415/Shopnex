@@ -5,3 +5,6 @@ process.env.LOG_LEVEL = 'fatal';
 
 import 'reflect-metadata';
 import '../src/container';
+
+jest.setTimeout(60000);
+
