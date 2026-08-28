@@ -3,6 +3,7 @@ import { authRouter } from './auth.routes';
 import { userRouter } from './user.routes';
 import { categoryRouter } from './category.routes';
 import { productRouter } from './product.routes';
+import { cartRouter } from './cart.routes';
 
 const v1Router = Router();
 
@@ -11,6 +12,8 @@ v1Router.use('/auth', authRouter);
 v1Router.use('/users', userRouter);
 v1Router.use('/categories', categoryRouter);
 v1Router.use('/products', productRouter);
+v1Router.use('/cart', cartRouter);
 
 export { v1Router };
+
 
