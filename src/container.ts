@@ -4,11 +4,13 @@ import { UserRepository } from './infrastructure/database/repositories/UserRepos
 import { CategoryRepository } from './infrastructure/database/repositories/CategoryRepository';
 import { ProductRepository } from './infrastructure/database/repositories/ProductRepository';
 import { CartRepository } from './infrastructure/database/repositories/CartRepository';
+import { CouponRepository } from './infrastructure/database/repositories/CouponRepository';
 import { AuthService } from './application/services/AuthService';
 import { UserService } from './application/services/UserService';
 import { CategoryService } from './application/services/CategoryService';
 import { ProductService } from './application/services/ProductService';
 import { CartService } from './application/services/CartService';
+import { CouponService } from './application/services/CouponService';
 
 // ─── Register Repositories ───────────────────────────────────────────────────
 container.register('IUserRepository', { useClass: UserRepository });
@@ -19,6 +21,8 @@ container.register('IProductRepository', { useClass: ProductRepository });
 container.register('ProductRepository', { useClass: ProductRepository });
 container.register('ICartRepository', { useClass: CartRepository });
 container.register('CartRepository', { useClass: CartRepository });
+container.register('ICouponRepository', { useClass: CouponRepository });
+container.register('CouponRepository', { useClass: CouponRepository });
 
 // ─── Register Services ───────────────────────────────────────────────────────
 container.register(AuthService, { useClass: AuthService });
@@ -26,6 +30,7 @@ container.register(UserService, { useClass: UserService });
 container.register(CategoryService, { useClass: CategoryService });
 container.register(ProductService, { useClass: ProductService });
 container.register(CartService, { useClass: CartService });
+container.register(CouponService, { useClass: CouponService });
 
 export { container };
 
