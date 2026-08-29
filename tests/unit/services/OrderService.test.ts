@@ -1,0 +1,385 @@
+import 'reflect-metadata';
+import { OrderService } from '../../../src/application/services/OrderService';
+import { IOrderRepository } from '../../../src/application/interfaces/IOrderRepository';
+import { IProductRepository } from '../../../src/application/interfaces/IProductRepository';
+import { ICartRepository } from '../../../src/application/interfaces/ICartRepository';
+import { ICouponRepository } from '../../../src/application/interfaces/ICouponRepository';
+import { NotFoundError, ValidationError, AuthorizationError } from '../../../src/shared/errors';
+import { OrderStatus } from '../../../src/domain/enums/OrderStatus';
+import { PaymentStatus } from '../../../src/domain/enums/PaymentStatus';
+import { ProductStatus } from '../../../src/domain/enums/ProductStatus';
+import { IProduct } from '../../../src/domain/entities/Product';
+import { ICart } from '../../../src/domain/entities/Cart';
+import { ICoupon } from '../../../src/domain/entities/Coupon';
+import { IOrder } from '../../../src/domain/entities/Order';
+
+describe('OrderService (Unit Tests)', () => {
+  let orderService: OrderService;
+  let mockOrderRepo: jest.Mocked<IOrderRepository>;
+  let mockProductRepo: jest.Mocked<IProductRepository>;
+  let mockCartRepo: jest.Mocked<ICartRepository>;
+  let mockCouponRepo: jest.Mocked<ICouponRepository>;
+
+  const userId = 'user-123';
+
+  const mockProduct: IProduct = {
+    id: 'prod-1',
+    name: 'Wireless Headphones',
+    slug: 'wireless-headphones',
+    sku: 'SKU-001',
+    price: 100,
+    stock: 10,
+    lowStockThreshold: 2,
+    status: ProductStatus.PUBLISHED,
+    tags: [],
+    images: ['https://example.com/headphones.jpg'],
+    variants: [],
+    averageRating: 5,
+    reviewCount: 1,
+    isFeatured: false,
+    isActive: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  const mockShippingAddress = {
+    fullName: 'John Doe',
+    phone: '+1234567890',
+    addressLine1: '123 Main St',
+    city: 'New York',
+    state: 'NY',
+    postalCode: '10001',
+    country: 'USA',
+  };
+
+  const mockCart: ICart = {
+    id: 'cart-1',
+    userId,
+    items: [
+      {
+        productId: 'prod-1',
+        name: 'Wireless Headphones',
+        sku: 'SKU-001',
+        price: 100,
+        quantity: 2,
+        itemTotal: 200,
+        image: 'https://example.com/headphones.jpg',
+      },
+    ],
+    itemCount: 1,
+    totalQuantity: 2,
+    subtotal: 200,
+    discount: 0,
+    total: 200,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  const mockOrder: IOrder = {
+    id: 'order-1',
+    orderNumber: 'ORD-12345',
+    userId,
+    items: [
+      {
+        productId: 'prod-1',
+        name: 'Wireless Headphones',
+        sku: 'SKU-001',
+        price: 100,
+        quantity: 2,
+        itemTotal: 200,
+      },
+    ],
+    shippingAddress: mockShippingAddress,
+    paymentMethod: 'stripe',
+    paymentStatus: PaymentStatus.PENDING,
+    orderStatus: OrderStatus.PENDING,
+    subtotal: 200,
+    discount: 0,
+    shippingFee: 0,
+    tax: 16,
+    totalAmount: 216,
+    statusHistory: [
+      {
+        status: OrderStatus.PENDING,
+        comment: 'Order placed successfully',
+        changedAt: new Date(),
+      },
+    ],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  beforeEach(() => {
+    mockOrderRepo = {
+      create: jest.fn().mockImplementation((data) => Promise.resolve({ ...mockOrder, ...data })),
+      findById: jest.fn(),
+      findByOrderNumber: jest.fn(),
+      findByUserId: jest.fn(),
+      findAll: jest.fn(),
+      update: jest.fn().mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
+      countByUserId: jest.fn().mockResolvedValue(1),
+      countAll: jest.fn().mockResolvedValue(1),
+    };
+
+    mockProductRepo = {
+      create: jest.fn(),
+      findById: jest.fn().mockResolvedValue({ ...mockProduct }),
+      findBySlug: jest.fn(),
+      findBySku: jest.fn(),
+      findAll: jest.fn(),
+      findFeatured: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      updateStock: jest.fn().mockResolvedValue({ ...mockProduct, stock: 8 }),
+      existsBySlug: jest.fn(),
+      existsBySku: jest.fn(),
+    };
+
+    mockCartRepo = {
+      findByUserId: jest.fn().mockResolvedValue({ ...mockCart }),
+      save: jest.fn(),
+      clear: jest.fn().mockResolvedValue(true),
+      delete: jest.fn(),
+    };
+
+    mockCouponRepo = {
+      findById: jest.fn(),
+      findByCode: jest.fn(),
+      findAll: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      incrementUsedCount: jest.fn(),
+    };
+
+    orderService = new OrderService(
+      mockOrderRepo,
+      mockProductRepo,
+      mockCartRepo,
+      mockCouponRepo
+    );
+  });
+
+  describe('createOrder', () => {
+    it('should create order from user cart, decrement stock, and clear cart', async () => {
+      const order = await orderService.createOrder(userId, {
+        shippingAddress: mockShippingAddress,
+        paymentMethod: 'stripe',
+      });
+
+      expect(order.orderStatus).toBe(OrderStatus.PENDING);
+      expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 8, undefined);
+      expect(mockCartRepo.clear).toHaveBeenCalledWith(userId);
+      expect(mockOrderRepo.create).toHaveBeenCalled();
+    });
+
+    it('should create order from direct items list', async () => {
+      const order = await orderService.createOrder(userId, {
+        shippingAddress: mockShippingAddress,
+        paymentMethod: 'stripe',
+        items: [{ productId: 'prod-1', quantity: 1 }],
+      });
+
+      expect(order).toBeDefined();
+      expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 9, undefined);
+      expect(mockCartRepo.clear).toHaveBeenCalledWith(userId);
+    });
+
+    it('should throw ValidationError if cart is empty and no items provided', async () => {
+      mockCartRepo.findByUserId.mockResolvedValue({ ...mockCart, items: [] });
+
+      await expect(
+        orderService.createOrder(userId, {
+          shippingAddress: mockShippingAddress,
+          paymentMethod: 'stripe',
+        })
+      ).rejects.toThrow(ValidationError);
+    });
+
+    it('should throw NotFoundError if product does not exist', async () => {
+      mockProductRepo.findById.mockResolvedValue(null);
+
+      await expect(
+        orderService.createOrder(userId, {
+          shippingAddress: mockShippingAddress,
+          paymentMethod: 'stripe',
+          items: [{ productId: 'unknown-prod', quantity: 1 }],
+        })
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it('should throw ValidationError if insufficient stock', async () => {
+      mockProductRepo.findById.mockResolvedValue({ ...mockProduct, stock: 1 });
+
+      await expect(
+        orderService.createOrder(userId, {
+          shippingAddress: mockShippingAddress,
+          paymentMethod: 'stripe',
+          items: [{ productId: 'prod-1', quantity: 5 }],
+        })
+      ).rejects.toThrow(ValidationError);
+    });
+
+    it('should apply valid coupon discount and increment used count', async () => {
+      const mockCoupon: ICoupon = {
+        id: 'coup-1',
+        code: 'SAVE10',
+        discountType: 'percentage',
+        discountAmount: 10,
+        minOrderAmount: 50,
+        maxDiscountAmount: 50,
+        startDate: new Date(Date.now() - 86400000),
+        expiryDate: new Date(Date.now() + 86400000),
+        usageLimit: 100,
+        usedCount: 5,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      mockCouponRepo.findByCode.mockResolvedValue(mockCoupon);
+
+      const order = await orderService.createOrder(userId, {
+        shippingAddress: mockShippingAddress,
+        paymentMethod: 'stripe',
+        couponCode: 'SAVE10',
+        items: [{ productId: 'prod-1', quantity: 1 }],
+      });
+
+      expect(order.discount).toBe(10);
+      expect(mockCouponRepo.incrementUsedCount).toHaveBeenCalledWith('coup-1');
+    });
+
+    it('should throw ValidationError if coupon is expired', async () => {
+      const expiredCoupon: ICoupon = {
+        id: 'coup-1',
+        code: 'EXPIRED',
+        discountType: 'fixed',
+        discountAmount: 10,
+        minOrderAmount: 0,
+        startDate: new Date(Date.now() - 172800000),
+        expiryDate: new Date(Date.now() - 86400000),
+        usageLimit: 100,
+        usedCount: 0,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      mockCouponRepo.findByCode.mockResolvedValue(expiredCoupon);
+
+      await expect(
+        orderService.createOrder(userId, {
+          shippingAddress: mockShippingAddress,
+          paymentMethod: 'stripe',
+          couponCode: 'EXPIRED',
+          items: [{ productId: 'prod-1', quantity: 1 }],
+        })
+      ).rejects.toThrow(ValidationError);
+    });
+  });
+
+  describe('getUserOrders', () => {
+    it('should return paginated user orders', async () => {
+      mockOrderRepo.findByUserId.mockResolvedValue({
+        orders: [mockOrder],
+        total: 1,
+      });
+
+      const result = await orderService.getUserOrders(userId, { page: 1, limit: 10 });
+      expect(result.orders).toHaveLength(1);
+      expect(result.total).toBe(1);
+      expect(result.page).toBe(1);
+    });
+  });
+
+  describe('getOrderById', () => {
+    it('should return order for owner', async () => {
+      mockOrderRepo.findById.mockResolvedValue({ ...mockOrder });
+
+      const result = await orderService.getOrderById(userId, 'order-1', false);
+      expect(result.id).toBe('order-1');
+    });
+
+    it('should return order for admin even if not owner', async () => {
+      mockOrderRepo.findById.mockResolvedValue({ ...mockOrder, userId: 'other-user' });
+
+      const result = await orderService.getOrderById(userId, 'order-1', true);
+      expect(result.id).toBe('order-1');
+    });
+
+    it('should throw AuthorizationError if not owner and not admin', async () => {
+      mockOrderRepo.findById.mockResolvedValue({ ...mockOrder, userId: 'other-user' });
+
+      await expect(
+        orderService.getOrderById(userId, 'order-1', false)
+      ).rejects.toThrow(AuthorizationError);
+    });
+
+    it('should throw NotFoundError if order does not exist', async () => {
+      mockOrderRepo.findById.mockResolvedValue(null);
+
+      await expect(
+        orderService.getOrderById(userId, 'non-existent', false)
+      ).rejects.toThrow(NotFoundError);
+    });
+  });
+
+  describe('cancelOrder', () => {
+    it('should cancel pending order and restore stock', async () => {
+      mockOrderRepo.findById.mockResolvedValue({
+        ...mockOrder,
+        orderStatus: OrderStatus.PENDING,
+      });
+
+      const result = await orderService.cancelOrder(userId, 'order-1', {
+        reason: 'Changed my mind',
+      });
+
+      expect(result.orderStatus).toBe(OrderStatus.CANCELLED);
+      expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 12, undefined);
+    });
+
+    it('should throw ValidationError when attempting to cancel shipped order', async () => {
+      mockOrderRepo.findById.mockResolvedValue({
+        ...mockOrder,
+        orderStatus: OrderStatus.SHIPPED,
+      });
+
+      await expect(
+        orderService.cancelOrder(userId, 'order-1', {})
+      ).rejects.toThrow(ValidationError);
+    });
+  });
+
+  describe('admin operations', () => {
+    it('should return all orders for admin', async () => {
+      mockOrderRepo.findAll.mockResolvedValue({ orders: [mockOrder], total: 1 });
+
+      const result = await orderService.getAllOrdersAdmin({ page: 1, limit: 10 });
+      expect(result.orders).toHaveLength(1);
+    });
+
+    it('should update order status to SHIPPED with tracking number', async () => {
+      mockOrderRepo.findById.mockResolvedValue({ ...mockOrder });
+
+      const result = await orderService.updateOrderStatusAdmin('order-1', {
+        status: OrderStatus.SHIPPED,
+        trackingNumber: 'TRK-987654321',
+      });
+
+      expect(result.orderStatus).toBe(OrderStatus.SHIPPED);
+    });
+
+    it('should reject status change if order is already DELIVERED', async () => {
+      mockOrderRepo.findById.mockResolvedValue({
+        ...mockOrder,
+        orderStatus: OrderStatus.DELIVERED,
+      });
+
+      await expect(
+        orderService.updateOrderStatusAdmin('order-1', {
+          status: OrderStatus.PROCESSING,
+        })
+      ).rejects.toThrow(ValidationError);
+    });
+  });
+});
