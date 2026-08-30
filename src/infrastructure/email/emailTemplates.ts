@@ -1,0 +1,151 @@
+import { OrderEmailData } from '../../application/interfaces/IEmailService';
+
+const emailWrapper = (title: string, content: string) => `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>${title}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f4f5f7; margin: 0; padding: 20px; color: #172b4d; }
+    .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05); }
+    .header { background: #0052cc; color: #ffffff; padding: 24px; text-align: center; }
+    .header h1 { margin: 0; font-size: 24px; font-weight: 700; }
+    .body { padding: 32px 24px; line-height: 1.6; }
+    .button { display: inline-block; background: #0052cc; color: #ffffff !important; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: 600; margin-top: 20px; }
+    .table { width: 100%; border-collapse: collapse; margin-top: 16px; margin-bottom: 16px; }
+    .table th, .table td { padding: 12px; border-bottom: 1px solid #ebecf0; text-align: left; }
+    .table th { background: #fafbfc; font-size: 13px; text-transform: uppercase; color: #5e6c84; }
+    .summary-row td { font-weight: 600; }
+    .footer { background: #fafbfc; padding: 20px; text-align: center; font-size: 12px; color: #6b778c; border-top: 1px solid #ebecf0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Shopnex Store</h1>
+    </div>
+    <div class="body">
+      ${content}
+    </div>
+    <div class="footer">
+      <p>&copy; ${new Date().getFullYear()} Shopnex Inc. All rights reserved.</p>
+    </div>
+  </div>
+</body>
+</html>
+`;
+
+export const renderWelcomeTemplate = (name: string): string => {
+  return emailWrapper(
+    'Welcome to Shopnex',
+    `
+    <h2>Welcome aboard, ${name}!</h2>
+    <p>We are delighted to have you join our marketplace community. You can now browse thousands of curated products, curate your wishlist, and enjoy seamless one-click checkouts.</p>
+    <p><a href="https://shopnex.store" class="button">Explore Products</a></p>
+    <p>If you have any questions, our support team is available 24/7.</p>
+  `,
+  );
+};
+
+export const renderOrderConfirmationTemplate = (data: OrderEmailData): string => {
+  const itemRows = data.items
+    .map(
+      (item) => `
+    <tr>
+      <td>${item.productName}</td>
+      <td style="text-align:center">${item.quantity}</td>
+      <td style="text-align:right">$${item.unitPrice.toFixed(2)}</td>
+      <td style="text-align:right">$${item.total.toFixed(2)}</td>
+    </tr>
+  `,
+    )
+    .join('');
+
+  return emailWrapper(
+    `Order Confirmation #${data.orderNumber}`,
+    `
+    <h2>Thank you for your order, ${data.customerName}!</h2>
+    <p>Your order <strong>#${data.orderNumber}</strong> has been confirmed and is being prepared for fulfillment.</p>
+    
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th style="text-align:center">Qty</th>
+          <th style="text-align:right">Price</th>
+          <th style="text-align:right">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${itemRows}
+        <tr>
+          <td colspan="3" style="text-align:right">Subtotal:</td>
+          <td style="text-align:right">$${data.subtotal.toFixed(2)}</td>
+        </tr>
+        <tr>
+          <td colspan="3" style="text-align:right">Tax:</td>
+          <td style="text-align:right">$${data.tax.toFixed(2)}</td>
+        </tr>
+        <tr>
+          <td colspan="3" style="text-align:right">Shipping:</td>
+          <td style="text-align:right">$${data.shippingFee.toFixed(2)}</td>
+        </tr>
+        ${
+          data.discountAmount > 0
+            ? `<tr>
+                 <td colspan="3" style="text-align:right;color:#00875a">Discount:</td>
+                 <td style="text-align:right;color:#00875a">-$${data.discountAmount.toFixed(2)}</td>
+               </tr>`
+            : ''
+        }
+        <tr class="summary-row">
+          <td colspan="3" style="text-align:right;font-size:16px">Total:</td>
+          <td style="text-align:right;font-size:16px;color:#0052cc">$${data.totalAmount.toFixed(2)}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div style="background:#f4f5f7;padding:16px;border-radius:6px;margin-top:16px;">
+      <h4 style="margin:0 0 8px 0;">Shipping Address:</h4>
+      <p style="margin:0;font-size:14px;color:#42526e;">
+        ${data.shippingAddress.street}<br/>
+        ${data.shippingAddress.city}, ${data.shippingAddress.state} ${data.shippingAddress.postalCode}<br/>
+        ${data.shippingAddress.country}
+      </p>
+    </div>
+  `,
+  );
+};
+
+export const renderOrderStatusTemplate = (
+  name: string,
+  orderNumber: string,
+  status: string,
+): string => {
+  return emailWrapper(
+    `Order #${orderNumber} Update`,
+    `
+    <h2>Order Status Updated</h2>
+    <p>Hello ${name},</p>
+    <p>The status of your order <strong>#${orderNumber}</strong> has changed to:</p>
+    <div style="padding:12px 20px;background:#e3fcef;color:#006644;font-size:16px;font-weight:700;display:inline-block;border-radius:4px;margin:12px 0;">
+      ${status.toUpperCase()}
+    </div>
+    <p>You can track real-time delivery status in your order dashboard.</p>
+    <p><a href="https://shopnex.store/orders/${orderNumber}" class="button">View Order</a></p>
+  `,
+  );
+};
+
+export const renderPasswordResetTemplate = (resetUrl: string): string => {
+  return emailWrapper(
+    'Password Reset Request',
+    `
+    <h2>Reset Your Password</h2>
+    <p>We received a request to reset the password for your Shopnex account. Click the button below to choose a new password:</p>
+    <p><a href="${resetUrl}" class="button">Reset Password</a></p>
+    <p style="font-size:13px;color:#6b778c;margin-top:20px;">If you did not make this request, you can safely ignore this email. This link will expire in 1 hour.</p>
+  `,
+  );
+};

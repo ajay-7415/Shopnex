@@ -22,6 +22,7 @@ import { WishlistRepository } from './infrastructure/database/repositories/Wishl
 import { WishlistService } from './application/services/WishlistService';
 import { CloudinaryProvider } from './infrastructure/storage/CloudinaryProvider';
 import { UploadService } from './application/services/UploadService';
+import { NodemailerService } from './infrastructure/email/NodemailerService';
 
 // ─── Register Repositories ───────────────────────────────────────────────────
 container.register('IUserRepository', { useClass: UserRepository });
@@ -58,6 +59,8 @@ container.register(PaymentService, { useClass: PaymentService });
 container.register(ReviewService, { useClass: ReviewService });
 container.register(WishlistService, { useClass: WishlistService });
 container.register(UploadService, { useClass: UploadService });
+container.register('IEmailService', { useClass: NodemailerService });
+container.register(NodemailerService, { useClass: NodemailerService });
 
 export { container };
 
