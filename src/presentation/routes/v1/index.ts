@@ -11,6 +11,7 @@ import { reviewRouter } from './review.routes';
 import { wishlistRouter } from './wishlist.routes';
 import { uploadRouter } from './upload.routes';
 import { emailRouter } from './email.routes';
+import { analyticsRouter } from './analytics.routes';
 
 const v1Router = Router();
 
@@ -27,5 +28,6 @@ v1Router.use('/reviews', reviewRouter);
 v1Router.use('/wishlist', wishlistRouter);
 v1Router.use('/uploads', uploadRouter);
 v1Router.use('/emails', emailRouter);
+v1Router.use('/analytics', analyticsRouter);
 
 export { v1Router };

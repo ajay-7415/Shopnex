@@ -23,6 +23,8 @@ import { WishlistService } from './application/services/WishlistService';
 import { CloudinaryProvider } from './infrastructure/storage/CloudinaryProvider';
 import { UploadService } from './application/services/UploadService';
 import { NodemailerService } from './infrastructure/email/NodemailerService';
+import { AnalyticsRepository } from './infrastructure/database/repositories/AnalyticsRepository';
+import { AnalyticsService } from './application/services/AnalyticsService';
 
 // ─── Register Repositories ───────────────────────────────────────────────────
 container.register('IUserRepository', { useClass: UserRepository });
@@ -43,6 +45,8 @@ container.register('IReviewRepository', { useClass: ReviewRepository });
 container.register('ReviewRepository', { useClass: ReviewRepository });
 container.register('IWishlistRepository', { useClass: WishlistRepository });
 container.register('WishlistRepository', { useClass: WishlistRepository });
+container.register('IAnalyticsRepository', { useClass: AnalyticsRepository });
+container.register('AnalyticsRepository', { useClass: AnalyticsRepository });
 
 // ─── Register Providers & Services ──────────────────────────────────────────
 container.register('IStorageProvider', { useClass: CloudinaryProvider });
@@ -61,6 +65,7 @@ container.register(WishlistService, { useClass: WishlistService });
 container.register(UploadService, { useClass: UploadService });
 container.register('IEmailService', { useClass: NodemailerService });
 container.register(NodemailerService, { useClass: NodemailerService });
+container.register(AnalyticsService, { useClass: AnalyticsService });
 
 export { container };
 
