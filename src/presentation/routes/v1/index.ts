@@ -9,6 +9,7 @@ import { orderRouter } from './order.routes';
 import { paymentRouter } from './payment.routes';
 import { reviewRouter } from './review.routes';
 import { wishlistRouter } from './wishlist.routes';
+import { uploadRouter } from './upload.routes';
 
 const v1Router = Router();
 
@@ -23,5 +24,6 @@ v1Router.use('/orders', orderRouter);
 v1Router.use('/payments', paymentRouter);
 v1Router.use('/reviews', reviewRouter);
 v1Router.use('/wishlist', wishlistRouter);
+v1Router.use('/uploads', uploadRouter);
 
 export { v1Router };

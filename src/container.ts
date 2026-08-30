@@ -20,6 +20,8 @@ import { ReviewRepository } from './infrastructure/database/repositories/ReviewR
 import { ReviewService } from './application/services/ReviewService';
 import { WishlistRepository } from './infrastructure/database/repositories/WishlistRepository';
 import { WishlistService } from './application/services/WishlistService';
+import { CloudinaryProvider } from './infrastructure/storage/CloudinaryProvider';
+import { UploadService } from './application/services/UploadService';
 
 // ─── Register Repositories ───────────────────────────────────────────────────
 container.register('IUserRepository', { useClass: UserRepository });
@@ -42,6 +44,8 @@ container.register('IWishlistRepository', { useClass: WishlistRepository });
 container.register('WishlistRepository', { useClass: WishlistRepository });
 
 // ─── Register Providers & Services ──────────────────────────────────────────
+container.register('IStorageProvider', { useClass: CloudinaryProvider });
+container.register(CloudinaryProvider, { useClass: CloudinaryProvider });
 container.register(StripeProvider, { useClass: StripeProvider });
 container.register(AuthService, { useClass: AuthService });
 container.register(UserService, { useClass: UserService });
@@ -53,6 +57,7 @@ container.register(OrderService, { useClass: OrderService });
 container.register(PaymentService, { useClass: PaymentService });
 container.register(ReviewService, { useClass: ReviewService });
 container.register(WishlistService, { useClass: WishlistService });
+container.register(UploadService, { useClass: UploadService });
 
 export { container };
 
