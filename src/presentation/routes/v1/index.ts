@@ -6,6 +6,7 @@ import { productRouter } from './product.routes';
 import { cartRouter } from './cart.routes';
 import { couponRouter } from './coupon.routes';
 import { orderRouter } from './order.routes';
+import { paymentRouter } from './payment.routes';
 
 const v1Router = Router();
 
@@ -17,5 +18,6 @@ v1Router.use('/products', productRouter);
 v1Router.use('/cart', cartRouter);
 v1Router.use('/coupons', couponRouter);
 v1Router.use('/orders', orderRouter);
+v1Router.use('/payments', paymentRouter);
 
 export { v1Router };
