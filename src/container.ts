@@ -16,6 +16,8 @@ import { CartService } from './application/services/CartService';
 import { CouponService } from './application/services/CouponService';
 import { OrderService } from './application/services/OrderService';
 import { PaymentService } from './application/services/PaymentService';
+import { ReviewRepository } from './infrastructure/database/repositories/ReviewRepository';
+import { ReviewService } from './application/services/ReviewService';
 
 // ─── Register Repositories ───────────────────────────────────────────────────
 container.register('IUserRepository', { useClass: UserRepository });
@@ -32,6 +34,8 @@ container.register('IOrderRepository', { useClass: OrderRepository });
 container.register('OrderRepository', { useClass: OrderRepository });
 container.register('IPaymentRepository', { useClass: PaymentRepository });
 container.register('PaymentRepository', { useClass: PaymentRepository });
+container.register('IReviewRepository', { useClass: ReviewRepository });
+container.register('ReviewRepository', { useClass: ReviewRepository });
 
 // ─── Register Providers & Services ──────────────────────────────────────────
 container.register(StripeProvider, { useClass: StripeProvider });
@@ -43,6 +47,7 @@ container.register(CartService, { useClass: CartService });
 container.register(CouponService, { useClass: CouponService });
 container.register(OrderService, { useClass: OrderService });
 container.register(PaymentService, { useClass: PaymentService });
+container.register(ReviewService, { useClass: ReviewService });
 
 export { container };
 
