@@ -12,6 +12,7 @@ import { wishlistRouter } from './wishlist.routes';
 import { uploadRouter } from './upload.routes';
 import { emailRouter } from './email.routes';
 import { analyticsRouter } from './analytics.routes';
+import { cacheRouter } from './cache.routes';
 
 const v1Router = Router();
 
@@ -29,5 +30,6 @@ v1Router.use('/wishlist', wishlistRouter);
 v1Router.use('/uploads', uploadRouter);
 v1Router.use('/emails', emailRouter);
 v1Router.use('/analytics', analyticsRouter);
+v1Router.use('/cache', cacheRouter);
 
 export { v1Router };

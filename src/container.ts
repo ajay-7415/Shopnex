@@ -25,6 +25,7 @@ import { UploadService } from './application/services/UploadService';
 import { NodemailerService } from './infrastructure/email/NodemailerService';
 import { AnalyticsRepository } from './infrastructure/database/repositories/AnalyticsRepository';
 import { AnalyticsService } from './application/services/AnalyticsService';
+import { RedisCacheService } from './infrastructure/cache/RedisCacheService';
 
 // ─── Register Repositories ───────────────────────────────────────────────────
 container.register('IUserRepository', { useClass: UserRepository });
@@ -66,6 +67,8 @@ container.register(UploadService, { useClass: UploadService });
 container.register('IEmailService', { useClass: NodemailerService });
 container.register(NodemailerService, { useClass: NodemailerService });
 container.register(AnalyticsService, { useClass: AnalyticsService });
+container.register('ICacheService', { useClass: RedisCacheService });
+container.register(RedisCacheService, { useClass: RedisCacheService });
 
 export { container };
 
