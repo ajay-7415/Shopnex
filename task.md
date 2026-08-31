@@ -50,5 +50,5 @@
 - [x] Docker + docker-compose
 - [x] CI/CD (GitHub Actions)
 - [x] README + CONTRIBUTING + CHANGELOG
-- [ ] Database seeder
+- [x] Database seeder
 - [ ] Final audit + security hardening

@@ -15,7 +15,8 @@
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
     "typecheck": "tsc --noEmit",
-    "audit:deps": "npm audit --audit-level=high"
+    "audit:deps": "npm audit --audit-level=high",
+    "seed": "tsx src/infrastructure/database/seeds/seed.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
