@@ -61,10 +61,7 @@ export class ReviewRepository implements IReviewRepository {
     const skip = (Math.max(1, page) - 1) * Math.max(1, limit);
     const [total, docs] = await Promise.all([
       ReviewModel.countDocuments(filter),
-      ReviewModel.find(filter)
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit),
+      ReviewModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
     ]);
 
     return {
@@ -91,10 +88,7 @@ export class ReviewRepository implements IReviewRepository {
 
     const [total, docs] = await Promise.all([
       ReviewModel.countDocuments(filter),
-      ReviewModel.find(filter)
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit),
+      ReviewModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
     ]);
 
     return {

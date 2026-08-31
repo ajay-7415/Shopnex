@@ -18,30 +18,30 @@ cartRouter.use(authenticate);
 
 cartRouter.get(
   '/',
-  asyncHandler((req, res) => getController().getCart(req, res))
+  asyncHandler((req, res) => getController().getCart(req, res)),
 );
 
 cartRouter.post(
   '/items',
   validate(addToCartSchema),
-  asyncHandler((req, res) => getController().addItem(req, res))
+  asyncHandler((req, res) => getController().addItem(req, res)),
 );
 
 cartRouter.patch(
   '/items/:productId',
   validate(updateCartItemQuantitySchema),
-  asyncHandler((req, res) => getController().updateQuantity(req, res))
+  asyncHandler((req, res) => getController().updateQuantity(req, res)),
 );
 
 cartRouter.delete(
   '/items/:productId',
   validate(removeCartItemSchema),
-  asyncHandler((req, res) => getController().removeItem(req, res))
+  asyncHandler((req, res) => getController().removeItem(req, res)),
 );
 
 cartRouter.delete(
   '/',
-  asyncHandler((req, res) => getController().clearCart(req, res))
+  asyncHandler((req, res) => getController().clearCart(req, res)),
 );
 
 export { cartRouter };

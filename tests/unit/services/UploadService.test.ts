@@ -49,9 +49,7 @@ describe('UploadService (Unit Tests)', () => {
     });
 
     it('should throw ValidationError if file is undefined', async () => {
-      await expect(uploadService.uploadImage(undefined)).rejects.toThrow(
-        ValidationError,
-      );
+      await expect(uploadService.uploadImage(undefined)).rejects.toThrow(ValidationError);
     });
   });
 
@@ -67,15 +65,11 @@ describe('UploadService (Unit Tests)', () => {
     });
 
     it('should throw ValidationError if files array is empty', async () => {
-      await expect(uploadService.uploadImages([])).rejects.toThrow(
-        ValidationError,
-      );
+      await expect(uploadService.uploadImages([])).rejects.toThrow(ValidationError);
     });
 
     it('should throw ValidationError if files array is undefined', async () => {
-      await expect(uploadService.uploadImages(undefined)).rejects.toThrow(
-        ValidationError,
-      );
+      await expect(uploadService.uploadImages(undefined)).rejects.toThrow(ValidationError);
     });
   });
 
@@ -90,9 +84,7 @@ describe('UploadService (Unit Tests)', () => {
     });
 
     it('should throw ValidationError if publicId is empty', async () => {
-      await expect(uploadService.deleteImage('')).rejects.toThrow(
-        ValidationError,
-      );
+      await expect(uploadService.deleteImage('')).rejects.toThrow(ValidationError);
     });
   });
 });

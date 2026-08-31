@@ -28,10 +28,7 @@ export class WishlistController {
     const userId = req.user!.id;
     const productId = req.params.productId as string;
 
-    const wishlist = await this.wishlistService.removeFromWishlist(
-      userId,
-      productId,
-    );
+    const wishlist = await this.wishlistService.removeFromWishlist(userId, productId);
     sendSuccess(res, wishlist, 'Product removed from wishlist');
   };
 

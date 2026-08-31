@@ -1,9 +1,6 @@
 import Redis from 'ioredis';
 import { injectable } from 'tsyringe';
-import {
-  ICacheService,
-  CacheHealthStatus,
-} from '../../application/interfaces/ICacheService';
+import { ICacheService, CacheHealthStatus } from '../../application/interfaces/ICacheService';
 import { logger } from '../../shared/logger/Logger';
 
 interface MemoryCacheEntry {
@@ -34,13 +31,16 @@ export class RedisCacheService implements ICacheService {
           retryStrategy: () => null, // Do not hang if offline
         });
 
-        this.client.connect().then(() => {
-          this.isRedisConnected = true;
-          logger.info('Connected to live Redis cluster');
-        }).catch(() => {
-          this.isRedisConnected = false;
-          logger.warn('Redis connection failed; operating with in-memory cache');
-        });
+        this.client
+          .connect()
+          .then(() => {
+            this.isRedisConnected = true;
+            logger.info('Connected to live Redis cluster');
+          })
+          .catch(() => {
+            this.isRedisConnected = false;
+            logger.warn('Redis connection failed; operating with in-memory cache');
+          });
       } catch {
         this.isRedisConnected = false;
         logger.warn('Failed to initialize Redis client; falling back to in-memory store');

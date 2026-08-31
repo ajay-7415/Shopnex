@@ -154,7 +154,7 @@ describe('CartService (Unit Tests)', () => {
       mockProductRepo.findById.mockResolvedValue(null);
 
       await expect(
-        cartService.addItem('user-123', { productId: 'unknown', quantity: 1 })
+        cartService.addItem('user-123', { productId: 'unknown', quantity: 1 }),
       ).rejects.toThrow(NotFoundError);
     });
 
@@ -163,7 +163,7 @@ describe('CartService (Unit Tests)', () => {
       mockCartRepo.findByUserId.mockResolvedValue(null);
 
       await expect(
-        cartService.addItem('user-123', { productId: 'prod-123', quantity: 20 })
+        cartService.addItem('user-123', { productId: 'prod-123', quantity: 20 }),
       ).rejects.toThrow(ValidationError);
     });
 
@@ -282,7 +282,7 @@ describe('CartService (Unit Tests)', () => {
       mockCartRepo.findByUserId.mockResolvedValue(existingCart);
 
       await expect(
-        cartService.updateItemQuantity('user-123', 'prod-123', { quantity: 50 })
+        cartService.updateItemQuantity('user-123', 'prod-123', { quantity: 50 }),
       ).rejects.toThrow(ValidationError);
     });
   });
@@ -317,7 +317,7 @@ describe('CartService (Unit Tests)', () => {
       mockCartRepo.findByUserId.mockResolvedValue(mockEmptyCart);
 
       await expect(cartService.removeItem('user-123', 'prod-unknown')).rejects.toThrow(
-        NotFoundError
+        NotFoundError,
       );
     });
   });

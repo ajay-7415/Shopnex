@@ -5,13 +5,8 @@ export interface IOrderRepository {
   create(data: Partial<IOrder>): Promise<IOrder>;
   findById(id: string): Promise<IOrder | null>;
   findByOrderNumber(orderNumber: string): Promise<IOrder | null>;
-  findByUserId(
-    userId: string,
-    query: OrderQueryDto
-  ): Promise<{ orders: IOrder[]; total: number }>;
-  findAll(
-    query: OrderQueryDto
-  ): Promise<{ orders: IOrder[]; total: number }>;
+  findByUserId(userId: string, query: OrderQueryDto): Promise<{ orders: IOrder[]; total: number }>;
+  findAll(query: OrderQueryDto): Promise<{ orders: IOrder[]; total: number }>;
   update(id: string, data: Partial<IOrder>): Promise<IOrder | null>;
   countByUserId(userId: string): Promise<number>;
   countAll(): Promise<number>;

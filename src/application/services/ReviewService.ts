@@ -8,11 +8,7 @@ import {
   ReviewResponseDto,
 } from '../dtos/review.dto';
 import { ReviewStatus } from '../../domain/enums/ReviewStatus';
-import {
-  NotFoundError,
-  AuthorizationError,
-  AppError,
-} from '../../shared/errors';
+import { NotFoundError, AuthorizationError, AppError } from '../../shared/errors';
 import { logger } from '../../shared/logger/Logger';
 
 @injectable()
@@ -45,16 +41,9 @@ export class ReviewService {
       throw new NotFoundError('Product');
     }
 
-    const existingReview = await this.reviewRepository.findByProductAndUser(
-      productId,
-      userId,
-    );
+    const existingReview = await this.reviewRepository.findByProductAndUser(productId, userId);
     if (existingReview) {
-      throw new AppError(
-        'You have already reviewed this product',
-        409,
-        'DUPLICATE_REVIEW',
-      );
+      throw new AppError('You have already reviewed this product', 409, 'DUPLICATE_REVIEW');
     }
 
     const review = await this.reviewRepository.create({
@@ -101,10 +90,7 @@ export class ReviewService {
     };
   }
 
-  async moderateReview(
-    reviewId: string,
-    dto: ModerateReviewDto,
-  ): Promise<ReviewResponseDto> {
+  async moderateReview(reviewId: string, dto: ModerateReviewDto): Promise<ReviewResponseDto> {
     const review = await this.reviewRepository.findById(reviewId);
     if (!review) {
       throw new NotFoundError('Review');
@@ -120,11 +106,7 @@ export class ReviewService {
     return updated as ReviewResponseDto;
   }
 
-  async deleteReview(
-    reviewId: string,
-    userId: string,
-    role: string,
-  ): Promise<boolean> {
+  async deleteReview(reviewId: string, userId: string, role: string): Promise<boolean> {
     const review = await this.reviewRepository.findById(reviewId);
     if (!review) {
       throw new NotFoundError('Review');

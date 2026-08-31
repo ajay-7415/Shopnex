@@ -74,7 +74,6 @@ export class CouponRepository implements ICouponRepository {
       mongoFilter.discountType = filter.discountType;
     }
 
-    const page = options.skip !== undefined && options.limit ? Math.floor(options.skip / options.limit) + 1 : 1;
     const limit = options.limit || 20;
     const skip = options.skip || 0;
     const sort = options.sort || { createdAt: -1 };
@@ -108,10 +107,14 @@ export class CouponRepository implements ICouponRepository {
     if (data.perUserLimit !== undefined) updateDoc.perUserLimit = data.perUserLimit;
     if (data.isActive !== undefined) updateDoc.isActive = data.isActive;
     if (data.applicableCategories !== undefined) {
-      updateDoc.applicableCategories = data.applicableCategories.map((c) => new mongoose.Types.ObjectId(c));
+      updateDoc.applicableCategories = data.applicableCategories.map(
+        (c) => new mongoose.Types.ObjectId(c),
+      );
     }
     if (data.applicableProducts !== undefined) {
-      updateDoc.applicableProducts = data.applicableProducts.map((p) => new mongoose.Types.ObjectId(p));
+      updateDoc.applicableProducts = data.applicableProducts.map(
+        (p) => new mongoose.Types.ObjectId(p),
+      );
     }
 
     const updated = await CouponModel.findByIdAndUpdate(id, { $set: updateDoc }, { new: true });

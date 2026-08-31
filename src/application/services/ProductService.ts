@@ -19,7 +19,7 @@ export class ProductService {
     @inject('IProductRepository')
     private readonly productRepository: IProductRepository,
     @inject('ICategoryRepository')
-    private readonly categoryRepository: ICategoryRepository
+    private readonly categoryRepository: ICategoryRepository,
   ) {}
 
   async createProduct(dto: CreateProductDto): Promise<IProduct> {
@@ -43,7 +43,9 @@ export class ProductService {
       slug = `${slug}-${Math.random().toString(36).substring(2, 7)}`;
     }
 
-    let sku = dto.sku ? dto.sku.trim().toUpperCase() : `SKU-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
+    let sku = dto.sku
+      ? dto.sku.trim().toUpperCase()
+      : `SKU-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
     const skuExists = await this.productRepository.existsBySku(sku);
     if (skuExists) {
       if (dto.sku) {
@@ -67,7 +69,8 @@ export class ProductService {
       totalStock = variants.reduce((acc, curr) => acc + curr.stock, 0);
     }
 
-    const status = dto.status || (totalStock > 0 ? ProductStatus.PUBLISHED : ProductStatus.OUT_OF_STOCK);
+    const status =
+      dto.status || (totalStock > 0 ? ProductStatus.PUBLISHED : ProductStatus.OUT_OF_STOCK);
 
     return this.productRepository.create({
       name: dto.name,

@@ -71,7 +71,7 @@ describe('CategoryService (Unit Tests)', () => {
           slug: 'electronics',
           level: 0,
           parentId: null,
-        })
+        }),
       );
     });
 
@@ -90,7 +90,7 @@ describe('CategoryService (Unit Tests)', () => {
         expect.objectContaining({
           level: 1,
           parentId: 'cat-root-1',
-        })
+        }),
       );
     });
 
@@ -102,7 +102,7 @@ describe('CategoryService (Unit Tests)', () => {
         categoryService.createCategory({
           name: 'Smartphones',
           parentId: 'non-existent-parent',
-        })
+        }),
       ).rejects.toThrow(NotFoundError);
     });
 
@@ -113,7 +113,7 @@ describe('CategoryService (Unit Tests)', () => {
         categoryService.createCategory({
           name: 'Electronics',
           slug: 'electronics',
-        })
+        }),
       ).rejects.toThrow(ConflictError);
     });
 
@@ -128,7 +128,7 @@ describe('CategoryService (Unit Tests)', () => {
       expect(mockCategoryRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
           slug: expect.stringMatching(/^electronics-[a-z0-9]+$/),
-        })
+        }),
       );
     });
   });
@@ -159,7 +159,9 @@ describe('CategoryService (Unit Tests)', () => {
     it('should throw NotFoundError when slug not found', async () => {
       mockCategoryRepo.findBySlug.mockResolvedValue(null);
 
-      await expect(categoryService.getCategoryBySlug('unknown-slug')).rejects.toThrow(NotFoundError);
+      await expect(categoryService.getCategoryBySlug('unknown-slug')).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 
@@ -211,7 +213,7 @@ describe('CategoryService (Unit Tests)', () => {
       await expect(
         categoryService.updateCategory('cat-root-1', {
           parentId: 'cat-root-1',
-        })
+        }),
       ).rejects.toThrow(ValidationError);
     });
 
@@ -225,7 +227,7 @@ describe('CategoryService (Unit Tests)', () => {
       await expect(
         categoryService.updateCategory('cat-root-1', {
           parentId: 'cat-child-1',
-        })
+        }),
       ).rejects.toThrow(ValidationError);
     });
 
@@ -236,7 +238,7 @@ describe('CategoryService (Unit Tests)', () => {
       await expect(
         categoryService.updateCategory('cat-root-1', {
           slug: 'smartphones',
-        })
+        }),
       ).rejects.toThrow(ConflictError);
     });
 

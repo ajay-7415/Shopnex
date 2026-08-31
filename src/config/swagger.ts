@@ -37,10 +37,19 @@ const options: swaggerJSDoc.Options = {
       { name: 'Auth', description: 'Authentication, registration, JWT refresh & password reset' },
       { name: 'Users', description: 'User profile, address management & admin operations' },
       { name: 'Categories', description: 'Hierarchical category tree & catalog categorization' },
-      { name: 'Products', description: 'Product catalog, search, filtering, variants & SKU tracking' },
-      { name: 'Cart', description: 'Shopping cart operations, line-item management & calculations' },
+      {
+        name: 'Products',
+        description: 'Product catalog, search, filtering, variants & SKU tracking',
+      },
+      {
+        name: 'Cart',
+        description: 'Shopping cart operations, line-item management & calculations',
+      },
       { name: 'Coupons', description: 'Discounts, promotional campaigns & validation engine' },
-      { name: 'Orders', description: 'Checkout checkout flow, order lifecycle & customer tracking' },
+      {
+        name: 'Orders',
+        description: 'Checkout checkout flow, order lifecycle & customer tracking',
+      },
       { name: 'Payments', description: 'Stripe payments, webhooks processing & refund engine' },
       { name: 'Reviews', description: 'Product ratings, customer reviews & admin moderation' },
       { name: 'Wishlist', description: 'Customer saved items & cart integration' },
@@ -99,7 +108,11 @@ export function setupSwagger(app: Express): void {
     if (!fs.existsSync(docsDir)) {
       fs.mkdirSync(docsDir, { recursive: true });
     }
-    fs.writeFileSync(path.join(docsDir, 'openapi.json'), JSON.stringify(swaggerSpec, null, 2), 'utf-8');
+    fs.writeFileSync(
+      path.join(docsDir, 'openapi.json'),
+      JSON.stringify(swaggerSpec, null, 2),
+      'utf-8',
+    );
   } catch {
     // Non-blocking in ephemeral/read-only test runs
   }

@@ -55,7 +55,10 @@ const UserSchema = new Schema<IUserDocument>(
     password: {
       type: String,
       required: [true, 'Password is required'],
-      minlength: [CONSTANTS.PASSWORD.MIN_LENGTH, `Password must be at least ${CONSTANTS.PASSWORD.MIN_LENGTH} characters`],
+      minlength: [
+        CONSTANTS.PASSWORD.MIN_LENGTH,
+        `Password must be at least ${CONSTANTS.PASSWORD.MIN_LENGTH} characters`,
+      ],
       select: false,
     },
     firstName: {

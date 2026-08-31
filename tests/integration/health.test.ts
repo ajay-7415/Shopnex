@@ -61,9 +61,7 @@ describe('Health Check Endpoints', () => {
 
     it('should use provided X-Request-Id if sent', async () => {
       const customId = 'test-request-id-123';
-      const response = await request(app)
-        .get('/health')
-        .set('X-Request-Id', customId);
+      const response = await request(app).get('/health').set('X-Request-Id', customId);
 
       expect(response.headers['x-request-id']).toBe(customId);
     });

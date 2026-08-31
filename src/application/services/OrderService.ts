@@ -12,11 +12,7 @@ import {
   CancelOrderDto,
   OrderQueryDto,
 } from '../dtos/order.dto';
-import {
-  NotFoundError,
-  ValidationError,
-  AuthorizationError,
-} from '../../shared/errors/AppError';
+import { NotFoundError, ValidationError, AuthorizationError } from '../../shared/errors/AppError';
 
 @injectable()
 export class OrderService {
@@ -28,12 +24,12 @@ export class OrderService {
     @inject('ICartRepository')
     private readonly cartRepository: ICartRepository,
     @inject('ICouponRepository')
-    private readonly couponRepository: ICouponRepository
+    private readonly couponRepository: ICouponRepository,
   ) {}
 
   async createOrder(userId: string, dto: CreateOrderDto): Promise<IOrder> {
     const rawItems = dto.items && dto.items.length > 0 ? dto.items : null;
-    let orderItems: IOrderItem[] = [];
+    const orderItems: IOrderItem[] = [];
 
     if (rawItems) {
       for (const item of rawItems) {
@@ -47,7 +43,7 @@ export class OrderService {
 
         if (item.variantId && product.variants?.length) {
           const variant = product.variants.find(
-            (v) => v.id === item.variantId || v.sku === item.variantId
+            (v) => v.id === item.variantId || v.sku === item.variantId,
           );
           if (variant) {
             price = variant.price;
@@ -58,7 +54,7 @@ export class OrderService {
 
         if (stock < item.quantity) {
           throw new ValidationError(
-            `Insufficient stock for '${product.name}'. Available: ${stock}, requested: ${item.quantity}`
+            `Insufficient stock for '${product.name}'. Available: ${stock}, requested: ${item.quantity}`,
           );
         }
 
@@ -93,7 +89,7 @@ export class OrderService {
 
         if (stock < item.quantity) {
           throw new ValidationError(
-            `Insufficient stock for '${product.name}'. Available: ${stock}, requested: ${item.quantity}`
+            `Insufficient stock for '${product.name}'. Available: ${stock}, requested: ${item.quantity}`,
           );
         }
 
@@ -110,11 +106,9 @@ export class OrderService {
       }
     }
 
-    const subtotal = Number(
-      orderItems.reduce((acc, curr) => acc + curr.itemTotal, 0).toFixed(2)
-    );
+    const subtotal = Number(orderItems.reduce((acc, curr) => acc + curr.itemTotal, 0).toFixed(2));
     let discount = 0;
-    let appliedCouponCode = dto.couponCode || null;
+    const appliedCouponCode = dto.couponCode || null;
 
     if (appliedCouponCode) {
       const coupon = await this.couponRepository.findByCode(appliedCouponCode);
@@ -130,7 +124,7 @@ export class OrderService {
       }
       if (coupon.minOrderAmount && subtotal < coupon.minOrderAmount) {
         throw new ValidationError(
-          `Coupon requires a minimum order amount of $${coupon.minOrderAmount}`
+          `Coupon requires a minimum order amount of $${coupon.minOrderAmount}`,
         );
       }
       if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
@@ -161,7 +155,7 @@ export class OrderService {
         await this.productRepository.updateStock(
           item.productId,
           newStock,
-          item.variantId || undefined
+          item.variantId || undefined,
         );
       }
     }
@@ -198,7 +192,7 @@ export class OrderService {
 
   async getUserOrders(
     userId: string,
-    query: OrderQueryDto
+    query: OrderQueryDto,
   ): Promise<{ orders: IOrder[]; total: number; page: number; limit: number; totalPages: number }> {
     const page = Math.max(1, query.page || 1);
     const limit = Math.min(100, Math.max(1, query.limit || 10));
@@ -237,13 +231,8 @@ export class OrderService {
       throw new AuthorizationError('Access denied: You do not own this order');
     }
 
-    if (
-      order.orderStatus !== OrderStatus.PENDING &&
-      order.orderStatus !== OrderStatus.PROCESSING
-    ) {
-      throw new ValidationError(
-        `Cannot cancel an order in '${order.orderStatus}' status`
-      );
+    if (order.orderStatus !== OrderStatus.PENDING && order.orderStatus !== OrderStatus.PROCESSING) {
+      throw new ValidationError(`Cannot cancel an order in '${order.orderStatus}' status`);
     }
 
     for (const item of order.items) {
@@ -253,7 +242,7 @@ export class OrderService {
         await this.productRepository.updateStock(
           item.productId,
           restoredStock,
-          item.variantId || undefined
+          item.variantId || undefined,
         );
       }
     }
@@ -276,7 +265,7 @@ export class OrderService {
   }
 
   async getAllOrdersAdmin(
-    query: OrderQueryDto
+    query: OrderQueryDto,
   ): Promise<{ orders: IOrder[]; total: number; page: number; limit: number; totalPages: number }> {
     const page = Math.max(1, query.page || 1);
     const limit = Math.min(100, Math.max(1, query.limit || 10));
@@ -295,10 +284,7 @@ export class OrderService {
     };
   }
 
-  async updateOrderStatusAdmin(
-    orderId: string,
-    dto: UpdateOrderStatusDto
-  ): Promise<IOrder> {
+  async updateOrderStatusAdmin(orderId: string, dto: UpdateOrderStatusDto): Promise<IOrder> {
     const order = await this.orderRepository.findById(orderId);
     if (!order) {
       throw new NotFoundError('Order not found');
@@ -309,7 +295,7 @@ export class OrderService {
       order.orderStatus === OrderStatus.DELIVERED
     ) {
       throw new ValidationError(
-        `Cannot change status of an order that is already '${order.orderStatus}'`
+        `Cannot change status of an order that is already '${order.orderStatus}'`,
       );
     }
 
@@ -321,7 +307,7 @@ export class OrderService {
           await this.productRepository.updateStock(
             item.productId,
             restoredStock,
-            item.variantId || undefined
+            item.variantId || undefined,
           );
         }
       }

@@ -6,11 +6,7 @@ import { ReviewStatus } from '../../../src/domain/enums/ReviewStatus';
 import { ProductStatus } from '../../../src/domain/enums/ProductStatus';
 import { IReview } from '../../../src/domain/entities/Review';
 import { IProduct } from '../../../src/domain/entities/Product';
-import {
-  NotFoundError,
-  AuthorizationError,
-  AppError,
-} from '../../../src/shared/errors';
+import { NotFoundError, AuthorizationError, AppError } from '../../../src/shared/errors';
 
 describe('ReviewService (Unit Tests)', () => {
   let reviewService: ReviewService;
@@ -159,9 +155,9 @@ describe('ReviewService (Unit Tests)', () => {
     it('should throw NotFoundError if product not found', async () => {
       mockProductRepo.findById.mockResolvedValue(null);
 
-      await expect(
-        reviewService.getProductReviews('unknown-product', 1, 10),
-      ).rejects.toThrow(NotFoundError);
+      await expect(reviewService.getProductReviews('unknown-product', 1, 10)).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 
@@ -241,17 +237,17 @@ describe('ReviewService (Unit Tests)', () => {
     it('should throw AuthorizationError if non-owner tries to delete', async () => {
       mockReviewRepo.findById.mockResolvedValue(mockReview);
 
-      await expect(
-        reviewService.deleteReview(reviewId, otherUserId, 'customer'),
-      ).rejects.toThrow(AuthorizationError);
+      await expect(reviewService.deleteReview(reviewId, otherUserId, 'customer')).rejects.toThrow(
+        AuthorizationError,
+      );
     });
 
     it('should throw NotFoundError if review does not exist', async () => {
       mockReviewRepo.findById.mockResolvedValue(null);
 
-      await expect(
-        reviewService.deleteReview('invalid-id', userId, 'customer'),
-      ).rejects.toThrow(NotFoundError);
+      await expect(reviewService.deleteReview('invalid-id', userId, 'customer')).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 });

@@ -51,14 +51,12 @@ describe('Auth Endpoints (Integration Tests)', () => {
       mockUserRepo.create.mockResolvedValue(mockUser);
       mockUserRepo.update.mockResolvedValue(mockUser);
 
-      const res = await request(app)
-        .post('/api/v1/auth/register')
-        .send({
-          email: 'buyer@example.com',
-          password: 'Password123!',
-          firstName: 'Jane',
-          lastName: 'Smith',
-        });
+      const res = await request(app).post('/api/v1/auth/register').send({
+        email: 'buyer@example.com',
+        password: 'Password123!',
+        firstName: 'Jane',
+        lastName: 'Smith',
+      });
 
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
@@ -68,12 +66,10 @@ describe('Auth Endpoints (Integration Tests)', () => {
     });
 
     it('should return 400 when required fields are missing', async () => {
-      const res = await request(app)
-        .post('/api/v1/auth/register')
-        .send({
-          email: 'invalid-email',
-          // missing password and names
-        });
+      const res = await request(app).post('/api/v1/auth/register').send({
+        email: 'invalid-email',
+        // missing password and names
+      });
 
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
@@ -81,14 +77,12 @@ describe('Auth Endpoints (Integration Tests)', () => {
     });
 
     it('should return 400 when password is weak', async () => {
-      const res = await request(app)
-        .post('/api/v1/auth/register')
-        .send({
-          email: 'buyer2@example.com',
-          password: 'weak',
-          firstName: 'Jane',
-          lastName: 'Smith',
-        });
+      const res = await request(app).post('/api/v1/auth/register').send({
+        email: 'buyer2@example.com',
+        password: 'weak',
+        firstName: 'Jane',
+        lastName: 'Smith',
+      });
 
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
@@ -98,12 +92,10 @@ describe('Auth Endpoints (Integration Tests)', () => {
 
   describe('POST /api/v1/auth/login', () => {
     it('should return 400 when email or password format is invalid', async () => {
-      const res = await request(app)
-        .post('/api/v1/auth/login')
-        .send({
-          email: 'not-an-email',
-          password: '',
-        });
+      const res = await request(app).post('/api/v1/auth/login').send({
+        email: 'not-an-email',
+        password: '',
+      });
 
       expect(res.status).toBe(400);
       expect(res.body.success).toBe(false);
@@ -112,12 +104,10 @@ describe('Auth Endpoints (Integration Tests)', () => {
     it('should return 401 when credentials are incorrect', async () => {
       mockUserRepo.findByEmail.mockResolvedValue(null);
 
-      const res = await request(app)
-        .post('/api/v1/auth/login')
-        .send({
-          email: 'nonexistent@example.com',
-          password: 'Password123!',
-        });
+      const res = await request(app).post('/api/v1/auth/login').send({
+        email: 'nonexistent@example.com',
+        password: 'Password123!',
+      });
 
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
@@ -140,9 +130,7 @@ describe('Auth Endpoints (Integration Tests)', () => {
         { expiresIn: '15m' },
       );
 
-      const res = await request(app)
-        .get('/api/v1/auth/me')
-        .set('Authorization', `Bearer ${token}`);
+      const res = await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${token}`);
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);

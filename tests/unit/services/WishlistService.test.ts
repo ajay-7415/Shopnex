@@ -76,11 +76,7 @@ describe('WishlistService (Unit Tests)', () => {
       addItem: jest.fn(),
     } as any;
 
-    wishlistService = new WishlistService(
-      mockWishlistRepo,
-      mockProductRepo,
-      mockCartService,
-    );
+    wishlistService = new WishlistService(mockWishlistRepo, mockProductRepo, mockCartService);
   });
 
   describe('getWishlist', () => {
@@ -127,9 +123,9 @@ describe('WishlistService (Unit Tests)', () => {
     it('should throw NotFoundError if product does not exist', async () => {
       mockProductRepo.findById.mockResolvedValue(null);
 
-      await expect(
-        wishlistService.addToWishlist(userId, 'non-existent-product'),
-      ).rejects.toThrow(NotFoundError);
+      await expect(wishlistService.addToWishlist(userId, 'non-existent-product')).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 
@@ -195,9 +191,9 @@ describe('WishlistService (Unit Tests)', () => {
     it('should throw NotFoundError if product does not exist when moving to cart', async () => {
       mockProductRepo.findById.mockResolvedValue(null);
 
-      await expect(
-        wishlistService.moveToCart(userId, 'invalid-product'),
-      ).rejects.toThrow(NotFoundError);
+      await expect(wishlistService.moveToCart(userId, 'invalid-product')).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 

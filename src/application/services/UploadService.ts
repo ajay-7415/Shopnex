@@ -1,9 +1,6 @@
 import { inject, injectable } from 'tsyringe';
 import { IStorageProvider } from '../interfaces/IStorageProvider';
-import {
-  UploadedFileResponseDto,
-  UploadMultipleResponseDto,
-} from '../dtos/upload.dto';
+import { UploadedFileResponseDto, UploadMultipleResponseDto } from '../dtos/upload.dto';
 import { ValidationError } from '../../shared/errors';
 import { logger } from '../../shared/logger/Logger';
 

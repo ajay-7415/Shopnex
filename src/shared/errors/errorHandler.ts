@@ -8,12 +8,7 @@ import { env } from '../../config/env';
  * Catches all errors, logs them, and returns a standardized JSON response.
  * Never exposes stack traces or internal errors to the client.
  */
-export function errorHandler(
-  error: Error,
-  req: Request,
-  res: Response,
-  _next: NextFunction,
-): void {
+export function errorHandler(error: Error, req: Request, res: Response, _next: NextFunction): void {
   const requestId = req.headers['x-request-id'] as string | undefined;
 
   // Log the error with context

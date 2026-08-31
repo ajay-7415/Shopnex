@@ -30,7 +30,9 @@ export class UserRepository implements IUserRepository {
   }
 
   async findById(id: string): Promise<IUser | null> {
-    const user = await UserModel.findById(id).select('+password +refreshToken +passwordResetToken +passwordResetExpires');
+    const user = await UserModel.findById(id).select(
+      '+password +refreshToken +passwordResetToken +passwordResetExpires',
+    );
     return user ? this.toEntity(user) : null;
   }
 
@@ -65,18 +67,11 @@ export class UserRepository implements IUserRepository {
 
     if (filters.search) {
       const searchRegex = new RegExp(filters.search, 'i');
-      query.$or = [
-        { email: searchRegex },
-        { firstName: searchRegex },
-        { lastName: searchRegex },
-      ];
+      query.$or = [{ email: searchRegex }, { firstName: searchRegex }, { lastName: searchRegex }];
     }
 
     const [docs, total] = await Promise.all([
-      UserModel.find(query)
-        .sort(pagination.sort)
-        .skip(pagination.skip)
-        .limit(pagination.limit),
+      UserModel.find(query).sort(pagination.sort).skip(pagination.skip).limit(pagination.limit),
       UserModel.countDocuments(query),
     ]);
 
@@ -105,7 +100,10 @@ export class UserRepository implements IUserRepository {
     return !!result;
   }
 
-  async addAddress(userId: string, address: Omit<IUserAddress, 'id'>): Promise<IUserAddress[] | null> {
+  async addAddress(
+    userId: string,
+    address: Omit<IUserAddress, 'id'>,
+  ): Promise<IUserAddress[] | null> {
     const user = await UserModel.findById(userId);
     if (!user) return null;
 

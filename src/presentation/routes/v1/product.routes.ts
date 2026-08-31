@@ -21,25 +21,25 @@ const getController = () => container.resolve(ProductController);
 // ─── Public Endpoints ────────────────────────────────────────────────────────
 productRouter.get(
   '/featured',
-  asyncHandler((req, res) => getController().getFeatured(req, res))
+  asyncHandler((req, res) => getController().getFeatured(req, res)),
 );
 
 productRouter.get(
   '/slug/:slug',
   validate(productSlugParamSchema),
-  asyncHandler((req, res) => getController().getProductBySlug(req, res))
+  asyncHandler((req, res) => getController().getProductBySlug(req, res)),
 );
 
 productRouter.get(
   '/:id',
   validate(productIdParamSchema),
-  asyncHandler((req, res) => getController().getProductById(req, res))
+  asyncHandler((req, res) => getController().getProductById(req, res)),
 );
 
 productRouter.get(
   '/',
   validate(productQuerySchema),
-  asyncHandler((req, res) => getController().listProducts(req, res))
+  asyncHandler((req, res) => getController().listProducts(req, res)),
 );
 
 // ─── Admin Endpoints ─────────────────────────────────────────────────────────
@@ -48,7 +48,7 @@ productRouter.post(
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN),
   validate(createProductSchema),
-  asyncHandler((req, res) => getController().createProduct(req, res))
+  asyncHandler((req, res) => getController().createProduct(req, res)),
 );
 
 productRouter.patch(
@@ -56,7 +56,7 @@ productRouter.patch(
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN),
   validate(updateStockSchema),
-  asyncHandler((req, res) => getController().updateStock(req, res))
+  asyncHandler((req, res) => getController().updateStock(req, res)),
 );
 
 productRouter.patch(
@@ -64,7 +64,7 @@ productRouter.patch(
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN),
   validate(updateProductSchema),
-  asyncHandler((req, res) => getController().updateProduct(req, res))
+  asyncHandler((req, res) => getController().updateProduct(req, res)),
 );
 
 productRouter.delete(
@@ -72,7 +72,7 @@ productRouter.delete(
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN),
   validate(productIdParamSchema),
-  asyncHandler((req, res) => getController().deleteProduct(req, res))
+  asyncHandler((req, res) => getController().deleteProduct(req, res)),
 );
 
 export { productRouter };

@@ -51,9 +51,7 @@ export class WishlistRepository implements IWishlistRepository {
       return this.mapToEntity(doc.toJSON());
     }
 
-    const exists = doc.items.some(
-      (item: any) => item.productId.toString() === productId,
-    );
+    const exists = doc.items.some((item: any) => item.productId.toString() === productId);
 
     if (!exists) {
       doc.items.push({ productId: prodObjId, addedAt: new Date() } as any);

@@ -38,7 +38,8 @@ export class StripeProvider {
     params: ICreateCheckoutSessionParams,
   ): Promise<ICheckoutSessionResult> {
     const successUrl =
-      params.successUrl || `${env.APP_URL}/checkout/success?order_id=${params.orderId}&session_id={CHECKOUT_SESSION_ID}`;
+      params.successUrl ||
+      `${env.APP_URL}/checkout/success?order_id=${params.orderId}&session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl =
       params.cancelUrl || `${env.APP_URL}/checkout/cancel?order_id=${params.orderId}`;
     const currency = (params.currency || 'usd').toLowerCase();
@@ -81,17 +82,10 @@ export class StripeProvider {
   }
 
   constructWebhookEvent(payload: string | Buffer, signature: string): Stripe.Event {
-    return this.stripe.webhooks.constructEvent(
-      payload,
-      signature,
-      env.STRIPE_WEBHOOK_SECRET,
-    );
+    return this.stripe.webhooks.constructEvent(payload, signature, env.STRIPE_WEBHOOK_SECRET);
   }
 
-  async createRefund(
-    paymentIntentId: string,
-    amount?: number,
-  ): Promise<IRefundResult> {
+  async createRefund(paymentIntentId: string, amount?: number): Promise<IRefundResult> {
     const refundData: Stripe.RefundCreateParams = {
       payment_intent: paymentIntentId,
     };

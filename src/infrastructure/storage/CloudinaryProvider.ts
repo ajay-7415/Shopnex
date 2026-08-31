@@ -1,9 +1,6 @@
 import { injectable } from 'tsyringe';
 import crypto from 'crypto';
-import {
-  IStorageProvider,
-  UploadResult,
-} from '../../application/interfaces/IStorageProvider';
+import { IStorageProvider, UploadResult } from '../../application/interfaces/IStorageProvider';
 import { logger } from '../../shared/logger/Logger';
 
 @injectable()
@@ -14,10 +11,7 @@ export class CloudinaryProvider implements IStorageProvider {
     this.cloudName = process.env.CLOUDINARY_CLOUD_NAME || 'shopnex-cloud';
   }
 
-  async upload(
-    file: Express.Multer.File,
-    folder: string = 'products',
-  ): Promise<UploadResult> {
+  async upload(file: Express.Multer.File, folder: string = 'products'): Promise<UploadResult> {
     const hash = crypto
       .createHash('md5')
       .update(file.buffer || Buffer.from(file.originalname))

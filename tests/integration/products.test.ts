@@ -44,13 +44,13 @@ describe('Product Endpoints (Integration Tests)', () => {
   const customerToken = jwt.sign(
     { id: '507f1f77bcf86cd799439011', email: 'customer@example.com', role: UserRole.CUSTOMER },
     env.JWT_SECRET,
-    { expiresIn: '15m' }
+    { expiresIn: '15m' },
   );
 
   const adminToken = jwt.sign(
     { id: '507f1f77bcf86cd799439022', email: 'admin@example.com', role: UserRole.ADMIN },
     env.JWT_SECRET,
-    { expiresIn: '15m' }
+    { expiresIn: '15m' },
   );
 
   beforeAll(() => {

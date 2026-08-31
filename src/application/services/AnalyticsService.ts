@@ -21,10 +21,7 @@ export class AnalyticsService {
     return this.analyticsRepo.getOverviewMetrics();
   }
 
-  async getSales(
-    startDateStr?: string,
-    endDateStr?: string,
-  ): Promise<SalesDataPointDto[]> {
+  async getSales(startDateStr?: string, endDateStr?: string): Promise<SalesDataPointDto[]> {
     const end = endDateStr ? new Date(endDateStr) : new Date();
     const start = startDateStr
       ? new Date(startDateStr)

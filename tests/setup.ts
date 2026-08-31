@@ -7,4 +7,3 @@ import 'reflect-metadata';
 import '../src/container';
 
 jest.setTimeout(60000);
-

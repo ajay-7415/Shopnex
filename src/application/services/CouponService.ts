@@ -29,7 +29,10 @@ export class CouponService {
       throw new ValidationError('Expiry date must be after start date');
     }
 
-    if (dto.discountType === 'percentage' && (dto.discountAmount <= 0 || dto.discountAmount > 100)) {
+    if (
+      dto.discountType === 'percentage' &&
+      (dto.discountAmount <= 0 || dto.discountAmount > 100)
+    ) {
       throw new ValidationError('Percentage discount must be between 1 and 100');
     }
 
@@ -67,7 +70,13 @@ export class CouponService {
       search?: string;
       discountType?: string;
     } = {},
-  ): Promise<{ coupons: ICoupon[]; total: number; page: number; limit: number; totalPages: number }> {
+  ): Promise<{
+    coupons: ICoupon[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.max(1, Math.min(100, Number(query.limit) || 20));
     const skip = (page - 1) * limit;
@@ -96,8 +105,12 @@ export class CouponService {
       throw new NotFoundError('Coupon');
     }
 
-    if (dto.discountType === 'percentage' || (existing.discountType === 'percentage' && dto.discountAmount !== undefined)) {
-      const amount = dto.discountAmount !== undefined ? dto.discountAmount : existing.discountAmount;
+    if (
+      dto.discountType === 'percentage' ||
+      (existing.discountType === 'percentage' && dto.discountAmount !== undefined)
+    ) {
+      const amount =
+        dto.discountAmount !== undefined ? dto.discountAmount : existing.discountAmount;
       if (amount <= 0 || amount > 100) {
         throw new ValidationError('Percentage discount must be between 1 and 100');
       }

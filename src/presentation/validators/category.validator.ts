@@ -2,7 +2,11 @@ import { z } from 'zod';
 
 export const createCategorySchema = z.object({
   body: z.object({
-    name: z.string().min(1, 'Category name is required').max(100, 'Name cannot exceed 100 characters').trim(),
+    name: z
+      .string()
+      .min(1, 'Category name is required')
+      .max(100, 'Name cannot exceed 100 characters')
+      .trim(),
     slug: z.string().max(100).trim().optional(),
     description: z.string().max(1000).trim().optional(),
     image: z.string().trim().optional(),

@@ -49,8 +49,18 @@ describe('CI/CD Pipeline Specifications (Unit Tests)', () => {
       expect(pkg.scripts['audit:deps']).toBeDefined();
       expect(pkg.scripts['build']).toBeDefined();
       expect(pkg.scripts['test:coverage']).toBeDefined();
+      expect(pkg.scripts['lint']).toBeDefined();
+    });
+
+    it('should declare eslint and typescript-eslint devDependencies', () => {
+      const pkg = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
+
+      expect(pkg.devDependencies['eslint']).toBeDefined();
+      expect(pkg.devDependencies['@typescript-eslint/parser']).toBeDefined();
+      expect(pkg.devDependencies['@typescript-eslint/eslint-plugin']).toBeDefined();
     });
   });
+
 
   describe('Dependency Health & Dependabot Configuration', () => {
     const dependabotPath = path.join(rootDir, '.github', 'dependabot.yml');
@@ -68,4 +78,3 @@ describe('CI/CD Pipeline Specifications (Unit Tests)', () => {
     });
   });
 });
-

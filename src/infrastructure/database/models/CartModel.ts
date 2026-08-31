@@ -92,7 +92,7 @@ const CartItemSchema = new Schema(
         return ret;
       },
     },
-  }
+  },
 );
 
 const CartSchema = new Schema<ICartDocument>(
@@ -155,7 +155,7 @@ const CartSchema = new Schema<ICartDocument>(
         return ret;
       },
     },
-  }
+  },
 );
 
 export const CartModel = mongoose.model<ICartDocument>('Cart', CartSchema);

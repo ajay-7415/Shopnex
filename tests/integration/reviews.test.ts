@@ -77,9 +77,7 @@ describe('Review Endpoints (Integration Tests)', () => {
 
   beforeAll(() => {
     mockReviewRepo = {
-      create: jest.fn().mockImplementation((data) =>
-        Promise.resolve({ ...mockReview, ...data }),
-      ),
+      create: jest.fn().mockImplementation((data) => Promise.resolve({ ...mockReview, ...data })),
       findById: jest.fn(),
       findByProductAndUser: jest.fn(),
       findByProductId: jest.fn().mockResolvedValue({
@@ -90,9 +88,9 @@ describe('Review Endpoints (Integration Tests)', () => {
         reviews: [mockReview],
         total: 1,
       }),
-      update: jest.fn().mockImplementation((id, data) =>
-        Promise.resolve({ ...mockReview, ...data }),
-      ),
+      update: jest
+        .fn()
+        .mockImplementation((id, data) => Promise.resolve({ ...mockReview, ...data })),
       delete: jest.fn().mockResolvedValue(true),
       calculateProductRatingStats: jest.fn().mockResolvedValue({
         averageRating: 5.0,
@@ -107,9 +105,9 @@ describe('Review Endpoints (Integration Tests)', () => {
       findBySku: jest.fn(),
       findAll: jest.fn(),
       findFeatured: jest.fn(),
-      update: jest.fn().mockImplementation((id, data) =>
-        Promise.resolve({ ...mockProduct, ...data }),
-      ),
+      update: jest
+        .fn()
+        .mockImplementation((id, data) => Promise.resolve({ ...mockProduct, ...data })),
       delete: jest.fn(),
       updateStock: jest.fn(),
       existsBySlug: jest.fn(),
@@ -146,13 +144,11 @@ describe('Review Endpoints (Integration Tests)', () => {
     });
 
     it('should reject unauthenticated review submission (401)', async () => {
-      const response = await request(app)
-        .post(`/api/v1/reviews/products/${productId}`)
-        .send({
-          rating: 5,
-          title: 'Fantastic sound',
-          comment: 'Super clear highs and deep bass.',
-        });
+      const response = await request(app).post(`/api/v1/reviews/products/${productId}`).send({
+        rating: 5,
+        title: 'Fantastic sound',
+        comment: 'Super clear highs and deep bass.',
+      });
 
       expect(response.status).toBe(401);
     });

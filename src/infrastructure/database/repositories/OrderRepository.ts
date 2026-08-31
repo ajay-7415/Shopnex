@@ -33,9 +33,10 @@ export class OrderRepository implements IOrderRepository {
   async create(data: Partial<IOrder>): Promise<IOrder> {
     const itemsFormatted = (data.items || []).map((item) => ({
       productId: new mongoose.Types.ObjectId(item.productId),
-      variantId: item.variantId && mongoose.Types.ObjectId.isValid(item.variantId)
-        ? new mongoose.Types.ObjectId(item.variantId)
-        : null,
+      variantId:
+        item.variantId && mongoose.Types.ObjectId.isValid(item.variantId)
+          ? new mongoose.Types.ObjectId(item.variantId)
+          : null,
       name: item.name,
       sku: item.sku,
       price: item.price,
@@ -68,7 +69,7 @@ export class OrderRepository implements IOrderRepository {
 
   async findByUserId(
     userId: string,
-    query: OrderQueryDto
+    query: OrderQueryDto,
   ): Promise<{ orders: IOrder[]; total: number }> {
     if (!mongoose.Types.ObjectId.isValid(userId)) {
       return { orders: [], total: 0 };
@@ -103,9 +104,7 @@ export class OrderRepository implements IOrderRepository {
     };
   }
 
-  async findAll(
-    query: OrderQueryDto
-  ): Promise<{ orders: IOrder[]; total: number }> {
+  async findAll(query: OrderQueryDto): Promise<{ orders: IOrder[]; total: number }> {
     const filter: Record<string, any> = {};
 
     if (query.status) {
@@ -138,11 +137,7 @@ export class OrderRepository implements IOrderRepository {
       return null;
     }
 
-    const updated = await OrderModel.findByIdAndUpdate(
-      id,
-      { $set: data },
-      { new: true }
-    );
+    const updated = await OrderModel.findByIdAndUpdate(id, { $set: data }, { new: true });
 
     return updated ? this.toEntity(updated) : null;
   }

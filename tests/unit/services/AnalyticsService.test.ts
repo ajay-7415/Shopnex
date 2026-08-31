@@ -64,15 +64,11 @@ describe('AnalyticsService (Unit Tests)', () => {
     });
 
     it('should throw ValidationError if start date is after end date', async () => {
-      await expect(
-        service.getSales('2026-08-20', '2026-08-10'),
-      ).rejects.toThrow(ValidationError);
+      await expect(service.getSales('2026-08-20', '2026-08-10')).rejects.toThrow(ValidationError);
     });
 
     it('should throw ValidationError if date string is invalid', async () => {
-      await expect(
-        service.getSales('not-a-date', '2026-08-10'),
-      ).rejects.toThrow(ValidationError);
+      await expect(service.getSales('not-a-date', '2026-08-10')).rejects.toThrow(ValidationError);
     });
   });
 

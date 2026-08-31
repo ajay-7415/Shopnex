@@ -87,7 +87,8 @@ export const seedProducts = [
     name: 'ShopNex Pro ANC Headphones',
     slug: 'shopnex-pro-anc-headphones',
     sku: 'TECH-AUD-001',
-    description: 'High-fidelity wireless active noise-canceling headphones with 40-hour battery life.',
+    description:
+      'High-fidelity wireless active noise-canceling headphones with 40-hour battery life.',
     shortDescription: 'Active Noise Canceling Wireless Headphones',
     price: 249.99,
     compareAtPrice: 299.99,
@@ -127,7 +128,8 @@ export const seedProducts = [
     name: 'Smart Ergonomic Watch Series 6',
     slug: 'smart-ergonomic-watch-series-6',
     sku: 'TECH-WAT-003',
-    description: 'Comprehensive health monitoring smartwatch with GPS and sapphire crystal display.',
+    description:
+      'Comprehensive health monitoring smartwatch with GPS and sapphire crystal display.',
     shortDescription: 'Health & Fitness GPS Smartwatch',
     price: 199.99,
     compareAtPrice: 249.99,
@@ -187,7 +189,8 @@ export const seedProducts = [
     name: 'Precision Pour-Over Coffee Maker',
     slug: 'precision-pour-over-coffee-maker',
     sku: 'HOME-COF-001',
-    description: 'Borosilicate glass pour-over dripper with reusable stainless steel micro-mesh filter.',
+    description:
+      'Borosilicate glass pour-over dripper with reusable stainless steel micro-mesh filter.',
     shortDescription: 'Pour-Over Coffee Dripper Set',
     price: 45.0,
     compareAtPrice: 55.0,
@@ -207,7 +210,8 @@ export const seedProducts = [
     name: 'Cast Iron Dutch Oven (5.5 Qt)',
     slug: 'cast-iron-dutch-oven-55-qt',
     sku: 'HOME-DUT-002',
-    description: 'Enameled heavy-gauge cast iron Dutch oven for braising, baking sourdough, and stews.',
+    description:
+      'Enameled heavy-gauge cast iron Dutch oven for braising, baking sourdough, and stews.',
     shortDescription: 'Enameled 5.5 Quart Dutch Oven',
     price: 89.99,
     compareAtPrice: 119.99,
@@ -227,7 +231,8 @@ export const seedProducts = [
     name: 'Designing Data-Intensive Applications',
     slug: 'designing-data-intensive-applications',
     sku: 'BOOK-ENG-001',
-    description: 'The definitive guide to the principles and practice of distributed systems engineering.',
+    description:
+      'The definitive guide to the principles and practice of distributed systems engineering.',
     shortDescription: 'Distributed Systems Architecture Guide',
     price: 39.99,
     compareAtPrice: 49.99,

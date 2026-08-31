@@ -24,13 +24,13 @@ orderRouter.use(authenticate);
 orderRouter.post(
   '/',
   validate(createOrderSchema),
-  asyncHandler((req, res) => getController().createOrder(req, res))
+  asyncHandler((req, res) => getController().createOrder(req, res)),
 );
 
 orderRouter.get(
   '/',
   validate(orderQuerySchema),
-  asyncHandler((req, res) => getController().getUserOrders(req, res))
+  asyncHandler((req, res) => getController().getUserOrders(req, res)),
 );
 
 // Admin-specific routes
@@ -38,27 +38,27 @@ orderRouter.get(
   '/admin/all',
   authorize(UserRole.ADMIN),
   validate(orderQuerySchema),
-  asyncHandler((req, res) => getController().getAllOrdersAdmin(req, res))
+  asyncHandler((req, res) => getController().getAllOrdersAdmin(req, res)),
 );
 
 orderRouter.patch(
   '/:id/status',
   authorize(UserRole.ADMIN),
   validate(updateOrderStatusSchema),
-  asyncHandler((req, res) => getController().updateOrderStatusAdmin(req, res))
+  asyncHandler((req, res) => getController().updateOrderStatusAdmin(req, res)),
 );
 
 // Specific order operations (Customer / Admin)
 orderRouter.get(
   '/:id',
   validate(orderIdParamSchema),
-  asyncHandler((req, res) => getController().getOrderById(req, res))
+  asyncHandler((req, res) => getController().getOrderById(req, res)),
 );
 
 orderRouter.patch(
   '/:id/cancel',
   validate(cancelOrderSchema),
-  asyncHandler((req, res) => getController().cancelOrder(req, res))
+  asyncHandler((req, res) => getController().cancelOrder(req, res)),
 );
 
 export { orderRouter };

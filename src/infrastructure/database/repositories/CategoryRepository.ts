@@ -95,9 +95,11 @@ export class CategoryRepository implements ICategoryRepository {
     if (!mongoose.Types.ObjectId.isValid(parentId)) {
       return [];
     }
-    const docs = await CategoryModel.find({ parentId: new mongoose.Types.ObjectId(parentId) }).sort({
-      displayOrder: 1,
-    });
+    const docs = await CategoryModel.find({ parentId: new mongoose.Types.ObjectId(parentId) }).sort(
+      {
+        displayOrder: 1,
+      },
+    );
     return docs.map((d) => this.toEntity(d));
   }
 
@@ -154,7 +156,7 @@ export class CategoryRepository implements ICategoryRepository {
 
     await CategoryModel.updateMany(
       { parentId: new mongoose.Types.ObjectId(oldParentId) },
-      { $set: { parentId: targetParent } }
+      { $set: { parentId: targetParent } },
     );
   }
 

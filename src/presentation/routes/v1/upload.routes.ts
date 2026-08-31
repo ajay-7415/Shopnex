@@ -4,10 +4,7 @@ import { UploadController } from '../../controllers/UploadController';
 import { authenticate } from '../../middleware/auth.middleware';
 import { authorize } from '../../middleware/rbac.middleware';
 import { UserRole } from '../../../domain/enums/UserRole';
-import {
-  uploadSingle,
-  uploadMultiple,
-} from '../../middleware/upload.middleware';
+import { uploadSingle, uploadMultiple } from '../../middleware/upload.middleware';
 import { asyncHandler } from '../../../shared/utils';
 
 const uploadRouter = Router();

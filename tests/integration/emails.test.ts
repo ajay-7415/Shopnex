@@ -65,8 +65,7 @@ describe('Email Endpoints (Integration Tests)', () => {
     });
 
     it('should reject unauthenticated request (401)', async () => {
-      const response = await request(app)
-        .post('/api/v1/emails/test');
+      const response = await request(app).post('/api/v1/emails/test');
 
       expect(response.status).toBe(401);
     });

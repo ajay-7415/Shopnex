@@ -84,9 +84,9 @@ describe('UserService (Unit Tests)', () => {
     it('should throw NotFoundError if user to update does not exist', async () => {
       mockUserRepo.update.mockResolvedValue(null);
 
-      await expect(userService.updateProfile('non-existent', { firstName: 'Jane' })).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(
+        userService.updateProfile('non-existent', { firstName: 'Jane' }),
+      ).rejects.toThrow(NotFoundError);
     });
   });
 
@@ -127,7 +127,10 @@ describe('UserService (Unit Tests)', () => {
         postalCode: '02101',
         country: 'USA',
       };
-      mockUserRepo.addAddress.mockResolvedValue([mockAddress, { id: 'addr-2', ...newAddress, isDefault: false }]);
+      mockUserRepo.addAddress.mockResolvedValue([
+        mockAddress,
+        { id: 'addr-2', ...newAddress, isDefault: false },
+      ]);
 
       const addresses = await userService.addAddress('user-123', newAddress);
 
@@ -139,10 +142,14 @@ describe('UserService (Unit Tests)', () => {
       const updatedList = [{ ...mockAddress, street: '789 Pine St' }];
       mockUserRepo.updateAddress.mockResolvedValue(updatedList);
 
-      const result = await userService.updateAddress('user-123', 'addr-1', { street: '789 Pine St' });
+      const result = await userService.updateAddress('user-123', 'addr-1', {
+        street: '789 Pine St',
+      });
 
       expect(result[0].street).toBe('789 Pine St');
-      expect(mockUserRepo.updateAddress).toHaveBeenCalledWith('user-123', 'addr-1', { street: '789 Pine St' });
+      expect(mockUserRepo.updateAddress).toHaveBeenCalledWith('user-123', 'addr-1', {
+        street: '789 Pine St',
+      });
     });
 
     it('should delete an address', async () => {
@@ -204,7 +211,10 @@ describe('UserService (Unit Tests)', () => {
       const result = await userService.updateUserStatus('user-123', { isActive: false });
 
       expect(result.isActive).toBe(false);
-      expect(mockUserRepo.update).toHaveBeenCalledWith('user-123', { isActive: false, refreshToken: null });
+      expect(mockUserRepo.update).toHaveBeenCalledWith('user-123', {
+        isActive: false,
+        refreshToken: null,
+      });
     });
 
     it('should delete a user permanently', async () => {

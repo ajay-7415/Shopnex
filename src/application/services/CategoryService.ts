@@ -15,7 +15,7 @@ import { parsePagination, buildPaginationMeta } from '../../shared/utils/paginat
 export class CategoryService {
   constructor(
     @inject('ICategoryRepository')
-    private readonly categoryRepository: ICategoryRepository
+    private readonly categoryRepository: ICategoryRepository,
   ) {}
 
   async createCategory(dto: CreateCategoryDto): Promise<ICategory> {

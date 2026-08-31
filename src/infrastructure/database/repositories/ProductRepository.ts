@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { injectable } from 'tsyringe';
 import { IProductRepository } from '../../../application/interfaces/IProductRepository';
-import { IProduct, IProductVariant } from '../../../domain/entities/Product';
+import { IProduct } from '../../../domain/entities/Product';
 import { ProductQueryDto } from '../../../application/dtos/product.dto';
 import { ProductStatus } from '../../../domain/enums/ProductStatus';
 import { ProductModel, IProductDocument } from '../models/ProductModel';
@@ -21,7 +21,8 @@ export class ProductRepository implements IProductRepository {
         price: v.price,
         compareAtPrice: v.compareAtPrice,
         stock: v.stock,
-        attributes: v.attributes instanceof Map ? Object.fromEntries(v.attributes) : v.attributes || {},
+        attributes:
+          v.attributes instanceof Map ? Object.fromEntries(v.attributes) : v.attributes || {},
         image: v.image,
       }));
     } else {
@@ -210,7 +211,7 @@ export class ProductRepository implements IProductRepository {
       const doc = await ProductModel.findOneAndUpdate(
         { _id: id, 'variants._id': new mongoose.Types.ObjectId(variantId) },
         { $set: { 'variants.$.stock': newStock } },
-        { new: true }
+        { new: true },
       );
       if (doc) {
         // Recalculate total stock
@@ -227,7 +228,7 @@ export class ProductRepository implements IProductRepository {
     const updated = await ProductModel.findByIdAndUpdate(
       id,
       { $set: { stock: newStock, status } },
-      { new: true }
+      { new: true },
     );
     return updated ? this.toEntity(updated) : null;
   }

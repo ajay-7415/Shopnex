@@ -62,17 +62,17 @@ export const CONSTANTS = {
 
   /** Cache TTL in seconds */
   CACHE_TTL: {
-    SHORT: 60,          // 1 minute
-    MEDIUM: 300,        // 5 minutes
-    LONG: 3600,         // 1 hour
-    VERY_LONG: 86400,   // 24 hours
+    SHORT: 60, // 1 minute
+    MEDIUM: 300, // 5 minutes
+    LONG: 3600, // 1 hour
+    VERY_LONG: 86400, // 24 hours
   },
 
   /** Rate limit presets */
   RATE_LIMITS: {
-    AUTH: { windowMs: 15 * 60 * 1000, max: 10 },     // 10 requests per 15 min
-    API: { windowMs: 15 * 60 * 1000, max: 100 },      // 100 requests per 15 min
-    UPLOAD: { windowMs: 15 * 60 * 1000, max: 20 },    // 20 uploads per 15 min
+    AUTH: { windowMs: 15 * 60 * 1000, max: 10 }, // 10 requests per 15 min
+    API: { windowMs: 15 * 60 * 1000, max: 100 }, // 100 requests per 15 min
+    UPLOAD: { windowMs: 15 * 60 * 1000, max: 20 }, // 20 uploads per 15 min
   },
 
   /** Max file upload size in bytes (5MB) */

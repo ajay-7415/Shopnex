@@ -102,10 +102,14 @@ const CouponSchema = new Schema<ICouponDocument>(
       transform: (_doc, ret: Record<string, any>) => {
         ret.id = ret._id ? ret._id.toString() : ret.id;
         if (ret.applicableCategories && Array.isArray(ret.applicableCategories)) {
-          ret.applicableCategories = ret.applicableCategories.map((c: any) => (c._id ? c._id.toString() : c.toString()));
+          ret.applicableCategories = ret.applicableCategories.map((c: any) =>
+            c._id ? c._id.toString() : c.toString(),
+          );
         }
         if (ret.applicableProducts && Array.isArray(ret.applicableProducts)) {
-          ret.applicableProducts = ret.applicableProducts.map((p: any) => (p._id ? p._id.toString() : p.toString()));
+          ret.applicableProducts = ret.applicableProducts.map((p: any) =>
+            p._id ? p._id.toString() : p.toString(),
+          );
         }
         delete ret._id;
         delete ret.__v;

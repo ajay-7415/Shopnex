@@ -55,7 +55,4 @@ const WishlistSchema = new Schema(
   },
 );
 
-export const WishlistModel = mongoose.model<IWishlistDocument>(
-  'Wishlist',
-  WishlistSchema,
-);
+export const WishlistModel = mongoose.model<IWishlistDocument>('Wishlist', WishlistSchema);

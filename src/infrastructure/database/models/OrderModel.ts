@@ -92,7 +92,7 @@ const OrderItemSchema = new Schema(
       min: 0,
     },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ShippingAddressSchema = new Schema(
@@ -106,7 +106,7 @@ const ShippingAddressSchema = new Schema(
     postalCode: { type: String, required: true, trim: true },
     country: { type: String, required: true, trim: true },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const OrderStatusHistorySchema = new Schema(
@@ -125,7 +125,7 @@ const OrderStatusHistorySchema = new Schema(
       default: Date.now,
     },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const OrderSchema = new Schema<IOrderDocument>(
@@ -237,7 +237,7 @@ const OrderSchema = new Schema<IOrderDocument>(
         return ret;
       },
     },
-  }
+  },
 );
 
 OrderSchema.index({ createdAt: -1 });

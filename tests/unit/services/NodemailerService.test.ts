@@ -49,10 +49,7 @@ describe('NodemailerService (Unit Tests)', () => {
 
   describe('sendWelcomeEmail', () => {
     it('should render welcome template and dispatch email', async () => {
-      const result = await emailService.sendWelcomeEmail(
-        'alice@example.com',
-        'Alice',
-      );
+      const result = await emailService.sendWelcomeEmail('alice@example.com', 'Alice');
 
       expect(result).toBe(true);
     });

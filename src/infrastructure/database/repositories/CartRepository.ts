@@ -14,14 +14,25 @@ export class CartRepository implements ICartRepository {
     if (doc.items && Array.isArray(doc.items)) {
       json.items = doc.items.map((item: any): ICartItem => ({
         id: item._id ? item._id.toString() : item.id,
-        productId: item.productId ? (item.productId._id ? item.productId._id.toString() : item.productId.toString()) : '',
-        variantId: item.variantId ? (item.variantId._id ? item.variantId._id.toString() : item.variantId.toString()) : null,
+        productId: item.productId
+          ? item.productId._id
+            ? item.productId._id.toString()
+            : item.productId.toString()
+          : '',
+        variantId: item.variantId
+          ? item.variantId._id
+            ? item.variantId._id.toString()
+            : item.variantId.toString()
+          : null,
         name: item.name,
         sku: item.sku,
         price: item.price,
         quantity: item.quantity,
         image: item.image,
-        attributes: item.attributes instanceof Map ? Object.fromEntries(item.attributes) : item.attributes || {},
+        attributes:
+          item.attributes instanceof Map
+            ? Object.fromEntries(item.attributes)
+            : item.attributes || {},
         itemTotal: item.itemTotal,
       }));
     } else {
@@ -44,9 +55,10 @@ export class CartRepository implements ICartRepository {
 
     const itemsFormatted = (data.items || []).map((item) => ({
       productId: new mongoose.Types.ObjectId(item.productId),
-      variantId: item.variantId && mongoose.Types.ObjectId.isValid(item.variantId)
-        ? new mongoose.Types.ObjectId(item.variantId)
-        : null,
+      variantId:
+        item.variantId && mongoose.Types.ObjectId.isValid(item.variantId)
+          ? new mongoose.Types.ObjectId(item.variantId)
+          : null,
       name: item.name,
       sku: item.sku,
       price: item.price,
@@ -70,7 +82,7 @@ export class CartRepository implements ICartRepository {
     const updated = await CartModel.findOneAndUpdate(
       { userId: userIdObj },
       { $set: updateDoc },
-      { new: true, upsert: true }
+      { new: true, upsert: true },
     );
 
     return this.toEntity(updated);
@@ -92,7 +104,7 @@ export class CartRepository implements ICartRepository {
           total: 0,
           couponCode: null,
         },
-      }
+      },
     );
     return !!res;
   }

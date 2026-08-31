@@ -10,9 +10,7 @@ export interface IReviewRepository {
     page: number,
     limit: number,
   ): Promise<{ reviews: IReview[]; total: number }>;
-  findAll(
-    query: ReviewQueryDto,
-  ): Promise<{ reviews: IReview[]; total: number }>;
+  findAll(query: ReviewQueryDto): Promise<{ reviews: IReview[]; total: number }>;
   update(id: string, data: Partial<IReview>): Promise<IReview | null>;
   delete(id: string): Promise<boolean>;
   calculateProductRatingStats(

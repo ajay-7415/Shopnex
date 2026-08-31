@@ -56,7 +56,7 @@ const ProductVariantSchema = new Schema(
         return ret;
       },
     },
-  }
+  },
 );
 
 const ProductSchema = new Schema<IProductDocument>(
@@ -186,7 +186,7 @@ const ProductSchema = new Schema<IProductDocument>(
         return ret;
       },
     },
-  }
+  },
 );
 
 ProductSchema.index({ status: 1, isActive: 1, price: 1 });

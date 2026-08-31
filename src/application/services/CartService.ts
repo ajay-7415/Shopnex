@@ -10,16 +10,14 @@ import { ProductStatus } from '../../domain/enums/ProductStatus';
 export class CartService {
   constructor(
     @inject('ICartRepository') private cartRepository: ICartRepository,
-    @inject('IProductRepository') private productRepository: IProductRepository
+    @inject('IProductRepository') private productRepository: IProductRepository,
   ) {}
 
   private recalculateCart(cart: Partial<ICart> & { items: ICartItem[] }): void {
     cart.items = cart.items || [];
     cart.itemCount = cart.items.length;
     cart.totalQuantity = cart.items.reduce((sum, item) => sum + item.quantity, 0);
-    cart.subtotal = Number(
-      cart.items.reduce((sum, item) => sum + item.itemTotal, 0).toFixed(2)
-    );
+    cart.subtotal = Number(cart.items.reduce((sum, item) => sum + item.itemTotal, 0).toFixed(2));
     const discount = cart.discount || 0;
     cart.total = Number(Math.max(0, cart.subtotal - discount).toFixed(2));
   }
@@ -61,7 +59,7 @@ export class CartService {
 
     if (dto.variantId) {
       const variant = (product.variants || []).find(
-        (v) => v.id === dto.variantId || (v as any)._id === dto.variantId
+        (v) => v.id === dto.variantId || (v as any)._id === dto.variantId,
       );
       if (!variant) {
         throw new NotFoundError('Selected product variant was not found');
@@ -94,7 +92,7 @@ export class CartService {
     const existingIndex = cart.items.findIndex(
       (i) =>
         i.productId === dto.productId &&
-        ((!i.variantId && !dto.variantId) || i.variantId === dto.variantId)
+        ((!i.variantId && !dto.variantId) || i.variantId === dto.variantId),
     );
 
     const currentQtyInCart = existingIndex > -1 ? cart.items[existingIndex].quantity : 0;
@@ -102,7 +100,7 @@ export class CartService {
 
     if (finalQuantity > availableStock) {
       throw new ValidationError(
-        `Cannot add ${dto.quantity} item(s). Only ${availableStock} in stock (${currentQtyInCart} already in cart).`
+        `Cannot add ${dto.quantity} item(s). Only ${availableStock} in stock (${currentQtyInCart} already in cart).`,
       );
     }
 
@@ -133,7 +131,7 @@ export class CartService {
   async updateItemQuantity(
     userId: string,
     productId: string,
-    dto: UpdateCartItemQuantityDto
+    dto: UpdateCartItemQuantityDto,
   ): Promise<ICart> {
     const cart = await this.cartRepository.findByUserId(userId);
     if (!cart || cart.items.length === 0) {
@@ -143,7 +141,7 @@ export class CartService {
     const itemIndex = cart.items.findIndex(
       (i) =>
         i.productId === productId &&
-        ((!i.variantId && !dto.variantId) || i.variantId === dto.variantId)
+        ((!i.variantId && !dto.variantId) || i.variantId === dto.variantId),
     );
 
     if (itemIndex === -1) {
@@ -165,7 +163,7 @@ export class CartService {
     let availableStock = product.stock;
     if (dto.variantId) {
       const variant = (product.variants || []).find(
-        (v) => v.id === dto.variantId || (v as any)._id === dto.variantId
+        (v) => v.id === dto.variantId || (v as any)._id === dto.variantId,
       );
       if (!variant) {
         throw new NotFoundError('Product variant not found');
@@ -175,13 +173,13 @@ export class CartService {
 
     if (dto.quantity > availableStock) {
       throw new ValidationError(
-        `Requested quantity ${dto.quantity} exceeds available stock of ${availableStock}.`
+        `Requested quantity ${dto.quantity} exceeds available stock of ${availableStock}.`,
       );
     }
 
     cart.items[itemIndex].quantity = dto.quantity;
     cart.items[itemIndex].itemTotal = Number(
-      (cart.items[itemIndex].price * dto.quantity).toFixed(2)
+      (cart.items[itemIndex].price * dto.quantity).toFixed(2),
     );
 
     this.recalculateCart(cart);
@@ -197,10 +195,7 @@ export class CartService {
     const initialLength = cart.items.length;
     cart.items = cart.items.filter(
       (i) =>
-        !(
-          i.productId === productId &&
-          ((!i.variantId && !variantId) || i.variantId === variantId)
-        )
+        !(i.productId === productId && ((!i.variantId && !variantId) || i.variantId === variantId)),
     );
 
     if (cart.items.length === initialLength) {

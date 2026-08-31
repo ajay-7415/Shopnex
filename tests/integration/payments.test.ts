@@ -91,17 +91,15 @@ describe('Payment Endpoints (Integration Tests)', () => {
 
   beforeAll(() => {
     mockPaymentRepo = {
-      create: jest.fn().mockImplementation((data) =>
-        Promise.resolve({ ...mockPayment, ...data }),
-      ),
+      create: jest.fn().mockImplementation((data) => Promise.resolve({ ...mockPayment, ...data })),
       findById: jest.fn(),
       findByOrderId: jest.fn(),
       findByStripeSessionId: jest.fn(),
       findByPaymentIntentId: jest.fn(),
       findByTransactionId: jest.fn(),
-      update: jest.fn().mockImplementation((id, data) =>
-        Promise.resolve({ ...mockPayment, ...data }),
-      ),
+      update: jest
+        .fn()
+        .mockImplementation((id, data) => Promise.resolve({ ...mockPayment, ...data })),
       findUserPayments: jest.fn().mockResolvedValue({ payments: [mockPayment], total: 1 }),
     };
 
@@ -111,9 +109,9 @@ describe('Payment Endpoints (Integration Tests)', () => {
       findByOrderNumber: jest.fn(),
       findByUserId: jest.fn(),
       findAll: jest.fn(),
-      update: jest.fn().mockImplementation((id, data) =>
-        Promise.resolve({ ...mockOrder, ...data }),
-      ),
+      update: jest
+        .fn()
+        .mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
       countByUserId: jest.fn(),
       countAll: jest.fn(),
     };

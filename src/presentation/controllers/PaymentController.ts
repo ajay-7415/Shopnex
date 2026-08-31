@@ -5,18 +5,12 @@ import { sendSuccess, sendCreated } from '../../shared/utils/apiResponse';
 
 @injectable()
 export class PaymentController {
-  constructor(
-    @inject(PaymentService) private readonly paymentService: PaymentService,
-  ) {}
+  constructor(@inject(PaymentService) private readonly paymentService: PaymentService) {}
 
   createCheckoutSession = async (req: Request, res: Response): Promise<void> => {
     const userId = req.user!.id;
     const userEmail = req.user!.email;
-    const result = await this.paymentService.createCheckoutSession(
-      userId,
-      userEmail,
-      req.body,
-    );
+    const result = await this.paymentService.createCheckoutSession(userId, userEmail, req.body);
     sendCreated(res, result, 'Checkout session created successfully');
   };
 

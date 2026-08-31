@@ -20,7 +20,7 @@ describe('Cart Endpoints (Integration Tests)', () => {
   const customerToken = jwt.sign(
     { id: userId, email: 'customer@example.com', role: UserRole.CUSTOMER },
     env.JWT_SECRET,
-    { expiresIn: '15m' }
+    { expiresIn: '15m' },
   );
 
   const mockProduct: IProduct = {

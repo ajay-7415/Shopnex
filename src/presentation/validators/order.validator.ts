@@ -24,7 +24,7 @@ export const createOrderSchema = z.object({
           productId: z.string().min(1, 'Product ID is required').trim(),
           variantId: z.string().trim().optional().nullable(),
           quantity: z.number().int().min(1, 'Quantity must be at least 1'),
-        })
+        }),
       )
       .optional(),
   }),

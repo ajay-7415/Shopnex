@@ -116,7 +116,9 @@ describe('OrderService (Unit Tests)', () => {
       findByOrderNumber: jest.fn(),
       findByUserId: jest.fn(),
       findAll: jest.fn(),
-      update: jest.fn().mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
+      update: jest
+        .fn()
+        .mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
       countByUserId: jest.fn().mockResolvedValue(1),
       countAll: jest.fn().mockResolvedValue(1),
     };
@@ -152,12 +154,7 @@ describe('OrderService (Unit Tests)', () => {
       incrementUsedCount: jest.fn(),
     };
 
-    orderService = new OrderService(
-      mockOrderRepo,
-      mockProductRepo,
-      mockCartRepo,
-      mockCouponRepo
-    );
+    orderService = new OrderService(mockOrderRepo, mockProductRepo, mockCartRepo, mockCouponRepo);
   });
 
   describe('createOrder', () => {
@@ -192,7 +189,7 @@ describe('OrderService (Unit Tests)', () => {
         orderService.createOrder(userId, {
           shippingAddress: mockShippingAddress,
           paymentMethod: 'stripe',
-        })
+        }),
       ).rejects.toThrow(ValidationError);
     });
 
@@ -204,7 +201,7 @@ describe('OrderService (Unit Tests)', () => {
           shippingAddress: mockShippingAddress,
           paymentMethod: 'stripe',
           items: [{ productId: 'unknown-prod', quantity: 1 }],
-        })
+        }),
       ).rejects.toThrow(NotFoundError);
     });
 
@@ -216,7 +213,7 @@ describe('OrderService (Unit Tests)', () => {
           shippingAddress: mockShippingAddress,
           paymentMethod: 'stripe',
           items: [{ productId: 'prod-1', quantity: 5 }],
-        })
+        }),
       ).rejects.toThrow(ValidationError);
     });
 
@@ -272,7 +269,7 @@ describe('OrderService (Unit Tests)', () => {
           paymentMethod: 'stripe',
           couponCode: 'EXPIRED',
           items: [{ productId: 'prod-1', quantity: 1 }],
-        })
+        }),
       ).rejects.toThrow(ValidationError);
     });
   });
@@ -309,17 +306,17 @@ describe('OrderService (Unit Tests)', () => {
     it('should throw AuthorizationError if not owner and not admin', async () => {
       mockOrderRepo.findById.mockResolvedValue({ ...mockOrder, userId: 'other-user' });
 
-      await expect(
-        orderService.getOrderById(userId, 'order-1', false)
-      ).rejects.toThrow(AuthorizationError);
+      await expect(orderService.getOrderById(userId, 'order-1', false)).rejects.toThrow(
+        AuthorizationError,
+      );
     });
 
     it('should throw NotFoundError if order does not exist', async () => {
       mockOrderRepo.findById.mockResolvedValue(null);
 
-      await expect(
-        orderService.getOrderById(userId, 'non-existent', false)
-      ).rejects.toThrow(NotFoundError);
+      await expect(orderService.getOrderById(userId, 'non-existent', false)).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 
@@ -344,9 +341,9 @@ describe('OrderService (Unit Tests)', () => {
         orderStatus: OrderStatus.SHIPPED,
       });
 
-      await expect(
-        orderService.cancelOrder(userId, 'order-1', {})
-      ).rejects.toThrow(ValidationError);
+      await expect(orderService.cancelOrder(userId, 'order-1', {})).rejects.toThrow(
+        ValidationError,
+      );
     });
   });
 
@@ -378,7 +375,7 @@ describe('OrderService (Unit Tests)', () => {
       await expect(
         orderService.updateOrderStatusAdmin('order-1', {
           status: OrderStatus.PROCESSING,
-        })
+        }),
       ).rejects.toThrow(ValidationError);
     });
   });

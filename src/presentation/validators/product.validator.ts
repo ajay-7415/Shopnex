@@ -89,12 +89,29 @@ export const productQuerySchema = z.object({
     limit: z.string().regex(/^\d+$/).transform(Number).optional(),
     search: z.string().trim().optional(),
     categoryId: z.string().optional(),
-    minPrice: z.string().regex(/^\d+(\.\d+)?$/).transform(Number).optional(),
-    maxPrice: z.string().regex(/^\d+(\.\d+)?$/).transform(Number).optional(),
+    minPrice: z
+      .string()
+      .regex(/^\d+(\.\d+)?$/)
+      .transform(Number)
+      .optional(),
+    maxPrice: z
+      .string()
+      .regex(/^\d+(\.\d+)?$/)
+      .transform(Number)
+      .optional(),
     status: z.nativeEnum(ProductStatus).optional(),
-    inStock: z.string().transform((val) => val === 'true').optional(),
-    isFeatured: z.string().transform((val) => val === 'true').optional(),
-    isActive: z.string().transform((val) => val === 'true').optional(),
+    inStock: z
+      .string()
+      .transform((val) => val === 'true')
+      .optional(),
+    isFeatured: z
+      .string()
+      .transform((val) => val === 'true')
+      .optional(),
+    isActive: z
+      .string()
+      .transform((val) => val === 'true')
+      .optional(),
     tags: z.union([z.string(), z.array(z.string())]).optional(),
     sortBy: z.string().trim().optional(),
     sortOrder: z.enum(['asc', 'desc']).optional(),

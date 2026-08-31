@@ -5,21 +5,14 @@ import { sendSuccess, sendCreated } from '../../shared/utils/apiResponse';
 
 @injectable()
 export class ReviewController {
-  constructor(
-    @inject(ReviewService) private readonly reviewService: ReviewService,
-  ) {}
+  constructor(@inject(ReviewService) private readonly reviewService: ReviewService) {}
 
   createReview = async (req: Request, res: Response): Promise<void> => {
     const userId = req.user!.id;
     const userName = (req.user as any)?.firstName || (req.user as any)?.name || 'Customer';
     const productId = req.params.productId as string;
 
-    const result = await this.reviewService.createReview(
-      productId,
-      userId,
-      userName,
-      req.body,
-    );
+    const result = await this.reviewService.createReview(productId, userId, userName, req.body);
     sendCreated(res, result, 'Review submitted successfully');
   };
 

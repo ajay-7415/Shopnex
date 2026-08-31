@@ -59,10 +59,7 @@ export class WishlistService {
     };
   }
 
-  async addToWishlist(
-    userId: string,
-    productId: string,
-  ): Promise<WishlistResponseDto> {
+  async addToWishlist(userId: string, productId: string): Promise<WishlistResponseDto> {
     const product = await this.productRepository.findById(productId);
     if (!product) {
       throw new NotFoundError('Product');
@@ -74,10 +71,7 @@ export class WishlistService {
     return this.getWishlist(userId);
   }
 
-  async removeFromWishlist(
-    userId: string,
-    productId: string,
-  ): Promise<WishlistResponseDto> {
+  async removeFromWishlist(userId: string, productId: string): Promise<WishlistResponseDto> {
     await this.wishlistRepository.removeItem(userId, productId);
     logger.info(`Product ${productId} removed from wishlist for user ${userId}`);
 

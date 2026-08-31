@@ -13,7 +13,9 @@ export const authRateLimiter = rateLimit({
   legacyHeaders: false,
   handler: (_req, _res, next) => {
     next(
-      new RateLimitError('Too many authentication attempts from this IP. Please try again in 15 minutes.'),
+      new RateLimitError(
+        'Too many authentication attempts from this IP. Please try again in 15 minutes.',
+      ),
     );
   },
   skip: () => process.env.NODE_ENV === 'test', // Skip in automated tests

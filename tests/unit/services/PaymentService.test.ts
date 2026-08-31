@@ -107,11 +107,7 @@ describe('PaymentService (Unit Tests)', () => {
       createRefund: jest.fn(),
     } as any;
 
-    paymentService = new PaymentService(
-      mockPaymentRepo,
-      mockOrderRepo,
-      mockStripeProvider,
-    );
+    paymentService = new PaymentService(mockPaymentRepo, mockOrderRepo, mockStripeProvider);
   });
 
   describe('createCheckoutSession', () => {
@@ -341,9 +337,9 @@ describe('PaymentService (Unit Tests)', () => {
         amount: 100,
       });
 
-      await expect(
-        paymentService.processRefund(paymentId, { amount: 200 }),
-      ).rejects.toThrow(ValidationError);
+      await expect(paymentService.processRefund(paymentId, { amount: 200 })).rejects.toThrow(
+        ValidationError,
+      );
     });
   });
 

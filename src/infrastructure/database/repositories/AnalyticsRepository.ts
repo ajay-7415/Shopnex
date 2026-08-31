@@ -48,10 +48,7 @@ export class AnalyticsRepository implements IAnalyticsRepository {
     };
   }
 
-  async getSalesTimeSeries(
-    startDate: Date,
-    endDate: Date,
-  ): Promise<SalesDataPoint[]> {
+  async getSalesTimeSeries(startDate: Date, endDate: Date): Promise<SalesDataPoint[]> {
     const results = await OrderModel.aggregate([
       {
         $match: {
@@ -124,10 +121,7 @@ export class AnalyticsRepository implements IAnalyticsRepository {
     ]);
 
     return results.map((r) => {
-      const percentage =
-        totalOrders > 0
-          ? Number(((r.count / totalOrders) * 100).toFixed(2))
-          : 0;
+      const percentage = totalOrders > 0 ? Number(((r.count / totalOrders) * 100).toFixed(2)) : 0;
 
       return {
         status: r._id,

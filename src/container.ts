@@ -71,5 +71,3 @@ container.register('ICacheService', { useClass: RedisCacheService });
 container.register(RedisCacheService, { useClass: RedisCacheService });
 
 export { container };
-
-

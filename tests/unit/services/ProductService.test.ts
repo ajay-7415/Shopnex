@@ -102,7 +102,7 @@ describe('ProductService (Unit Tests)', () => {
           name: 'Wireless Noise Canceling Headphones',
           price: 299.99,
           stock: 50,
-        })
+        }),
       );
     });
 
@@ -114,7 +114,7 @@ describe('ProductService (Unit Tests)', () => {
           name: 'Sample',
           price: 10,
           categoryId: 'non-existent-cat',
-        })
+        }),
       ).rejects.toThrow(NotFoundError);
     });
 
@@ -126,7 +126,7 @@ describe('ProductService (Unit Tests)', () => {
           name: 'Sample',
           slug: 'custom-slug',
           price: 10,
-        })
+        }),
       ).rejects.toThrow(ConflictError);
     });
 
@@ -139,7 +139,7 @@ describe('ProductService (Unit Tests)', () => {
           name: 'Sample',
           sku: 'SKU-EXISTING',
           price: 10,
-        })
+        }),
       ).rejects.toThrow(ConflictError);
     });
   });

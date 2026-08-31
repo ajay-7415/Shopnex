@@ -40,12 +40,19 @@ export interface IUserRepository {
   findById(id: string): Promise<IUser | null>;
   findByEmail(email: string): Promise<IUser | null>;
   findByResetToken(token: string): Promise<IUser | null>;
-  findWithPagination(filters: UserQueryFilters, pagination: PaginationQuery): Promise<PaginatedUsersResult>;
+  findWithPagination(
+    filters: UserQueryFilters,
+    pagination: PaginationQuery,
+  ): Promise<PaginatedUsersResult>;
   create(data: CreateUserData): Promise<IUser>;
   update(id: string, data: UpdateUserData): Promise<IUser | null>;
   delete(id: string): Promise<boolean>;
   addAddress(userId: string, address: Omit<IUserAddress, 'id'>): Promise<IUserAddress[] | null>;
-  updateAddress(userId: string, addressId: string, address: Partial<IUserAddress>): Promise<IUserAddress[] | null>;
+  updateAddress(
+    userId: string,
+    addressId: string,
+    address: Partial<IUserAddress>,
+  ): Promise<IUserAddress[] | null>;
   deleteAddress(userId: string, addressId: string): Promise<IUserAddress[] | null>;
   setDefaultAddress(userId: string, addressId: string): Promise<IUserAddress[] | null>;
   incrementLoginAttempts(id: string): Promise<void>;

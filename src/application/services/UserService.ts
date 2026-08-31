@@ -55,7 +55,11 @@ export class UserService {
     return addresses;
   }
 
-  async updateAddress(userId: string, addressId: string, dto: UpdateAddressDto): Promise<IUserAddress[]> {
+  async updateAddress(
+    userId: string,
+    addressId: string,
+    dto: UpdateAddressDto,
+  ): Promise<IUserAddress[]> {
     const addresses = await this.userRepository.updateAddress(userId, addressId, dto);
     if (!addresses) {
       throw new NotFoundError('Address');

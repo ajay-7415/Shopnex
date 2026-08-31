@@ -1,7 +1,12 @@
 import { Request, Response } from 'express';
 import { injectable, inject } from 'tsyringe';
 import { UserService } from '../../application/services/UserService';
-import { sendSuccess, sendCreated, sendNoContent, sendPaginatedSuccess } from '../../shared/utils/apiResponse';
+import {
+  sendSuccess,
+  sendCreated,
+  sendNoContent,
+  sendPaginatedSuccess,
+} from '../../shared/utils/apiResponse';
 import { AuthenticationError } from '../../shared/errors';
 
 @injectable()

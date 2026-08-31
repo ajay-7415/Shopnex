@@ -4,12 +4,7 @@ import { CategoryModel } from '../models/CategoryModel';
 import { ProductModel } from '../models/ProductModel';
 import { UserModel } from '../models/UserModel';
 import { CouponModel } from '../models/CouponModel';
-import {
-  seedCategories,
-  seedProducts,
-  seedUsers,
-  seedCoupons,
-} from './seedData';
+import { seedCategories, seedProducts, seedUsers, seedCoupons } from './seedData';
 
 export interface SeedResult {
   categoriesCount: number;

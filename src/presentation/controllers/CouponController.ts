@@ -1,7 +1,12 @@
 import { Request, Response } from 'express';
 import { injectable, inject } from 'tsyringe';
 import { CouponService } from '../../application/services/CouponService';
-import { sendSuccess, sendCreated, sendNoContent, sendPaginatedSuccess } from '../../shared/utils/apiResponse';
+import {
+  sendSuccess,
+  sendCreated,
+  sendNoContent,
+  sendPaginatedSuccess,
+} from '../../shared/utils/apiResponse';
 
 @injectable()
 export class CouponController {

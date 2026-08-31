@@ -29,13 +29,13 @@ describe('Order Endpoints (Integration Tests)', () => {
   const customerToken = jwt.sign(
     { id: customerId, email: 'customer@example.com', role: UserRole.CUSTOMER },
     env.JWT_SECRET,
-    { expiresIn: '15m' }
+    { expiresIn: '15m' },
   );
 
   const adminToken = jwt.sign(
     { id: adminId, email: 'admin@example.com', role: UserRole.ADMIN },
     env.JWT_SECRET,
-    { expiresIn: '15m' }
+    { expiresIn: '15m' },
   );
 
   const mockProduct: IProduct = {
@@ -109,7 +109,9 @@ describe('Order Endpoints (Integration Tests)', () => {
       findByOrderNumber: jest.fn(),
       findByUserId: jest.fn(),
       findAll: jest.fn(),
-      update: jest.fn().mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
+      update: jest
+        .fn()
+        .mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
       countByUserId: jest.fn().mockResolvedValue(1),
       countAll: jest.fn().mockResolvedValue(1),
     };

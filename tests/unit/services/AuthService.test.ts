@@ -181,9 +181,9 @@ describe('AuthService (Unit Tests)', () => {
     it('should reject if refresh token is mismatched or invalid', async () => {
       mockUserRepo.findById.mockResolvedValue({ ...mockUser, refreshToken: 'other-token' });
 
-      await expect(
-        authService.refreshToken({ refreshToken: 'invalid-token' }),
-      ).rejects.toThrow(AuthenticationError);
+      await expect(authService.refreshToken({ refreshToken: 'invalid-token' })).rejects.toThrow(
+        AuthenticationError,
+      );
     });
   });
 

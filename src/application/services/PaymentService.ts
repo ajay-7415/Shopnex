@@ -10,12 +10,7 @@ import {
   PaymentResponseDto,
   CheckoutSessionResponseDto,
 } from '../dtos/payment.dto';
-import {
-  AppError,
-  NotFoundError,
-  AuthorizationError,
-  ValidationError,
-} from '../../shared/errors';
+import { AppError, NotFoundError, AuthorizationError, ValidationError } from '../../shared/errors';
 import { logger } from '../../shared/logger/Logger';
 
 @injectable()
@@ -107,9 +102,7 @@ export class PaymentService {
           await this.paymentRepository.update(payment.id, {
             status: PaymentStatus.PAID,
             transactionId:
-              typeof session.payment_intent === 'string'
-                ? session.payment_intent
-                : session.id,
+              typeof session.payment_intent === 'string' ? session.payment_intent : session.id,
             stripePaymentIntentId:
               typeof session.payment_intent === 'string'
                 ? session.payment_intent
@@ -179,17 +172,18 @@ export class PaymentService {
     return { handled: true, eventType: event.type };
   }
 
-  async processRefund(
-    paymentId: string,
-    dto: RefundPaymentDto,
-  ): Promise<PaymentResponseDto> {
+  async processRefund(paymentId: string, dto: RefundPaymentDto): Promise<PaymentResponseDto> {
     const payment = await this.paymentRepository.findById(paymentId);
     if (!payment) {
       throw new NotFoundError('Payment');
     }
 
     if (payment.status !== PaymentStatus.PAID) {
-      throw new AppError('Only completed/paid payments can be refunded', 400, 'INVALID_PAYMENT_STATUS');
+      throw new AppError(
+        'Only completed/paid payments can be refunded',
+        400,
+        'INVALID_PAYMENT_STATUS',
+      );
     }
 
     const refundAmount = dto.amount || payment.amount;

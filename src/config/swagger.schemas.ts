@@ -67,7 +67,11 @@ export const swaggerSchemas = {
       sku: { type: 'string', example: 'TECH-WNC-001' },
       stock: { type: 'integer', example: 50 },
       category: { type: 'string', example: '60d0fe4f5311236168a109cc' },
-      images: { type: 'array', items: { type: 'string' }, example: ['https://res.cloudinary.com/demo/image/upload/v1/sample.jpg'] },
+      images: {
+        type: 'array',
+        items: { type: 'string' },
+        example: ['https://res.cloudinary.com/demo/image/upload/v1/sample.jpg'],
+      },
       status: { type: 'string', enum: ['active', 'draft', 'archived'], example: 'active' },
       ratings: {
         type: 'object',
@@ -120,8 +124,16 @@ export const swaggerSchemas = {
       orderNumber: { type: 'string', example: 'ORD-2026-88192' },
       user: { type: 'string', example: '60d0fe4f5311236168a109ca' },
       items: { type: 'array', items: { type: 'object' } },
-      orderStatus: { type: 'string', enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled'], example: 'pending' },
-      paymentStatus: { type: 'string', enum: ['pending', 'completed', 'failed', 'refunded'], example: 'completed' },
+      orderStatus: {
+        type: 'string',
+        enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled'],
+        example: 'pending',
+      },
+      paymentStatus: {
+        type: 'string',
+        enum: ['pending', 'completed', 'failed', 'refunded'],
+        example: 'completed',
+      },
       total: { type: 'number', example: 399.98 },
       createdAt: { type: 'string', format: 'date-time' },
     },

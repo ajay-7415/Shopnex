@@ -26,9 +26,7 @@ import { UserRole } from '../../domain/enums/UserRole';
 
 @injectable()
 export class AuthService {
-  constructor(
-    @inject('UserRepository') private readonly userRepository: IUserRepository,
-  ) {}
+  constructor(@inject('UserRepository') private readonly userRepository: IUserRepository) {}
 
   /**
    * Generates Access Token and Refresh Token for a user.
