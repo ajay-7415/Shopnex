@@ -19,22 +19,25 @@ describe('CI/CD Pipeline Specifications (Unit Tests)', () => {
       expect(content).toContain('branches: [main, develop]');
     });
 
-    it('should declare containerized services for mongodb and redis', () => {
+    it('should declare matrix strategy and containerized services for mongodb and redis', () => {
       const content = fs.readFileSync(ciWorkflowPath, 'utf-8');
 
+      expect(content).toContain('matrix:');
       expect(content).toContain('mongodb:');
       expect(content).toContain('image: mongo:7.0');
       expect(content).toContain('redis:');
       expect(content).toContain('image: redis:7-alpine');
     });
 
-    it('should execute the 6 sequential enterprise validation steps', () => {
+    it('should execute the enterprise validation steps including linting and coverage artifact upload', () => {
       const content = fs.readFileSync(ciWorkflowPath, 'utf-8');
 
       expect(content).toContain('npm ci');
+      expect(content).toContain('npm run lint');
       expect(content).toContain('npm run format:check');
       expect(content).toContain('npm run typecheck');
       expect(content).toContain('npm run test:coverage');
+      expect(content).toContain('actions/upload-artifact');
       expect(content).toContain('npm run build');
       expect(content).toContain('npm run audit:deps');
     });

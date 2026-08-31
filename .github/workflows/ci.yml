@@ -15,6 +15,10 @@ jobs:
     name: Lint, Test, Coverage & Build
     runs-on: ubuntu-latest
 
+    strategy:
+      matrix:
+        node-version: [20.x]
+
     services:
       mongodb:
         image: mongo:7.0
@@ -40,22 +44,25 @@ jobs:
       - name: Checkout Source Code
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20.x
+      - name: Setup Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ matrix.node-version }}
           cache: 'npm'
 
       - name: 1. Clean Dependency Installation
         run: npm ci
 
-      - name: 2. Code Formatting Check
+      - name: 2. Code Linting (ESLint)
+        run: npm run lint
+
+      - name: 3. Code Formatting Check
         run: npm run format:check
 
-      - name: 3. TypeScript Static Type Check
+      - name: 4. TypeScript Static Type Check
         run: npm run typecheck
 
-      - name: 4. Automated Tests & Code Coverage (70%+ Gate)
+      - name: 5. Automated Tests & Code Coverage (70%+ Gate)
         run: npm run test:coverage
         env:
           NODE_ENV: test
@@ -64,8 +71,16 @@ jobs:
           REDIS_HOST: localhost
           REDIS_PORT: 6379
 
-      - name: 5. Production Build Verification
+      - name: 6. Upload Code Coverage Artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+
+      - name: 7. Production Build Verification
         run: npm run build
 
-      - name: 6. Security Dependency Audit
+      - name: 8. Security Dependency Audit
         run: npm run audit:deps
