@@ -26,12 +26,19 @@ describe('Health Check Endpoints', () => {
   });
 
   describe('GET /ready', () => {
-    it('should return 200 with ready status', async () => {
+    it('should return 200 with ready status and subsystem diagnostics', async () => {
       const response = await request(app).get('/ready');
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(response.body.data.status).toBe('ready');
+      expect(response.body.data.checks).toBeDefined();
+      expect(response.body.data.checks.database).toBeDefined();
+      expect(response.body.data.checks.cache).toBeDefined();
+      expect(response.body.data.memory).toBeDefined();
+      expect(response.body.data.memory.heapUsed).toBeDefined();
+      expect(response.body.data.memory.heapTotal).toBeDefined();
+      expect(response.body.message).toContain('ready');
     });
   });
 
