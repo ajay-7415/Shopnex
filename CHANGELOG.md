@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [1.0.0] - 2026-08-31
+
+### Added
+- **Core Architecture**: Layered clean architecture with presentation, application, domain, and infrastructure layers.
+- **Authentication**: JWT access token lifecycle, password hashing via bcrypt, user registration and login endpoints.
+- **User Management**: Profile retrieval, user updates, and role-based permissions (`ADMIN`, `USER`).
+- **Product Catalog**: Full product CRUD with pagination, category filtering, search, and price range filtering.
+- **Category System**: Hierarchical category management with slug validation and product associations.
+- **Shopping Cart**: Real-time user cart management with atomic item additions, quantity adjustments, and removals.
+- **Order Processing**: Checkout workflow with inventory decrement, total calculation, and status state machine (`PENDING`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `CANCELLED`).
+- **Coupon & Discounts**: Percentage and fixed discount coupon engine with minimum order constraints and expiry enforcement.
+- **Multi-Tier Caching**: High-performance Redis caching layer with automated invalidation hooks and cache hit metrics.
+- **OpenAPI & Swagger Documentation**: Interactive Swagger UI mounted at `/api/docs` and exported OpenAPI 3.0 specification.
+- **Containerization**: Multi-stage production `Dockerfile` running as non-root `USER node` and `docker-compose.yml` orchestrating MongoDB 7.0 and Redis 7.0.
+- **Automated CI/CD**: GitHub Actions pipeline enforcing clean installs, Prettier formatting checks, TypeScript static type checks, 70%+ test coverage gates, production builds, and dependency vulnerability audits.
+- **Enterprise Documentation**: Comprehensive `README.md`, `CONTRIBUTING.md`, and versioned `CHANGELOG.md`.
+
+### Security
+- Integrated `helmet` security headers, strict CORS whitelist configuration, and rate limiting.
+- 100% boundary input validation using Zod schemas on all routes.
+- Centralized `AppError` exception hierarchy suppressing database error leaks in production.
+- Automated secret redaction in structured logging.

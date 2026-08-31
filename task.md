@@ -49,6 +49,6 @@
 - [x] Swagger/OpenAPI docs
 - [x] Docker + docker-compose
 - [x] CI/CD (GitHub Actions)
-- [ ] README + CONTRIBUTING + CHANGELOG
+- [x] README + CONTRIBUTING + CHANGELOG
 - [ ] Database seeder
 - [ ] Final audit + security hardening
