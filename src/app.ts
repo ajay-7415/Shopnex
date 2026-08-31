@@ -3,7 +3,7 @@ import './container';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
-import { env } from './config';
+import { env, setupSwagger } from './config';
 import { CONSTANTS } from './config/constants';
 import { errorHandler } from './shared/errors';
 import { requestIdMiddleware } from './presentation/middleware/requestId.middleware';
@@ -59,7 +59,8 @@ export function createApp(): express.Application {
     });
   }
 
-  // ─── 5. Routes ─────────────────────────────────────────────────────────────
+  // ─── 5. Routes & Documentation ───────────────────────────────────────────
+  setupSwagger(app);
   app.use(healthRouter);
   app.use(CONSTANTS.API_PREFIX, v1Router);
 

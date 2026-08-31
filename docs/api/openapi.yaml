@@ -1,0 +1,124 @@
+openapi: 3.0.3
+info:
+  title: ShopNex E-Commerce REST API
+  version: 1.0.0
+  description: Enterprise-grade, multi-vendor ready E-Commerce REST API built with Node.js, Express, TypeScript, and MongoDB.
+  contact:
+    name: ShopNex Engineering Team
+    url: https://github.com/shopnex/shopnex-api
+  license:
+    name: Commercial Marketplace License
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: /api/v1
+    description: V1 API Endpoints
+  - url: /
+    description: Root Server / Health Checks
+tags:
+  - name: Health
+    description: System health & readiness probes
+  - name: Auth
+    description: Authentication, registration, JWT refresh & password reset
+  - name: Users
+    description: User profile, address management & admin operations
+  - name: Categories
+    description: Hierarchical category tree & catalog categorization
+  - name: Products
+    description: Product catalog, search, filtering, variants & SKU tracking
+  - name: Cart
+    description: Shopping cart operations, line-item management & calculations
+  - name: Coupons
+    description: Discounts, promotional campaigns & validation engine
+  - name: Orders
+    description: Checkout checkout flow, order lifecycle & customer tracking
+  - name: Payments
+    description: Stripe payments, webhooks processing & refund engine
+  - name: Reviews
+    description: Product ratings, customer reviews & admin moderation
+  - name: Wishlist
+    description: Customer saved items & cart integration
+  - name: Uploads
+    description: Cloudinary/Multer image uploads & asset management
+  - name: Emails
+    description: Transactional email notification engine
+  - name: Analytics
+    description: Admin executive dashboard, revenue & order telemetry
+  - name: Cache
+    description: Redis caching operations & key management
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Liveness check
+      responses:
+        '200':
+          description: Server is healthy
+  /ready:
+    get:
+      tags: [Health]
+      summary: Readiness check
+      responses:
+        '200':
+          description: Server is ready
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register customer account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, firstName, lastName]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                firstName: { type: string }
+                lastName: { type: string }
+      responses:
+        '201':
+          description: Account created successfully
+        '400':
+          description: Validation error
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: User login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Login successful
+        '401':
+          description: Invalid credentials
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Enter your JWT access token (Bearer <token>)
+  schemas:
+    ApiResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        data: { type: object }
+        message: { type: string }
+        errors: { type: array, items: { type: object } }
+    ErrorResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        data: { type: object, nullable: true }
+        message: { type: string }
+        errors: { type: array, items: { type: object } }

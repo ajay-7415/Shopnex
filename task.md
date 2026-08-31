@@ -45,8 +45,8 @@
 - [ ] File upload module
 - [ ] Email service
 - [ ] Admin analytics
-- [ ] Redis caching
-- [ ] Swagger/OpenAPI docs
+- [x] Redis caching
+- [x] Swagger/OpenAPI docs
 - [ ] Docker + docker-compose
 - [ ] CI/CD (GitHub Actions)
 - [ ] README + CONTRIBUTING + CHANGELOG
