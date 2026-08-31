@@ -12,21 +12,35 @@ describe('Institutional Documentation Standards (Unit Tests)', () => {
       expect(fs.existsSync(readmePath)).toBe(true);
     });
 
-    it('should contain a 2-Minute Quick Start Guide', () => {
+    it('should document complete architecture layers including domain, application, infrastructure, and shared', () => {
       const content = fs.readFileSync(readmePath, 'utf-8');
-      expect(content).toContain('2-Minute Quick Start Guide');
-      expect(content).toContain('npm ci');
-      expect(content).toContain('npm test');
-      expect(content).toContain('npm run build');
-      expect(content).toContain('npm start');
+      expect(content).toContain('Overview');
+      expect(content).toContain('System Architecture');
+      expect(content).toContain('domain/');
+      expect(content).toContain('application/');
+      expect(content).toContain('infrastructure/');
+      expect(content).toContain('shared/');
     });
 
-    it('should document complete environment variables table', () => {
+    it('should contain setup, run, and test sections with explicit commands', () => {
+      const content = fs.readFileSync(readmePath, 'utf-8');
+      expect(content).toContain('Setup');
+      expect(content).toContain('Run');
+      expect(content).toContain('Test');
+      expect(content).toContain('npm ci');
+      expect(content).toContain('npm run dev');
+      expect(content).toContain('npm test');
+      expect(content).toContain('npm run test:coverage');
+    });
+
+    it('should document complete environment variables table including FRONTEND_URL and SMTP_SECURE', () => {
       const content = fs.readFileSync(readmePath, 'utf-8');
       expect(content).toContain('Environment Variables Matrix');
       expect(content).toContain('MONGODB_URI');
       expect(content).toContain('REDIS_HOST');
       expect(content).toContain('JWT_SECRET');
+      expect(content).toContain('FRONTEND_URL');
+      expect(content).toContain('SMTP_SECURE');
       expect(content).toContain('PORT');
     });
 
@@ -34,6 +48,20 @@ describe('Institutional Documentation Standards (Unit Tests)', () => {
       const content = fs.readFileSync(readmePath, 'utf-8');
       expect(content).toContain('docker compose up --build');
       expect(content).toContain('/api/docs');
+    });
+  });
+
+  describe('.env.example Specifications', () => {
+    const envExamplePath = path.join(rootDir, '.env.example');
+
+    it('should exist and document safe placeholder values for all runtime variables', () => {
+      expect(fs.existsSync(envExamplePath)).toBe(true);
+      const content = fs.readFileSync(envExamplePath, 'utf-8');
+      expect(content).toContain('MONGODB_URI');
+      expect(content).toContain('REDIS_HOST');
+      expect(content).toContain('JWT_SECRET');
+      expect(content).toContain('FRONTEND_URL');
+      expect(content).toContain('SMTP_SECURE');
     });
   });
 

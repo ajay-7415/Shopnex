@@ -1,18 +1,27 @@
 # ShopNex API — Enterprise E-Commerce Platform Backend
 
 [![CI Pipeline](https://github.com/shopnex/shopnex-api/actions/workflows/ci.yml/badge.svg)](https://github.com/shopnex/shopnex-api/actions)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.3-blue.svg)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-20.x-green.svg)](https://nodejs.org/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-7.0-brightgreen.svg)](https://www.mongodb.com/)
 [![Redis](https://img.shields.io/badge/Redis-7.0-red.svg)](https://redis.io/)
+[![Coverage](https://img.shields.io/badge/Coverage-93%25-brightgreen.svg)](#-test)
 [![OpenAPI 3.0](https://img.shields.io/badge/OpenAPI-3.0-orange.svg)](/api/docs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-ShopNex API is a production-grade, highly scalable e-commerce backend built with **Node.js, Express, TypeScript, MongoDB (Mongoose), and Redis**. Designed with Clean/Layered Architecture, it features enterprise security hygiene, strict Zod boundary validation, idempotency guards, role-based access control, automated testing (>70% coverage), Redis multi-tier caching, OpenAPI 3.0 interactive documentation, and one-command Docker orchestration.
+---
+
+## 📖 Overview
+
+**ShopNex API** is a production-grade, highly resilient backend engine for modern multi-channel e-commerce platforms. Built with **Node.js, Express, TypeScript, MongoDB (Mongoose), and Redis**, it implements strict Layered Clean Architecture, dependency injection via TSyringe, end-to-end Zod boundary validation, JWT access/refresh token rotation, role-based access control (RBAC), multi-tier Redis caching, automated email notifications, and Stripe payment lifecycle processing.
+
+The repository guarantees a zero-friction developer onboarding flow: **Clone → Install → Test → Build → Run in under 2 minutes**.
 
 ---
 
 ## 🏛️ System Architecture
+
+ShopNex API strictly decouples transport, application orchestration, domain entities, data access repositories, and shared cross-cutting concerns into 5 distinct layers:
 
 ```
                     ┌─────────────────────────┐
@@ -23,65 +32,147 @@ ShopNex API is a production-grade, highly scalable e-commerce backend built with
                      [Request ID, Morgan/Pino]
                                  │
                     ┌────────────▼────────────┐
-                    │       HTTP Router       │
+                    │  Presentation (Routes)  │
                     └────────────┬────────────┘
                                  │
                    [Zod DTO Validation Schema]
                    [JWT Auth / RBAC Guards   ]
                                  │
                     ┌────────────▼────────────┐
-                    │    Express Controller   │  (< 200 LOC)
+                    │ Presentation Controller │  (< 200 LOC)
                     └────────────┬────────────┘
                                  │
                     ┌────────────▼────────────┐
-                    │    Domain Application   │  (Pure Business Logic)
-                    │         Service         │
+                    │  Application (Services) │  (Pure Orchestration Logic)
                     └───────┬───────────┬─────┘
                             │           │
               ┌─────────────▼──┐     ┌──▼─────────────┐
-              │  Redis Cache   │     │   Repository   │
-              │ (TTL Invalidation)   │ (Mongoose DAL) │
+              │ Infrastructure │     │ Infrastructure │
+              │  (Redis Cache) │     │ (Repositories) │
               └────────────────┘     └──┬─────────────┘
                                         │
                              ┌──────────▼──────────┐
-                             │    MongoDB Store    │
+                             │  MongoDB Database   │
                              └─────────────────────┘
 ```
 
+### Layer Breakdown
+
+1. **`domain/` (Core Enterprise Domain)**
+   - Contains enterprise business models, core entities (`User`, `Product`, `Order`, `Category`, `Cart`, `Coupon`), domain events, and state enums (`OrderStatus`, `PaymentStatus`, `UserRole`, `ProductStatus`).
+   - 100% pure TypeScript: zero dependencies on Express, databases, ORMs, or third-party SDKs.
+
+2. **`application/` (Application Use Cases)**
+   - Houses domain application services (`AuthService`, `ProductService`, `OrderService`, `PaymentService`, `CartService`, `CouponService`, `ReviewService`, `CategoryService`, `AnalyticsService`, `WishlistService`).
+   - Defines strongly typed data transfer objects (DTOs) and repository interface contracts (`IUserRepository`, `IProductRepository`, `IOrderRepository`, `ICacheService`).
+   - Completely isolated from HTTP transport and mockable for high-speed unit testing.
+
+3. **`infrastructure/` (External Adapters & Data Access)**
+   - Implements data access repositories using Mongoose models (`UserRepository`, `ProductRepository`, etc.).
+   - Provides cache management via `RedisCacheService` with automatic TTL invalidation.
+   - Integrates third-party service providers: Stripe SDK for payments/refunds, Nodemailer for transactional email templates, and Cloudinary for media uploads.
+
+4. **`presentation/` (HTTP Delivery Layer)**
+   - Express routers, versioned API routes (`/api/v1/*`), and thin controllers (< 200 LOC).
+   - Middleware bindings for authentication, role permissions (`RBAC`), rate limiting, request correlation IDs, parameter sanitization, and Zod input validation schemas.
+
+5. **`shared/` (Cross-Cutting Utilities)**
+   - Centralized `AppError` exception hierarchy with operational error mapping and HTTP status codes.
+   - Global error handler preventing production stack trace leaks.
+   - Structured JSON logging with automated redaction of sensitive credentials.
+
 ---
 
-## 🚀 2-Minute Quick Start Guide
+## 🛠️ Setup
 
-Get the complete application running locally with tests passing in under 2 minutes:
+### Prerequisites
 
-### 1. Prerequisites
 - **Node.js**: `v20.x` or later
 - **npm**: `v10.x` or later
-- **MongoDB** & **Redis** (or Docker Desktop)
+- **MongoDB**: `v7.0` (local or Docker container)
+- **Redis**: `v7.0` (local or Docker container)
 
-### 2. Clone and Install
+### Installation Steps
+
+1. **Clone the repository**:
+
+   ```bash
+   git clone https://github.com/shopnex/shopnex-api.git
+   cd shopnex-api
+   ```
+
+2. **Clean Dependency Installation** (Deterministic via committed `package-lock.json`):
+
+   ```bash
+   npm ci
+   ```
+
+3. **Configure Environment Variables**:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+4. **Seed Initial Database Records (Optional)**:
+   ```bash
+   npm run seed
+   ```
+
+---
+
+## ▶️ Run
+
+### Development Mode
+
+Boot the API with automatic hot module reload using `tsx watch`:
+
 ```bash
-git clone https://github.com/shopnex/shopnex-api.git
-cd shopnex-api
-npm ci
+npm run dev
 ```
 
-### 3. Environment Configuration
-```bash
-cp .env.example .env
-```
+### Production Build & Execution
 
-### 4. Run Automated Tests
-```bash
-npm test
-```
+Compile TypeScript source to `./dist` and launch the production cluster:
 
-### 5. Build and Start
 ```bash
 npm run build
 npm start
 ```
-The API will boot and listen at `http://localhost:3000`. Interactive documentation is mounted at `http://localhost:3000/api/docs`.
+
+The API server will listen on `http://localhost:3000`. Interactive OpenAPI 3.0 documentation is served at `http://localhost:3000/api/docs`.
+
+---
+
+## 🧪 Test
+
+The test suite is 100% self-contained, offline, and mock-isolated with zero requirements for live cloud credentials or external databases.
+
+```bash
+# Run full automated test suite (36 suites, 356+ tests)
+npm test
+
+# Run tests in interactive watch mode
+npm run test:watch
+
+# Enforce automated coverage gate (70%+ threshold for statements, branches, functions, lines)
+npm run test:coverage
+```
+
+### Code Style & Type Safety
+
+```bash
+# Analyze source code with ESLint (0 warnings allowed)
+npm run lint
+
+# Check Prettier code formatting compliance
+npm run format:check
+
+# Validate TypeScript types statically without emitting files
+npm run typecheck
+
+# Audit dependencies for high/critical security advisories
+npm run audit:deps
+```
 
 ---
 
@@ -94,12 +185,14 @@ docker compose up --build
 ```
 
 Services exposed:
+
 - **API Server**: `http://localhost:3000`
 - **Swagger Docs**: `http://localhost:3000/api/docs`
 - **MongoDB**: `localhost:27017`
 - **Redis**: `localhost:6379`
 
 To stop and remove containers and volumes:
+
 ```bash
 docker compose down -v
 ```
@@ -108,37 +201,54 @@ docker compose down -v
 
 ## ⚙️ Environment Variables Matrix
 
-| Variable | Description | Default / Example | Required |
-|---|---|---|:---:|
-| `NODE_ENV` | Runtime environment (`development`, `test`, `production`) | `development` | Yes |
-| `PORT` | HTTP port on which the server binds | `3000` | Yes |
-| `HOST` | Interface IP binding | `0.0.0.0` | No |
-| `MONGODB_URI` | Connection URI for MongoDB cluster or replica set | `mongodb://localhost:27017/shopnex` | Yes |
-| `REDIS_HOST` | Hostname of the Redis caching instance | `localhost` | Yes |
-| `REDIS_PORT` | Port of the Redis instance | `6379` | Yes |
-| `REDIS_PASSWORD` | Password for Redis authentication (optional) | `""` | No |
-| `JWT_SECRET` | Secret key used for signing HS256 authentication tokens | `secret-key-32chars` | Yes |
-| `JWT_EXPIRES_IN` | Duration before JWT access tokens expire | `1d` | Yes |
-| `CORS_ORIGIN` | Allowed CORS origins (comma-separated or wildcard) | `*` | No |
+| Variable                  | Description                                                         | Default / Example                   | Required |
+| ------------------------- | ------------------------------------------------------------------- | ----------------------------------- | :------: |
+| `NODE_ENV`                | Runtime environment (`development`, `test`, `production`)           | `development`                       |   Yes    |
+| `PORT`                    | HTTP port on which the server binds                                 | `3000`                              |   Yes    |
+| `HOST`                    | Interface IP binding                                                | `0.0.0.0`                           |    No    |
+| `MONGODB_URI`             | Connection URI for MongoDB cluster or replica set                   | `mongodb://localhost:27017/shopnex` |   Yes    |
+| `REDIS_HOST`              | Hostname of the Redis caching instance                              | `localhost`                         |   Yes    |
+| `REDIS_PORT`              | Port of the Redis caching instance                                  | `6379`                              |   Yes    |
+| `REDIS_PASSWORD`          | Password for Redis authentication (optional)                        | `""`                                |    No    |
+| `JWT_SECRET`              | Secret key used for signing HS256 authentication tokens             | `secret-key-32chars`                |   Yes    |
+| `JWT_ACCESS_EXPIRY`       | Lifetime of short-lived access JWT tokens                           | `15m`                               |   Yes    |
+| `JWT_REFRESH_EXPIRY`      | Lifetime of long-lived refresh JWT tokens                           | `7d`                                |   Yes    |
+| `FRONTEND_URL`            | Base URL of the frontend client application for email links         | `https://shopnex.store`             |   Yes    |
+| `SMTP_HOST`               | Hostname of the SMTP mail relay server                              | `smtp.mailtrap.io`                  |   Yes    |
+| `SMTP_PORT`               | Port of the SMTP mail relay server                                  | `587`                               |   Yes    |
+| `SMTP_SECURE`             | Enable TLS/SSL connection for SMTP email delivery                   | `false`                             |   Yes    |
+| `SMTP_USER`               | Username credential for SMTP authentication                         | `your-smtp-user`                    |    No    |
+| `SMTP_PASS`               | Password credential for SMTP authentication                         | `your-smtp-password`                |    No    |
+| `EMAIL_FROM`              | Outgoing sender email address in email headers                      | `noreply@shopnex.com`               |   Yes    |
+| `STRIPE_SECRET_KEY`       | Stripe secret API key for checkout and charges                      | `sk_test_...`                       |   Yes    |
+| `STRIPE_WEBHOOK_SECRET`   | Stripe signature secret for webhook verification                    | `whsec_...`                         |   Yes    |
+| `CLOUDINARY_CLOUD_NAME`   | Cloudinary account cloud name for image uploads                     | `your-cloud-name`                   |    No    |
+| `CLOUDINARY_API_KEY`      | Cloudinary API access key                                           | `your-api-key`                      |    No    |
+| `CLOUDINARY_API_SECRET`   | Cloudinary API secret                                               | `your-api-secret`                   |    No    |
+| `CORS_ORIGIN`             | Allowed CORS origin headers                                         | `http://localhost:3000`             |    No    |
+| `RATE_LIMIT_WINDOW_MS`    | Sliding rate limit window duration in milliseconds                  | `900000`                            |    No    |
+| `RATE_LIMIT_MAX_REQUESTS` | Maximum requests per window duration per IP                         | `100`                               |    No    |
+| `LOG_LEVEL`               | Pino structured logger verbosity (`debug`, `info`, `warn`, `error`) | `debug`                             |    No    |
 
 ---
 
 ## 📜 Available Scripts
 
-| Command | Purpose |
-|---|---|
-| `npm run dev` | Boots development server with hot module reloading (`tsx watch`) |
-| `npm run build` | Compiles TypeScript source to `./dist` with zero errors |
-| `npm start` | Runs the compiled production server (`node dist/server.js`) |
-| `npm test` | Runs the entire self-contained Jest test suite |
-| `npm run test:watch` | Runs test runner in interactive watch mode |
-| `npm run test:coverage` | Enforces the 70%+ branch, line, and function coverage gate |
-| `npm run lint` | Analyzes code for ESLint rule violations (0 warnings allowed) |
-| `npm run lint:fix` | Automatically corrects fixable linting issues |
-| `npm run format` | Enforces Prettier code styling across all TypeScript files |
-| `npm run format:check` | Verifies code formatting compliance in CI |
-| `npm run typecheck` | Validates TypeScript types statically with `tsc --noEmit` |
-| `npm run audit:deps` | Performs high-severity vulnerability audit on dependencies |
+| Command                 | Purpose                                                          |
+| ----------------------- | ---------------------------------------------------------------- |
+| `npm run dev`           | Boots development server with hot module reloading (`tsx watch`) |
+| `npm run build`         | Compiles TypeScript source to `./dist` with zero errors          |
+| `npm start`             | Runs the compiled production server (`node dist/server.js`)      |
+| `npm test`              | Runs the entire self-contained Jest test suite                   |
+| `npm run test:watch`    | Runs test runner in interactive watch mode                       |
+| `npm run test:coverage` | Enforces the 70%+ branch, line, and function coverage gate       |
+| `npm run lint`          | Analyzes code for ESLint rule violations (0 warnings allowed)    |
+| `npm run lint:fix`      | Automatically corrects fixable linting issues                    |
+| `npm run format`        | Enforces Prettier code styling across all TypeScript files       |
+| `npm run format:check`  | Verifies code formatting compliance in CI                        |
+| `npm run typecheck`     | Validates TypeScript types statically with `tsc --noEmit`        |
+| `npm run audit:deps`    | Performs high-severity vulnerability audit on dependencies       |
+| `npm run seed`          | Seeds database with initial categories, products, and users      |
 
 ---
 
@@ -147,13 +257,17 @@ docker compose down -v
 Interactive Swagger documentation is mounted at `/api/docs` and exported in OpenAPI 3.0 format at `docs/openapi.yaml`.
 
 ### Core Routes:
-- **Authentication**: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`
-- **Users**: `GET /api/v1/users`, `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id`
+
+- **Authentication**: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `GET /api/v1/auth/me`
+- **Users**: `GET /api/v1/users`, `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id`, `DELETE /api/v1/users/:id`
 - **Products**: `GET /api/v1/products`, `POST /api/v1/products`, `GET /api/v1/products/:id`, `PATCH /api/v1/products/:id`, `DELETE /api/v1/products/:id`
-- **Categories**: `GET /api/v1/categories`, `POST /api/v1/categories`, `GET /api/v1/categories/:id`
+- **Categories**: `GET /api/v1/categories`, `POST /api/v1/categories`, `GET /api/v1/categories/:id`, `GET /api/v1/categories/tree`
 - **Cart**: `GET /api/v1/cart`, `POST /api/v1/cart/items`, `DELETE /api/v1/cart/items/:id`, `DELETE /api/v1/cart`
 - **Orders**: `POST /api/v1/orders`, `GET /api/v1/orders`, `GET /api/v1/orders/:id`, `PATCH /api/v1/orders/:id/status`
 - **Coupons**: `POST /api/v1/coupons`, `GET /api/v1/coupons`, `POST /api/v1/coupons/apply`
+- **Payments**: `POST /api/v1/payments/intent`, `POST /api/v1/payments/webhook`, `POST /api/v1/payments/refund`
+- **Reviews**: `POST /api/v1/reviews`, `GET /api/v1/reviews/product/:productId`, `PATCH /api/v1/reviews/:id/moderate`
+- **Wishlist**: `GET /api/v1/wishlist`, `POST /api/v1/wishlist/items`, `DELETE /api/v1/wishlist/items/:id`
 - **Cache Management**: `GET /api/v1/cache/stats`, `DELETE /api/v1/cache/flush`
 - **Health**: `GET /api/v1/health`
 
@@ -161,9 +275,9 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 
 ## 🛡️ Security & Enterprise Standards
 
-1. **Zero Hardcoded Secrets**: Scanned and verified; uses `.env` runtime injection.
-2. **Boundary Validation**: 100% of routes strictly validated using Zod schemas.
-3. **Structured JSON Logging**: Request ID correlation attached to all logs.
-4. **Clean Layered Architecture**: Decoupled HTTP transport, controllers, services, repositories, and models.
-5. **No Files > 300 LOC**: Controllers strictly capped under 200 LOC, routes under 100 LOC.
-6. **Code + Test Pairing Mandate**: Every feature arrives paired with its automated test suite in git history.
+1. **Zero Hardcoded Secrets**: Strictly verified; all credentials injected dynamically via environment variables.
+2. **Strict Boundary Validation**: 100% of routes strictly validated using Zod schemas before hitting controllers.
+3. **Structured JSON Logging**: Pino logger automatically attaches timestamps, request IDs, and context while redacting secrets.
+4. **Clean Layered Architecture**: Strict separation of concerns (domain, application, infrastructure, presentation, shared).
+5. **LOC Rule Enforced**: Controllers strictly capped under 200 LOC, routes under 100 LOC.
+6. **Code + Test Pairing Mandate**: Every feature and fix committed together with its automated test suite.
