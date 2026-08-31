@@ -1,0 +1,17 @@
+node_modules
+dist
+.git
+.github
+coverage
+docs
+plan
+logs
+*.log
+.env
+.env.*
+tests
+*.md
+.eslintrc.json
+.prettierrc
+tsconfig.json
+jest.config.js

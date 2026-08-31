@@ -47,7 +47,7 @@
 - [ ] Admin analytics
 - [x] Redis caching
 - [x] Swagger/OpenAPI docs
-- [ ] Docker + docker-compose
+- [x] Docker + docker-compose
 - [ ] CI/CD (GitHub Actions)
 - [ ] README + CONTRIBUTING + CHANGELOG
 - [ ] Database seeder
