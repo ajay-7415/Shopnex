@@ -61,7 +61,6 @@ describe('CI/CD Pipeline Specifications (Unit Tests)', () => {
     });
   });
 
-
   describe('Dependency Health & Dependabot Configuration', () => {
     const dependabotPath = path.join(rootDir, '.github', 'dependabot.yml');
     const lockfilePath = path.join(rootDir, 'package-lock.json');
@@ -75,6 +74,21 @@ describe('CI/CD Pipeline Specifications (Unit Tests)', () => {
       const content = fs.readFileSync(dependabotPath, 'utf-8');
       expect(content).toMatch(/package-ecosystem:\s*["']npm["']/);
       expect(content).toMatch(/interval:\s*["']weekly["']/);
+    });
+  });
+
+  describe('Automated Coverage Gate Thresholds', () => {
+    const jestConfigPath = path.join(rootDir, 'jest.config.js');
+
+    it('should configure 70%+ global thresholds for branches, functions, lines, and statements', () => {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const jestConfig = require(jestConfigPath);
+      expect(jestConfig.coverageThreshold).toBeDefined();
+      expect(jestConfig.coverageThreshold.global).toBeDefined();
+      expect(jestConfig.coverageThreshold.global.branches).toBeGreaterThanOrEqual(70);
+      expect(jestConfig.coverageThreshold.global.functions).toBeGreaterThanOrEqual(70);
+      expect(jestConfig.coverageThreshold.global.lines).toBeGreaterThanOrEqual(70);
+      expect(jestConfig.coverageThreshold.global.statements).toBeGreaterThanOrEqual(70);
     });
   });
 });
