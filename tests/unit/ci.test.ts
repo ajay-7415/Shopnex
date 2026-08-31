@@ -1,0 +1,54 @@
+import fs from 'fs';
+import path from 'path';
+
+describe('CI/CD Pipeline Specifications (Unit Tests)', () => {
+  const rootDir = path.resolve(__dirname, '../../');
+  const ciWorkflowPath = path.join(rootDir, '.github', 'workflows', 'ci.yml');
+  const packageJsonPath = path.join(rootDir, 'package.json');
+
+  describe('GitHub Actions Workflow File', () => {
+    it('should exist at .github/workflows/ci.yml', () => {
+      expect(fs.existsSync(ciWorkflowPath)).toBe(true);
+    });
+
+    it('should trigger on push and pull_request to main and develop branches', () => {
+      const content = fs.readFileSync(ciWorkflowPath, 'utf-8');
+
+      expect(content).toContain('push:');
+      expect(content).toContain('pull_request:');
+      expect(content).toContain('branches: [main, develop]');
+    });
+
+    it('should declare containerized services for mongodb and redis', () => {
+      const content = fs.readFileSync(ciWorkflowPath, 'utf-8');
+
+      expect(content).toContain('mongodb:');
+      expect(content).toContain('image: mongo:7.0');
+      expect(content).toContain('redis:');
+      expect(content).toContain('image: redis:7-alpine');
+    });
+
+    it('should execute the 6 sequential enterprise validation steps', () => {
+      const content = fs.readFileSync(ciWorkflowPath, 'utf-8');
+
+      expect(content).toContain('npm ci');
+      expect(content).toContain('npm run format:check');
+      expect(content).toContain('npm run typecheck');
+      expect(content).toContain('npm run test:coverage');
+      expect(content).toContain('npm run build');
+      expect(content).toContain('npm run audit:deps');
+    });
+  });
+
+  describe('Package.json CI Scripts', () => {
+    it('should declare format:check, typecheck, and audit:deps scripts', () => {
+      const pkg = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
+
+      expect(pkg.scripts['format:check']).toBeDefined();
+      expect(pkg.scripts['typecheck']).toBeDefined();
+      expect(pkg.scripts['audit:deps']).toBeDefined();
+      expect(pkg.scripts['build']).toBeDefined();
+      expect(pkg.scripts['test:coverage']).toBeDefined();
+    });
+  });
+});

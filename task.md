@@ -48,7 +48,7 @@
 - [x] Redis caching
 - [x] Swagger/OpenAPI docs
 - [x] Docker + docker-compose
-- [ ] CI/CD (GitHub Actions)
+- [x] CI/CD (GitHub Actions)
 - [ ] README + CONTRIBUTING + CHANGELOG
 - [ ] Database seeder
 - [ ] Final audit + security hardening
