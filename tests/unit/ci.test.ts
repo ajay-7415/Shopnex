@@ -51,4 +51,21 @@ describe('CI/CD Pipeline Specifications (Unit Tests)', () => {
       expect(pkg.scripts['test:coverage']).toBeDefined();
     });
   });
+
+  describe('Dependency Health & Dependabot Configuration', () => {
+    const dependabotPath = path.join(rootDir, '.github', 'dependabot.yml');
+    const lockfilePath = path.join(rootDir, 'package-lock.json');
+
+    it('should have a committed package-lock.json at repository root', () => {
+      expect(fs.existsSync(lockfilePath)).toBe(true);
+    });
+
+    it('should configure dependabot.yml for npm with weekly schedule', () => {
+      expect(fs.existsSync(dependabotPath)).toBe(true);
+      const content = fs.readFileSync(dependabotPath, 'utf-8');
+      expect(content).toMatch(/package-ecosystem:\s*["']npm["']/);
+      expect(content).toMatch(/interval:\s*["']weekly["']/);
+    });
+  });
 });
+
