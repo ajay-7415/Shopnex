@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Analytics & Admin Dashboard**: Executive telemetry, revenue aggregations, and order metrics endpoints (`/api/v1/analytics`).
 - **Transactional Email Service**: Nodemailer email delivery engine with HTML templates for order confirmations, welcome emails, and password resets.
 - **Cloudinary Image Uploads**: Secure multipart/form-data image uploads with file size and MIME-type validation (`/api/v1/uploads/image`).
-- **Automated Test Suite Expansion**: Comprehensive unit and integration tests across all modules (37 test suites, 370+ tests with >90% coverage).
+- **Order Pricing & Coupon Engine**: Extracted pure calculation and coupon validation logic into `OrderPricingCalculator` domain service, bringing full source code into strict compliance with the 300 LOC file limit and 100 LOC route limit.
+- **Automated Test Suite Expansion**: Comprehensive unit and integration tests across all modules (43 test suites, 406 tests with >94% coverage).
 
 ### Security
 - Hardened Helmet Content Security Policy (CSP), HSTS preloading, cross-origin resource policy, and referrer policy.

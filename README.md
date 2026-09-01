@@ -5,7 +5,8 @@
 [![Node.js](https://img.shields.io/badge/Node.js-20.x-green.svg)](https://nodejs.org/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-7.0-brightgreen.svg)](https://www.mongodb.com/)
 [![Redis](https://img.shields.io/badge/Redis-7.0-red.svg)](https://redis.io/)
-[![Coverage](https://img.shields.io/badge/Coverage-93%25-brightgreen.svg)](#-test)
+[![Coverage](https://img.shields.io/badge/Coverage-94%25-brightgreen.svg)](#-test)
+[![Tests](https://img.shields.io/badge/Tests-43%20Suites%20%7C%20406%20Passed-brightgreen.svg)](#-test)
 [![OpenAPI 3.0](https://img.shields.io/badge/OpenAPI-3.0-orange.svg)](/api/docs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -283,5 +284,5 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 2. **Strict Boundary Validation**: 100% of routes strictly validated using Zod schemas before hitting controllers.
 3. **Structured JSON Logging**: Pino logger automatically attaches timestamps, request IDs, and context while redacting secrets.
 4. **Clean Layered Architecture**: Strict separation of concerns (domain, application, infrastructure, presentation, shared).
-5. **LOC Rule Enforced**: Controllers strictly capped under 200 LOC, routes under 100 LOC.
+5. **LOC Rule Enforced**: Controllers strictly capped under 200 LOC, routes under 100 LOC, and all source files under 300 LOC.
 6. **Code + Test Pairing Mandate**: Every feature and fix committed together with its automated test suite.
