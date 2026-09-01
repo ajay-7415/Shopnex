@@ -83,6 +83,10 @@
     {
       "name": "Cache",
       "description": "Redis caching operations & key management"
+    },
+    {
+      "name": "Inventory",
+      "description": "Stock control, low-stock threshold alerts & bulk SKU adjustments"
     }
   ],
   "components": {
@@ -464,8 +468,299 @@
             "format": "date-time"
           }
         }
+      },
+      "InventoryItem": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "60d0fe4f5311236168a109ca"
+          },
+          "name": {
+            "type": "string",
+            "example": "Wireless Headphones"
+          },
+          "sku": {
+            "type": "string",
+            "example": "WH-1000XM4"
+          },
+          "stock": {
+            "type": "integer",
+            "example": 45
+          },
+          "lowStockThreshold": {
+            "type": "integer",
+            "example": 5
+          },
+          "stockStatus": {
+            "type": "string",
+            "enum": [
+              "in_stock",
+              "low_stock",
+              "out_of_stock"
+            ],
+            "example": "in_stock"
+          },
+          "price": {
+            "type": "number",
+            "example": 349.99
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "UpdateInventoryStockRequest": {
+        "type": "object",
+        "required": [
+          "stock"
+        ],
+        "properties": {
+          "stock": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 50
+          },
+          "lowStockThreshold": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 10
+          }
+        }
+      },
+      "BulkInventoryUpdateRequest": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "stock"
+              ],
+              "properties": {
+                "productId": {
+                  "type": "string",
+                  "example": "60d0fe4f5311236168a109ca"
+                },
+                "sku": {
+                  "type": "string",
+                  "example": "WH-1000XM4"
+                },
+                "stock": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "example": 75
+                },
+                "lowStockThreshold": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "example": 15
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
-  "paths": {}
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Liveness check",
+        "description": "Returns 200 if the server process is alive and responding",
+        "tags": [
+          "System Health"
+        ],
+        "responses": {
+          "200": {
+            "description": "Server process is healthy"
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "summary": "Readiness probe with diagnostics",
+        "description": "Returns 200 with database, cache, and system memory diagnostics when ready",
+        "tags": [
+          "System Health"
+        ],
+        "responses": {
+          "200": {
+            "description": "Server is ready to process incoming traffic"
+          },
+          "503": {
+            "description": "Server dependencies unavailable"
+          }
+        }
+      }
+    },
+    "/inventory": {
+      "get": {
+        "summary": "Retrieve inventory status",
+        "description": "Returns paginated product stock levels with calculated stock statuses",
+        "tags": [
+          "Inventory"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Page number"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Number of items per page"
+          },
+          {
+            "in": "query",
+            "name": "lowStockOnly",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Filter items that are at or below low stock threshold"
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Search by product name or SKU"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Inventory list retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden - Admin access required"
+          }
+        }
+      }
+    },
+    "/inventory/low-stock": {
+      "get": {
+        "summary": "Retrieve low stock alerts",
+        "description": "Returns active products currently at or below their low-stock threshold",
+        "tags": [
+          "Inventory"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Low stock alerts retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden - Admin access required"
+          }
+        }
+      }
+    },
+    "/inventory/{id}": {
+      "patch": {
+        "summary": "Update product stock level",
+        "description": "Update individual product inventory stock and optional low-stock threshold",
+        "tags": [
+          "Inventory"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Product ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInventoryStockRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stock updated successfully"
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "404": {
+            "description": "Product not found"
+          }
+        }
+      }
+    },
+    "/inventory/bulk-update": {
+      "post": {
+        "summary": "Bulk update inventory",
+        "description": "Batch update stock counts for multiple products by ID or SKU",
+        "tags": [
+          "Inventory"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkInventoryUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bulk stock update completed"
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      }
+    }
+  }
 }
