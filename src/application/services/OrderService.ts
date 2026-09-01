@@ -13,6 +13,7 @@ import {
   OrderQueryDto,
 } from '../dtos/order.dto';
 import { NotFoundError, ValidationError, AuthorizationError } from '../../shared/errors/AppError';
+import { OrderPricingCalculator } from '../../domain/services/OrderPricingCalculator';
 
 @injectable()
 export class OrderService {
@@ -66,7 +67,7 @@ export class OrderService {
           price,
           quantity: item.quantity,
           image: product.images?.[0],
-          itemTotal: Number((price * item.quantity).toFixed(2)),
+          itemTotal: OrderPricingCalculator.calculateItemTotal(price, item.quantity),
         });
       }
     } else {
@@ -112,41 +113,12 @@ export class OrderService {
 
     if (appliedCouponCode) {
       const coupon = await this.couponRepository.findByCode(appliedCouponCode);
-      if (!coupon || !coupon.isActive) {
-        throw new ValidationError('Invalid or inactive coupon code');
-      }
-      const now = new Date();
-      if (coupon.startDate && now < new Date(coupon.startDate)) {
-        throw new ValidationError('Coupon is not yet active');
-      }
-      if (now > new Date(coupon.expiryDate)) {
-        throw new ValidationError('Coupon code has expired');
-      }
-      if (coupon.minOrderAmount && subtotal < coupon.minOrderAmount) {
-        throw new ValidationError(
-          `Coupon requires a minimum order amount of $${coupon.minOrderAmount}`,
-        );
-      }
-      if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
-        throw new ValidationError('Coupon usage limit reached');
-      }
-
-      if (coupon.discountType === 'percentage') {
-        discount = Number(((subtotal * coupon.discountAmount) / 100).toFixed(2));
-        if (coupon.maxDiscountAmount && discount > coupon.maxDiscountAmount) {
-          discount = coupon.maxDiscountAmount;
-        }
-      } else {
-        discount = Math.min(subtotal, coupon.discountAmount);
-      }
-
-      await this.couponRepository.incrementUsedCount(coupon.id);
+      OrderPricingCalculator.validateCoupon(coupon, subtotal);
+      discount = OrderPricingCalculator.calculateCouponDiscount(coupon!, subtotal);
+      await this.couponRepository.incrementUsedCount(coupon!.id);
     }
 
-    const shippingFee = subtotal >= 100 ? 0 : 10;
-    const taxableAmount = Math.max(0, subtotal - discount);
-    const tax = Number((taxableAmount * 0.08).toFixed(2));
-    const totalAmount = Number((taxableAmount + shippingFee + tax).toFixed(2));
+    const pricing = OrderPricingCalculator.calculateOrderPricing(subtotal, discount);
 
     for (const item of orderItems) {
       const product = await this.productRepository.findById(item.productId);
@@ -173,9 +145,9 @@ export class OrderService {
       subtotal,
       discount,
       couponCode: appliedCouponCode,
-      shippingFee,
-      tax,
-      totalAmount,
+      shippingFee: pricing.shippingFee,
+      tax: pricing.tax,
+      totalAmount: pricing.totalAmount,
       notes: dto.notes || null,
       statusHistory: [
         {
@@ -247,18 +219,16 @@ export class OrderService {
       }
     }
 
-    const updatedHistory = [
-      ...order.statusHistory,
-      {
-        status: OrderStatus.CANCELLED,
-        comment: dto.reason || 'Cancelled by customer',
-        changedAt: new Date(),
-      },
-    ];
-
     const updated = await this.orderRepository.update(orderId, {
       orderStatus: OrderStatus.CANCELLED,
-      statusHistory: updatedHistory,
+      statusHistory: [
+        ...order.statusHistory,
+        {
+          status: OrderStatus.CANCELLED,
+          comment: dto.reason || 'Cancelled by customer',
+          changedAt: new Date(),
+        },
+      ],
     });
 
     return updated!;
@@ -313,18 +283,16 @@ export class OrderService {
       }
     }
 
-    const updatedHistory = [
-      ...order.statusHistory,
-      {
-        status: dto.status,
-        comment: dto.comment || `Status updated to ${dto.status} by admin`,
-        changedAt: new Date(),
-      },
-    ];
-
     const updatePayload: Partial<IOrder> = {
       orderStatus: dto.status,
-      statusHistory: updatedHistory,
+      statusHistory: [
+        ...order.statusHistory,
+        {
+          status: dto.status,
+          comment: dto.comment || `Status updated to ${dto.status} by admin`,
+          changedAt: new Date(),
+        },
+      ],
     };
 
     if (dto.trackingNumber !== undefined) {

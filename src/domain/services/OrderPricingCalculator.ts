@@ -1,0 +1,87 @@
+import { ICoupon } from '../entities/Coupon';
+import { ValidationError } from '../../shared/errors/AppError';
+
+export interface OrderPricingResult {
+  shippingFee: number;
+  tax: number;
+  totalAmount: number;
+}
+
+/**
+ * Domain service encapsulating pure calculation and validation rules
+ * for e-commerce order pricing, discounts, taxes, and shipping fees.
+ */
+export class OrderPricingCalculator {
+  private static readonly TAX_RATE = 0.08;
+  private static readonly FREE_SHIPPING_THRESHOLD = 100.0;
+  private static readonly STANDARD_SHIPPING_FEE = 10.0;
+
+  /**
+   * Validate coupon active status, start/expiry dates, min order amount, and usage limits.
+   */
+  public static validateCoupon(coupon: ICoupon | null, subtotal: number): void {
+    if (!coupon || !coupon.isActive) {
+      throw new ValidationError('Invalid or inactive coupon code');
+    }
+
+    const now = new Date();
+    if (coupon.startDate && now < new Date(coupon.startDate)) {
+      throw new ValidationError('Coupon is not yet active');
+    }
+
+    if (now > new Date(coupon.expiryDate)) {
+      throw new ValidationError('Coupon code has expired');
+    }
+
+    if (coupon.minOrderAmount && subtotal < coupon.minOrderAmount) {
+      throw new ValidationError(
+        `Coupon requires a minimum order amount of $${coupon.minOrderAmount}`,
+      );
+    }
+
+    if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
+      throw new ValidationError('Coupon usage limit reached');
+    }
+  }
+
+  /**
+   * Calculate discount amount from a validated percentage or fixed coupon.
+   */
+  public static calculateCouponDiscount(coupon: ICoupon, subtotal: number): number {
+    let discount = 0;
+
+    if (coupon.discountType === 'percentage') {
+      discount = Number(((subtotal * coupon.discountAmount) / 100).toFixed(2));
+      if (coupon.maxDiscountAmount && discount > coupon.maxDiscountAmount) {
+        discount = coupon.maxDiscountAmount;
+      }
+    } else {
+      discount = Math.min(subtotal, coupon.discountAmount);
+    }
+
+    return Number(discount.toFixed(2));
+  }
+
+  /**
+   * Calculate shipping fee, sales tax, and final order total amount.
+   */
+  public static calculateOrderPricing(subtotal: number, discount: number): OrderPricingResult {
+    const shippingFee = subtotal >= this.FREE_SHIPPING_THRESHOLD ? 0 : this.STANDARD_SHIPPING_FEE;
+    const taxableAmount = Math.max(0, subtotal - discount);
+    const tax = Number((taxableAmount * this.TAX_RATE).toFixed(2));
+    const totalAmount = Number((taxableAmount + shippingFee + tax).toFixed(2));
+
+    return {
+      shippingFee,
+      tax,
+      totalAmount,
+    };
+  }
+
+  /**
+   * Calculate line item total price rounded to 2 decimals.
+   */
+  public static calculateItemTotal(price: number, quantity: number): number {
+    return Number((price * quantity).toFixed(2));
+  }
+}

@@ -1,6 +1,6 @@
 import { UserRole } from '../../../domain/enums/UserRole';
 import { ProductStatus } from '../../../domain/enums/ProductStatus';
-import { DiscountType } from '../../../domain/entities/Coupon';
+import { ICoupon } from '../../../domain/entities/Coupon';
 
 export const seedCategories = [
   {
@@ -250,19 +250,7 @@ export const seedProducts = [
   },
 ];
 
-export const seedCoupons: Array<{
-  code: string;
-  description: string;
-  discountType: DiscountType;
-  discountAmount: number;
-  minOrderAmount: number;
-  maxDiscountAmount?: number;
-  expiryDate: Date;
-  usageLimit: number;
-  usedCount: number;
-  perUserLimit: number;
-  isActive: boolean;
-}> = [
+export const seedCoupons: Array<Omit<ICoupon, 'id' | 'createdAt' | 'updatedAt'>> = [
   {
     code: 'WELCOME10',
     description: '10% discount on first order for new customers',
