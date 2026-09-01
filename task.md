@@ -1,6 +1,7 @@
 # ShopNex API — Build Progress
 
 ## Phase 1: Project Scaffold
+
 - [ ] Initialize npm project with TypeScript
 - [ ] Configure tsconfig, ESLint, Prettier
 - [ ] Set up Express app skeleton
@@ -11,6 +12,7 @@
 - [ ] Verify: `npm install` + `npm run build` works
 
 ## Phase 2: Shared Infrastructure
+
 - [ ] Custom error hierarchy (AppError, ValidationError, etc.)
 - [ ] Global error handler middleware
 - [ ] Structured logger (Pino)
@@ -22,6 +24,7 @@
 - [ ] Verify: tests pass
 
 ## Phase 3: Auth Module
+
 - [ ] User model + repository
 - [ ] Auth service (register, login, refresh, logout, forgot/reset password)
 - [ ] Auth controller + routes
@@ -33,6 +36,7 @@
 - [ ] Verify: all tests pass
 
 ## Phase 4–22: Remaining Modules
+
 - [ ] User module
 - [ ] Category module
 - [ ] Product module
@@ -51,4 +55,4 @@
 - [x] CI/CD (GitHub Actions)
 - [x] README + CONTRIBUTING + CHANGELOG
 - [x] Database seeder
-- [ ] Final audit + security hardening
+- [x] Final audit + security hardening
