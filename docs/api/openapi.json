@@ -603,7 +603,6 @@
     "/inventory": {
       "get": {
         "summary": "Retrieve inventory status",
-        "description": "Returns paginated product stock levels with calculated stock statuses",
         "tags": [
           "Inventory"
         ],
@@ -618,32 +617,28 @@
             "name": "page",
             "schema": {
               "type": "integer"
-            },
-            "description": "Page number"
+            }
           },
           {
             "in": "query",
             "name": "limit",
             "schema": {
               "type": "integer"
-            },
-            "description": "Number of items per page"
+            }
           },
           {
             "in": "query",
             "name": "lowStockOnly",
             "schema": {
               "type": "boolean"
-            },
-            "description": "Filter items that are at or below low stock threshold"
+            }
           },
           {
             "in": "query",
             "name": "search",
             "schema": {
               "type": "string"
-            },
-            "description": "Search by product name or SKU"
+            }
           }
         ],
         "responses": {
@@ -662,7 +657,6 @@
     "/inventory/low-stock": {
       "get": {
         "summary": "Retrieve low stock alerts",
-        "description": "Returns active products currently at or below their low-stock threshold",
         "tags": [
           "Inventory"
         ],
@@ -687,7 +681,6 @@
     "/inventory/{id}": {
       "patch": {
         "summary": "Update product stock level",
-        "description": "Update individual product inventory stock and optional low-stock threshold",
         "tags": [
           "Inventory"
         ],
@@ -703,8 +696,7 @@
             "required": true,
             "schema": {
               "type": "string"
-            },
-            "description": "Product ID"
+            }
           }
         ],
         "requestBody": {
@@ -733,7 +725,6 @@
     "/inventory/bulk-update": {
       "post": {
         "summary": "Bulk update inventory",
-        "description": "Batch update stock counts for multiple products by ID or SKU",
         "tags": [
           "Inventory"
         ],
