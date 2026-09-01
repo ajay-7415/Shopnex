@@ -57,6 +57,10 @@ const options: swaggerJSDoc.Options = {
       { name: 'Emails', description: 'Nodemailer transactional email notification engine' },
       { name: 'Analytics', description: 'Admin executive dashboard, revenue & order telemetry' },
       { name: 'Cache', description: 'Redis caching operations & key management' },
+      {
+        name: 'Inventory',
+        description: 'Stock control, low-stock threshold alerts & bulk SKU adjustments',
+      },
     ],
     components: {
       securitySchemes: {
@@ -71,10 +75,10 @@ const options: swaggerJSDoc.Options = {
     },
   },
   apis: [
-    path.join(__dirname, '../presentation/routes/*.ts'),
-    path.join(__dirname, '../presentation/routes/v1/*.ts'),
-    path.join(__dirname, '../presentation/routes/*.js'),
-    path.join(__dirname, '../presentation/routes/v1/*.js'),
+    path.join(__dirname, '../presentation/routes/*.ts').replace(/\\/g, '/'),
+    path.join(__dirname, '../presentation/routes/v1/*.ts').replace(/\\/g, '/'),
+    path.join(__dirname, '../presentation/routes/*.js').replace(/\\/g, '/'),
+    path.join(__dirname, '../presentation/routes/v1/*.js').replace(/\\/g, '/'),
   ],
 };
 

@@ -150,4 +150,48 @@ export const swaggerSchemas = {
       expiresAt: { type: 'string', format: 'date-time' },
     },
   },
+  InventoryItem: {
+    type: 'object',
+    properties: {
+      productId: { type: 'string', example: '60d0fe4f5311236168a109ca' },
+      name: { type: 'string', example: 'Wireless Headphones' },
+      sku: { type: 'string', example: 'WH-1000XM4' },
+      stock: { type: 'integer', example: 45 },
+      lowStockThreshold: { type: 'integer', example: 5 },
+      stockStatus: {
+        type: 'string',
+        enum: ['in_stock', 'low_stock', 'out_of_stock'],
+        example: 'in_stock',
+      },
+      price: { type: 'number', example: 349.99 },
+      isActive: { type: 'boolean', example: true },
+    },
+  },
+  UpdateInventoryStockRequest: {
+    type: 'object',
+    required: ['stock'],
+    properties: {
+      stock: { type: 'integer', minimum: 0, example: 50 },
+      lowStockThreshold: { type: 'integer', minimum: 0, example: 10 },
+    },
+  },
+  BulkInventoryUpdateRequest: {
+    type: 'object',
+    required: ['items'],
+    properties: {
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['stock'],
+          properties: {
+            productId: { type: 'string', example: '60d0fe4f5311236168a109ca' },
+            sku: { type: 'string', example: 'WH-1000XM4' },
+            stock: { type: 'integer', minimum: 0, example: 75 },
+            lowStockThreshold: { type: 'integer', minimum: 0, example: 15 },
+          },
+        },
+      },
+    },
+  },
 };
