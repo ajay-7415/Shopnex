@@ -148,7 +148,7 @@ The API server will listen on `http://localhost:3000`. Interactive OpenAPI 3.0 d
 The test suite is 100% self-contained, offline, and mock-isolated with zero requirements for live cloud credentials or external databases.
 
 ```bash
-# Run full automated test suite (36 suites, 356+ tests)
+# Run full automated test suite (37 suites, 370+ tests)
 npm test
 
 # Run tests in interactive watch mode
@@ -268,8 +268,12 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 - **Payments**: `POST /api/v1/payments/intent`, `POST /api/v1/payments/webhook`, `POST /api/v1/payments/refund`
 - **Reviews**: `POST /api/v1/reviews`, `GET /api/v1/reviews/product/:productId`, `PATCH /api/v1/reviews/:id/moderate`
 - **Wishlist**: `GET /api/v1/wishlist`, `POST /api/v1/wishlist/items`, `DELETE /api/v1/wishlist/items/:id`
+- **Inventory**: `GET /api/v1/inventory`, `GET /api/v1/inventory/low-stock`, `PATCH /api/v1/inventory/:id`, `POST /api/v1/inventory/bulk-update`
+- **Analytics**: `GET /api/v1/analytics/dashboard`, `GET /api/v1/analytics/revenue`, `GET /api/v1/analytics/orders`
+- **File Uploads**: `POST /api/v1/uploads/image`
+- **Email Notifications**: `POST /api/v1/emails/send`
 - **Cache Management**: `GET /api/v1/cache/stats`, `DELETE /api/v1/cache/flush`
-- **Health**: `GET /api/v1/health`
+- **Health**: `GET /api/v1/health`, `GET /ready`
 
 ---
 

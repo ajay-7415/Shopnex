@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.0] - 2026-09-01
+
+### Added
+- **Inventory Management Engine**: Dedicated Inventory domain service and controller for real-time stock tracking, low-stock threshold alert retrieval (`GET /api/v1/inventory/low-stock`), individual stock updates (`PATCH /api/v1/inventory/:id`), and bulk SKU adjustments (`POST /api/v1/inventory/bulk-update`).
+- **Inventory OpenAPI Specifications**: Complete OpenAPI 3.0 JSDoc annotations covering all inventory endpoints with request/response schemas in `swagger.schemas.ts`.
+- **Analytics & Admin Dashboard**: Executive telemetry, revenue aggregations, and order metrics endpoints (`/api/v1/analytics`).
+- **Transactional Email Service**: Nodemailer email delivery engine with HTML templates for order confirmations, welcome emails, and password resets.
+- **Cloudinary Image Uploads**: Secure multipart/form-data image uploads with file size and MIME-type validation (`/api/v1/uploads/image`).
+- **Automated Test Suite Expansion**: Comprehensive unit and integration tests across all modules (37 test suites, 370+ tests with >90% coverage).
+
+### Security
+- Hardened Helmet Content Security Policy (CSP), HSTS preloading, cross-origin resource policy, and referrer policy.
+- Dynamic CORS origin validation against allowed whitelist with regex matchers.
+- NoSQL injection prevention with query sanitization middleware.
+
 ## [1.0.0] - 2026-08-31
 
 ### Added
