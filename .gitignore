@@ -33,6 +33,7 @@ uploads/
 
 # Docker
 .docker/
+.claude/
 
 # Misc
 *.tgz
