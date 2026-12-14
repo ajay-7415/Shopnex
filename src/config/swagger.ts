@@ -11,15 +11,10 @@ const options: swaggerJSDoc.Options = {
     info: {
       title: 'ShopNex E-Commerce REST API',
       version: '1.0.0',
-      description:
-        'Enterprise-grade, multi-vendor ready E-Commerce REST API built with Node.js, Express, TypeScript, and MongoDB.',
+      description: 'E-commerce REST API with Node.js, Express, TypeScript, MongoDB, Redis, and Stripe.',
       contact: {
         name: 'ShopNex Engineering Team',
         url: 'https://github.com/shopnex/shopnex-api',
-      },
-      license: {
-        name: 'Commercial Marketplace License',
-        url: 'https://opensource.org/licenses/MIT',
       },
     },
     servers: [

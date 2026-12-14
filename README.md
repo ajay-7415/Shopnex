@@ -8,13 +8,12 @@
 [![Coverage](https://img.shields.io/badge/Coverage-94%25-brightgreen.svg)](#-test)
 [![Tests](https://img.shields.io/badge/Tests-43%20Suites%20%7C%20406%20Passed-brightgreen.svg)](#-test)
 [![OpenAPI 3.0](https://img.shields.io/badge/OpenAPI-3.0-orange.svg)](/api/docs)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
 
 ## 📖 Overview
 
-**ShopNex API** is a production-grade, highly resilient backend engine for modern multi-channel e-commerce platforms. Built with **Node.js, Express, TypeScript, MongoDB (Mongoose), and Redis**, it implements strict Layered Clean Architecture, dependency injection via TSyringe, end-to-end Zod boundary validation, JWT access/refresh token rotation, role-based access control (RBAC), multi-tier Redis caching, automated email notifications, and Stripe payment lifecycle processing.
+**ShopNex API** provides product, cart, order, inventory, and payment APIs for online stores. Built with **Node.js, Express, TypeScript, MongoDB (Mongoose), and Redis**, it implements strict Layered Clean Architecture, dependency injection via TSyringe, end-to-end Zod boundary validation, JWT access/refresh token rotation, role-based access control (RBAC), multi-tier Redis caching, automated email notifications, and Stripe payment lifecycle processing.
 
 The repository guarantees a zero-friction developer onboarding flow: **Clone → Install → Test → Build → Run in under 2 minutes**.
 
@@ -295,3 +294,7 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 4. **Clean Layered Architecture**: Strict separation of concerns (domain, application, infrastructure, presentation, shared).
 5. **LOC Rule Enforced**: Controllers strictly capped under 200 LOC, routes under 100 LOC, and all source files under 300 LOC.
 6. **Code + Test Pairing Mandate**: Every feature and fix committed together with its automated test suite.
+
+## Source archive
+
+Run `git archive --format=zip --output=shopnex-api.zip HEAD` to export the committed source without internal review reports. Before distributing it to customers, include the project license and any applicable third-party notices.

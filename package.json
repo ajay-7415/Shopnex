@@ -1,7 +1,7 @@
 {
   "name": "shopnex-api",
   "version": "1.0.0",
-  "description": "",
+  "description": "E-commerce REST API with Node.js, Express, TypeScript, MongoDB, Redis, and Stripe.",
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
