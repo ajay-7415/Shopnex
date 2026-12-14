@@ -1,5 +1,6 @@
 import { inject, injectable } from 'tsyringe';
 import { IPaymentRepository } from '../interfaces/IPaymentRepository';
+import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { IWebhookReceiptStore } from '../interfaces/IWebhookReceiptStore';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
 import { StripeProvider } from '../../infrastructure/payment/StripeProvider';
@@ -25,6 +26,8 @@ export class PaymentService {
     private stripeProvider: StripeProvider,
     @inject('IWebhookReceiptStore')
     private webhookReceipts: IWebhookReceiptStore,
+    @inject('ITransactionRunner')
+    private transactions: ITransactionRunner,
   ) {}
 
   async createCheckoutSession(
@@ -232,8 +235,6 @@ export class PaymentService {
           `refund:${payment.id}:${idempotencyKey}`,
         )
       : await this.stripeProvider.createRefund(piId, requestedCents / 100);
-    const latest = await this.paymentRepository.findById(payment.id);
-    if (latest?.refundId === refundResult.refundId) return latest;
     if (refundResult.status !== 'succeeded') {
       throw new AppError(
         'Stripe has not confirmed the refund. Check the refund status in Stripe before retrying.',
@@ -242,13 +243,22 @@ export class PaymentService {
       );
     }
 
-    return this.recordRefund(
-      payment.id,
-      payment.orderId,
-      payment.amount,
-      (refundedCents + requestedCents) / 100,
-      refundResult.refundId,
-    );
+    return this.transactions.run(async () => {
+      const latest = await this.paymentRepository.findById(payment.id);
+      if (!latest) throw new NotFoundError('Payment');
+      if (latest.refundId === refundResult.refundId) return latest;
+      const totalRefunded = Math.max(
+        latest.refundAmount ?? 0,
+        refundResult.totalRefunded ?? (refundedCents + requestedCents) / 100,
+      );
+      return this.recordRefund(
+        payment.id,
+        payment.orderId,
+        payment.amount,
+        totalRefunded,
+        refundResult.refundId,
+      );
+    });
   }
 
   private async recordPaidOrder(orderId: string): Promise<void> {

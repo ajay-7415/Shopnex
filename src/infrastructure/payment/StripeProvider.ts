@@ -24,6 +24,7 @@ export interface ICheckoutSessionResult {
 export interface IRefundResult {
   refundId: string;
   status: string;
+  totalRefunded?: number;
 }
 
 @injectable()
@@ -130,12 +131,18 @@ export class StripeProvider {
       refundData.amount = Math.round(amount * 100);
     }
 
-    const refund = await this.getClient().refunds.create(refundData, { idempotencyKey });
+    const stripe = this.getClient();
+    const refund = await stripe.refunds.create(refundData, { idempotencyKey });
+    const charge =
+      typeof refund.charge === 'string'
+        ? await stripe.charges.retrieve(refund.charge)
+        : refund.charge;
     logger.info(`Stripe refund created: ${refund.id} for payment intent ${paymentIntentId}`);
 
     return {
       refundId: refund.id,
       status: refund.status ?? 'unknown',
+      totalRefunded: charge ? charge.amount_refunded / 100 : undefined,
     };
   }
 }

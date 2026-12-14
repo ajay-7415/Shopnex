@@ -132,6 +132,9 @@ describe('Payment Endpoints (Integration Tests)', () => {
     container.registerInstance('IPaymentRepository', mockPaymentRepo);
     container.registerInstance('IOrderRepository', mockOrderRepo);
     container.registerInstance(StripeProvider, mockStripeProvider);
+    container.registerInstance('ITransactionRunner', {
+      run: <T>(operation: () => Promise<T>) => operation(),
+    });
     const receipts = new Set<string>();
     container.registerInstance('IWebhookReceiptStore', {
       processOnce: async (id: string, operation: () => Promise<void>) => {
@@ -234,10 +237,16 @@ describe('Payment Endpoints (Integration Tests)', () => {
       const response = await request(app)
         .post(`/api/v1/payments/${paymentId}/refund`)
         .set('Authorization', `Bearer ${adminToken}`)
+        .set('Idempotency-Key', 'refund-smoke-test')
         .send({ amount: 50 });
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
+      expect(mockStripeProvider.createRefund).toHaveBeenCalledWith(
+        'pi_test_intent_123',
+        50,
+        `refund:${paymentId}:refund-smoke-test`,
+      );
       expect(mockPaymentRepo.update).toHaveBeenCalledWith(paymentId, {
         status: PaymentStatus.PAID,
         refundAmount: 50,
