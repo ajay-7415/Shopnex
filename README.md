@@ -5,8 +5,6 @@
 [![Node.js](https://img.shields.io/badge/Node.js-20.x-green.svg)](https://nodejs.org/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-7.0-brightgreen.svg)](https://www.mongodb.com/)
 [![Redis](https://img.shields.io/badge/Redis-7.0-red.svg)](https://redis.io/)
-[![Coverage](https://img.shields.io/badge/Coverage-94%25-brightgreen.svg)](#-test)
-[![Tests](https://img.shields.io/badge/Tests-43%20Suites%20%7C%20406%20Passed-brightgreen.svg)](#-test)
 [![OpenAPI 3.0](https://img.shields.io/badge/OpenAPI-3.0-orange.svg)](/api/docs)
 
 ---
@@ -113,7 +111,11 @@ ShopNex API strictly decouples transport, application orchestration, domain enti
    cp .env.example .env
    ```
 
-4. **Seed Initial Database Records (Optional)**:
+4. **Connect the backing services**
+
+   Start Redis and a MongoDB replica set, or use their hosted equivalents. Set `MONGODB_URI`, `REDIS_HOST`, and a unique `JWT_SECRET` in `.env`. For a self-contained local environment, use the Docker Compose setup below.
+
+5. **Seed Initial Database Records (Optional)**:
    ```bash
    npm run seed
    ```
@@ -132,7 +134,7 @@ npm run dev
 
 ### Production Build & Execution
 
-Compile TypeScript source to `./dist` and launch the production cluster:
+Compile the TypeScript source to `./dist` and start the API:
 
 ```bash
 npm run build
@@ -148,7 +150,7 @@ The API server will listen on `http://localhost:3000`. Interactive OpenAPI 3.0 d
 The test suite is 100% self-contained, offline, and mock-isolated with zero requirements for live cloud credentials or external databases.
 
 ```bash
-# Run full automated test suite (37 suites, 370+ tests)
+# Run the full automated test suite
 npm test
 
 # Run tests in interactive watch mode
