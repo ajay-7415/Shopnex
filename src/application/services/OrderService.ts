@@ -41,11 +41,13 @@ export class OrderService {
       }
 
       const orderItems: IOrderItem[] = [];
+      const categoryIds = new Set<string>();
       for (const item of items) {
         const product = await this.productRepository.findById(item.productId);
         if (!product) {
           throw new NotFoundError(`Product '${item.productId}' not found`);
         }
+        if (product.categoryId) categoryIds.add(product.categoryId);
         const variant = product.variants?.find(
           (candidate) => candidate.id === item.variantId || candidate.sku === item.variantId,
         );
@@ -85,9 +87,14 @@ export class OrderService {
 
       if (appliedCouponCode) {
         const coupon = await this.couponRepository.findByCode(appliedCouponCode);
-        OrderPricingCalculator.validateCoupon(coupon, subtotal);
-        discount = OrderPricingCalculator.calculateCouponDiscount(coupon!, subtotal);
-        await this.couponRepository.incrementUsedCount(coupon!.id);
+        OrderPricingCalculator.validateCoupon(
+          coupon,
+          subtotal,
+          [...categoryIds],
+          orderItems.map((item) => item.productId),
+        );
+        discount = OrderPricingCalculator.calculateCouponDiscount(coupon, subtotal);
+        await this.couponRepository.incrementUsedCount(coupon.id);
       }
 
       const pricing = OrderPricingCalculator.calculateOrderPricing(subtotal, discount);

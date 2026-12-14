@@ -1,3 +1,4 @@
+import { OrderPricingCalculator } from '../../domain/services/OrderPricingCalculator';
 import { injectable, inject } from 'tsyringe';
 import { ICouponRepository } from '../interfaces/ICouponRepository';
 import { ICoupon } from '../../domain/entities/Coupon';
@@ -149,72 +150,13 @@ export class CouponService {
       throw new NotFoundError('Coupon');
     }
 
-    if (!coupon.isActive) {
-      throw new ValidationError('This coupon is currently inactive');
-    }
-
-    const now = new Date();
-    if (coupon.startDate && now < new Date(coupon.startDate)) {
-      throw new ValidationError('This coupon is not yet active');
-    }
-
-    if (now > new Date(coupon.expiryDate)) {
-      throw new ValidationError('This coupon has expired');
-    }
-
-    if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
-      throw new ValidationError('This coupon has reached its maximum usage limit');
-    }
-
-    if (coupon.minOrderAmount && dto.cartSubtotal < coupon.minOrderAmount) {
-      throw new ValidationError(
-        `Order subtotal must be at least $${coupon.minOrderAmount.toFixed(2)} to use this coupon`,
-      );
-    }
-
-    // Category restriction check
-    if (
-      coupon.applicableCategories &&
-      coupon.applicableCategories.length > 0 &&
-      dto.itemCategoryIds &&
-      dto.itemCategoryIds.length > 0
-    ) {
-      const hasMatchingCategory = dto.itemCategoryIds.some((catId) =>
-        coupon.applicableCategories!.includes(catId),
-      );
-      if (!hasMatchingCategory) {
-        throw new ValidationError('This coupon is not applicable to the items in your cart');
-      }
-    }
-
-    // Product restriction check
-    if (
-      coupon.applicableProducts &&
-      coupon.applicableProducts.length > 0 &&
-      dto.itemProductIds &&
-      dto.itemProductIds.length > 0
-    ) {
-      const hasMatchingProduct = dto.itemProductIds.some((prodId) =>
-        coupon.applicableProducts!.includes(prodId),
-      );
-      if (!hasMatchingProduct) {
-        throw new ValidationError('This coupon is not applicable to the products in your cart');
-      }
-    }
-
-    let discount = 0;
-    if (coupon.discountType === 'percentage') {
-      discount = (dto.cartSubtotal * coupon.discountAmount) / 100;
-      if (coupon.maxDiscountAmount && discount > coupon.maxDiscountAmount) {
-        discount = coupon.maxDiscountAmount;
-      }
-    } else {
-      discount = coupon.discountAmount;
-    }
-
-    // Discount cannot exceed subtotal
-    discount = Math.min(discount, dto.cartSubtotal);
-    discount = Math.round(discount * 100) / 100;
+    OrderPricingCalculator.validateCoupon(
+      coupon,
+      dto.cartSubtotal,
+      dto.itemCategoryIds,
+      dto.itemProductIds,
+    );
+    const discount = OrderPricingCalculator.calculateCouponDiscount(coupon, dto.cartSubtotal);
     const finalTotal = Math.max(0, Math.round((dto.cartSubtotal - discount) * 100) / 100);
 
     return {

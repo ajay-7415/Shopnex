@@ -19,7 +19,12 @@ export class OrderPricingCalculator {
   /**
    * Validate coupon active status, start/expiry dates, min order amount, and usage limits.
    */
-  public static validateCoupon(coupon: ICoupon | null, subtotal: number): void {
+  public static validateCoupon(
+    coupon: ICoupon | null,
+    subtotal: number,
+    categoryIds: readonly string[] = [],
+    productIds: readonly string[] = [],
+  ): asserts coupon is ICoupon {
     if (!coupon || !coupon.isActive) {
       throw new ValidationError('Invalid or inactive coupon code');
     }
@@ -42,6 +47,19 @@ export class OrderPricingCalculator {
     if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
       throw new ValidationError('Coupon usage limit reached');
     }
+
+    if (
+      coupon.applicableCategories?.length &&
+      !coupon.applicableCategories.some((id) => categoryIds.includes(id))
+    ) {
+      throw new ValidationError('This coupon is not applicable to the categories in your cart');
+    }
+    if (
+      coupon.applicableProducts?.length &&
+      !coupon.applicableProducts.some((id) => productIds.includes(id))
+    ) {
+      throw new ValidationError('This coupon is not applicable to the products in your cart');
+    }
   }
 
   /**
@@ -59,7 +77,7 @@ export class OrderPricingCalculator {
       discount = Math.min(subtotal, coupon.discountAmount);
     }
 
-    return Number(discount.toFixed(2));
+    return Number(Math.min(discount, subtotal).toFixed(2));
   }
 
   /**
