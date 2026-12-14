@@ -84,3 +84,32 @@ jobs:
 
       - name: 8. Security Dependency Audit
         run: npm run audit:deps
+
+  compose-smoke-test:
+    name: Docker Compose smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      JWT_SECRET: shopnex-compose-ci-only-do-not-use-externally
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start Compose stack
+        run: docker compose up --build --detach
+
+      - name: Verify readiness and seed sample catalog
+        run: |
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://localhost:3000/ready
+          docker compose run --rm -e NODE_ENV=development api node dist/infrastructure/database/seeds/seed.js
+          docker compose run --rm -e NODE_ENV=development api node dist/infrastructure/database/seeds/seed.js
+          curl --fail http://localhost:3000/api/v1/products -o products.json
+          node -e 'const body = require("./products.json"); if (!body.success || !JSON.stringify(body.data).includes("shopnex-pro-anc-headphones")) process.exit(1)'
+
+      - name: Print service logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop Compose stack
+        if: always()
+        run: docker compose down --volumes
