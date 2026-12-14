@@ -15,11 +15,13 @@ export class PaymentRepository implements IPaymentRepository {
   }
 
   async create(data: Partial<IPayment>): Promise<IPayment> {
-    const doc = await PaymentModel.create({
-      ...data,
-      orderId: new mongoose.Types.ObjectId(data.orderId),
-      userId: new mongoose.Types.ObjectId(data.userId),
-    });
+    const orderId = new mongoose.Types.ObjectId(data.orderId);
+    const doc = await PaymentModel.findOneAndUpdate(
+      { _id: orderId },
+      { $setOnInsert: { ...data, orderId, userId: new mongoose.Types.ObjectId(data.userId) } },
+      { upsert: true, new: true, runValidators: true },
+    );
+    if (!doc) throw new Error('Could not register payment');
     return this.toEntity(doc);
   }
 

@@ -12,6 +12,7 @@ export interface ICreateCheckoutSessionParams {
   customerEmail?: string;
   successUrl?: string;
   cancelUrl?: string;
+  previousSessionId?: string | null;
 }
 
 export interface ICheckoutSessionResult {
@@ -40,6 +41,17 @@ export class StripeProvider {
   async createCheckoutSession(
     params: ICreateCheckoutSessionParams,
   ): Promise<ICheckoutSessionResult> {
+    const sessions = this.getClient().checkout.sessions;
+    if (params.previousSessionId) {
+      const previous = await sessions.retrieve(params.previousSessionId);
+      if (previous.status === 'open' && previous.url) {
+        return this.checkoutResult(previous);
+      }
+      if (previous.status !== 'expired') {
+        throw new AppError('Checkout is awaiting payment confirmation', 409, 'CHECKOUT_PENDING');
+      }
+    }
+
     const successUrl =
       params.successUrl ||
       `${env.APP_URL}/checkout/success?order_id=${params.orderId}&session_id={CHECKOUT_SESSION_ID}`;
@@ -48,32 +60,38 @@ export class StripeProvider {
     const currency = (params.currency || 'usd').toLowerCase();
     const amountInCents = Math.round(params.amount * 100);
 
-    const session = await this.getClient().checkout.sessions.create({
-      payment_method_types: ['card'],
-      mode: 'payment',
-      customer_email: params.customerEmail,
-      client_reference_id: params.orderId,
-      metadata: {
-        orderId: params.orderId,
-        orderNumber: params.orderNumber,
-      },
-      line_items: [
-        {
-          price_data: {
-            currency,
-            product_data: {
-              name: `Order #${params.orderNumber}`,
-              description: `Payment for Order #${params.orderNumber}`,
-            },
-            unit_amount: amountInCents,
-          },
-          quantity: 1,
+    const session = await sessions.create(
+      {
+        payment_method_types: ['card'],
+        mode: 'payment',
+        customer_email: params.customerEmail,
+        client_reference_id: params.orderId,
+        metadata: {
+          orderId: params.orderId,
+          orderNumber: params.orderNumber,
         },
-      ],
-      success_url: successUrl,
-      cancel_url: cancelUrl,
-    });
+        line_items: [
+          {
+            price_data: {
+              currency,
+              product_data: {
+                name: `Order #${params.orderNumber}`,
+                description: `Payment for Order #${params.orderNumber}`,
+              },
+              unit_amount: amountInCents,
+            },
+            quantity: 1,
+          },
+        ],
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      },
+      { idempotencyKey: `checkout:${params.orderId}:${params.previousSessionId ?? 'initial'}` },
+    );
+    return this.checkoutResult(session);
+  }
 
+  private checkoutResult(session: Stripe.Checkout.Session): ICheckoutSessionResult {
     return {
       sessionId: session.id,
       url: session.url || '',

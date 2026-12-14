@@ -53,6 +53,11 @@ export class PaymentService {
       throw new ValidationError('This order does not use Stripe checkout');
     }
 
+    let payment = await this.paymentRepository.findByOrderId(order.id);
+    if (payment?.status === PaymentStatus.PAID || payment?.status === PaymentStatus.REFUNDED) {
+      throw new AppError('Order has already been paid', 400, 'ORDER_ALREADY_PAID');
+    }
+
     const session = await this.stripeProvider.createCheckoutSession({
       orderId: order.id,
       orderNumber: order.orderNumber,
@@ -61,17 +66,17 @@ export class PaymentService {
       customerEmail: userEmail,
       successUrl: dto.successUrl,
       cancelUrl: dto.cancelUrl,
+      previousSessionId: payment?.stripeSessionId,
     });
 
-    let payment = await this.paymentRepository.findByOrderId(order.id);
-    if (payment) {
+    if (payment && payment.stripeSessionId !== session.sessionId) {
       payment = await this.paymentRepository.update(payment.id, {
         stripeSessionId: session.sessionId,
         stripePaymentIntentId: session.paymentIntentId,
         status: PaymentStatus.PENDING,
         amount: order.totalAmount,
       });
-    } else {
+    } else if (!payment) {
       payment = await this.paymentRepository.create({
         orderId: order.id,
         userId,
@@ -84,8 +89,9 @@ export class PaymentService {
       });
     }
 
+    if (!payment) throw new NotFoundError('Payment');
     return {
-      paymentId: payment!.id,
+      paymentId: payment.id,
       sessionId: session.sessionId,
       checkoutUrl: session.url,
       orderId: order.id,
