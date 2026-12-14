@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { connectDatabase, disconnectDatabase } from '../../../config';
+import { connectDatabase, disconnectDatabase, env } from '../../../config';
 import { CategoryModel } from '../models/CategoryModel';
 import { ProductModel } from '../models/ProductModel';
 import { UserModel } from '../models/UserModel';
@@ -17,16 +17,22 @@ export interface SeedResult {
  * Programmatic database seeder with sample data.
  */
 export async function runSeed(): Promise<SeedResult> {
-  // 1. Seed Categories
-  await CategoryModel.deleteMany({});
-  const createdCategories = await CategoryModel.insertMany(seedCategories);
+  if (env.NODE_ENV !== 'development' && env.NODE_ENV !== 'test') {
+    throw new Error('Demo seeding is available only in development and test environments');
+  }
+
+  const createdCategories = [];
+  for (const category of seedCategories) {
+    createdCategories.push(
+      (await CategoryModel.findOne({ slug: category.slug })) ?? (await CategoryModel.create(category)),
+    );
+  }
   const categoryMap = new Map<string, mongoose.Types.ObjectId>();
   for (const cat of createdCategories) {
     categoryMap.set(cat.slug, cat._id as mongoose.Types.ObjectId);
   }
 
   // 2. Seed Products with Category References
-  await ProductModel.deleteMany({});
   const productDocs = seedProducts.map((prod) => {
     const { categorySlug, ...rest } = prod;
     const categoryId = categoryMap.get(categorySlug) || null;
@@ -35,7 +41,12 @@ export async function runSeed(): Promise<SeedResult> {
       categoryId,
     };
   });
-  const createdProducts = await ProductModel.insertMany(productDocs);
+  const createdProducts = [];
+  for (const product of productDocs) {
+    createdProducts.push(
+      (await ProductModel.findOne({ slug: product.slug })) ?? (await ProductModel.create(product)),
+    );
+  }
 
   // Update category product counts
   for (const cat of createdCategories) {
@@ -44,12 +55,18 @@ export async function runSeed(): Promise<SeedResult> {
   }
 
   // 3. Seed Users (using create to trigger pre-save password hashing hooks)
-  await UserModel.deleteMany({});
-  const createdUsers = await UserModel.create(seedUsers);
+  const createdUsers = [];
+  for (const user of seedUsers) {
+    createdUsers.push((await UserModel.findOne({ email: user.email })) ?? (await UserModel.create(user)));
+  }
 
   // 4. Seed Coupons
-  await CouponModel.deleteMany({});
-  const createdCoupons = await CouponModel.insertMany(seedCoupons);
+  const createdCoupons = [];
+  for (const coupon of seedCoupons) {
+    createdCoupons.push(
+      (await CouponModel.findOne({ code: coupon.code })) ?? (await CouponModel.create(coupon)),
+    );
+  }
 
   return {
     categoriesCount: createdCategories.length,
