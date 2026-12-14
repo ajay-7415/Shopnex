@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { OrderStatus } from '../../domain/enums/OrderStatus';
 
 const ShippingAddressValidator = z.object({
@@ -15,7 +16,7 @@ const ShippingAddressValidator = z.object({
 export const createOrderSchema = z.object({
   body: z.object({
     shippingAddress: ShippingAddressValidator,
-    paymentMethod: z.string().min(2, 'Payment method is required').default('stripe'),
+    paymentMethod: z.nativeEnum(PaymentMethod).default(PaymentMethod.STRIPE),
     couponCode: z.string().trim().optional().nullable(),
     notes: z.string().trim().optional().nullable(),
     items: z

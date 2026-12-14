@@ -3,6 +3,7 @@ import { IPaymentRepository } from '../interfaces/IPaymentRepository';
 import { IWebhookReceiptStore } from '../interfaces/IWebhookReceiptStore';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
 import { StripeProvider } from '../../infrastructure/payment/StripeProvider';
+import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { PaymentStatus } from '../../domain/enums/PaymentStatus';
 import { OrderStatus } from '../../domain/enums/OrderStatus';
 import {
@@ -46,6 +47,10 @@ export class PaymentService {
 
     if (order.orderStatus === OrderStatus.CANCELLED) {
       throw new AppError('Cannot pay for a cancelled order', 400, 'ORDER_CANCELLED');
+    }
+
+    if (order.paymentMethod !== PaymentMethod.STRIPE) {
+      throw new ValidationError('This order does not use Stripe checkout');
     }
 
     const session = await this.stripeProvider.createCheckoutSession({

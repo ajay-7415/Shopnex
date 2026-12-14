@@ -195,6 +195,10 @@ Run `docker compose down` to stop the stack and preserve local data.
 
 ---
 
+## Cash on delivery
+
+Set the order's `paymentMethod` to `cod` at checkout. The order starts with payment pending and requires no Stripe session. Once the shipment arrives and payment has been collected, an admin records delivery through `PATCH /api/v1/orders/:id/status`. Recording delivery marks the COD payment as paid.
+
 ## Try the API in Postman
 
 To load sample products into your local Compose database, run:

@@ -1,3 +1,4 @@
+import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { injectable, inject } from 'tsyringe';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
@@ -98,7 +99,7 @@ export class OrderService {
         userId,
         items: orderItems,
         shippingAddress: dto.shippingAddress,
-        paymentMethod: dto.paymentMethod || 'stripe',
+        paymentMethod: dto.paymentMethod || PaymentMethod.STRIPE,
         paymentStatus: PaymentStatus.PENDING,
         orderStatus: OrderStatus.PENDING,
         subtotal,
@@ -170,6 +171,9 @@ export class OrderService {
         throw new ValidationError(`Cannot cancel an order in '${order.orderStatus}' status`);
       }
 
+      if (order.paymentStatus === PaymentStatus.PAID) {
+        throw new ValidationError('Refund the paid order before releasing stock');
+      }
       await this.restoreStock(order.items);
 
       const updated = await this.orderRepository.update(orderId, {
@@ -225,6 +229,9 @@ export class OrderService {
       }
 
       if (dto.status === OrderStatus.CANCELLED) {
+        if (order.paymentStatus === PaymentStatus.PAID) {
+          throw new ValidationError('Refund the paid order before releasing stock');
+        }
         await this.restoreStock(order.items);
       }
 
@@ -245,7 +252,14 @@ export class OrderService {
       }
 
       if (dto.status === OrderStatus.DELIVERED) {
-        updatePayload.paymentStatus = PaymentStatus.PAID;
+        if (order.paymentMethod === PaymentMethod.CASH_ON_DELIVERY) {
+          if (order.orderStatus !== OrderStatus.SHIPPED) {
+            throw new ValidationError('Ship the cash-on-delivery order before recording delivery');
+          }
+          updatePayload.paymentStatus = PaymentStatus.PAID;
+        } else if (order.paymentStatus !== PaymentStatus.PAID) {
+          throw new ValidationError('Confirm online payment before recording delivery');
+        }
       }
 
       const updated = await this.orderRepository.update(orderId, updatePayload);
