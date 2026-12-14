@@ -46,6 +46,8 @@ services:
       - MONGODB_URI=mongodb://mongo:27017/shopnex?replicaSet=rs0
       - REDIS_HOST=redis
       - REDIS_PORT=6379
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env before starting Compose}
       - APP_NAME=ShopNex API
       - APP_URL=http://localhost:3000

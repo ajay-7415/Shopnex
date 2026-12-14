@@ -203,7 +203,7 @@ To load sample products into your local Compose database, run:
 docker compose run --rm -e NODE_ENV=development api node dist/infrastructure/database/seeds/seed.js
 ```
 
-Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and set a demo email and password in its variables. Register or log in to save the access token. Copy a product ID from **Browse products** and set the variant ID if the product has variants. For products without variants, omit the variant field in the cart request. The checkout step requires Stripe test credentials.
+Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and set a demo email and password in its variables. Register or log in to save the access token. Copy a product ID from **Browse products** and set the variant ID if the product has variants. For products without variants, omit the variant field in the cart request. For the checkout step, set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `.env` and recreate the API container. Send signed Stripe test events to `/api/v1/payments/webhook`.
 
 ## ⚙️ Environment Variables Matrix
 
