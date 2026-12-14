@@ -28,7 +28,8 @@ import { UserRole } from '../../domain/enums/UserRole';
 export class AuthService {
   constructor(
     @inject('UserRepository') private readonly userRepository: IUserRepository,
-    @inject('IEmailService') private readonly emailService: IEmailService,
+    @inject('IEmailService')
+    private readonly emailService: Pick<IEmailService, 'sendPasswordReset'>,
   ) {}
 
   /**

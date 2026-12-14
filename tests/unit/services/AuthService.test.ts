@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import type { IEmailService } from '../../../src/application/interfaces/IEmailService';
 import { AuthService } from '../../../src/application/services/AuthService';
 import { IUserRepository } from '../../../src/application/interfaces/IUserRepository';
 import { UserRole } from '../../../src/domain/enums/UserRole';
@@ -51,7 +50,7 @@ describe('AuthService (Unit Tests)', () => {
     };
 
     sendPasswordReset = jest.fn().mockResolvedValue(true);
-    authService = new AuthService(mockUserRepo, { sendPasswordReset } as IEmailService);
+    authService = new AuthService(mockUserRepo, { sendPasswordReset });
   });
 
   describe('register', () => {
