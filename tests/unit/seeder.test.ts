@@ -69,34 +69,32 @@ describe('Database Seeder (Unit Tests)', () => {
       jest.clearAllMocks();
 
       const fakeCatId = new mongoose.Types.ObjectId();
-      (CategoryModel.deleteMany as jest.Mock).mockResolvedValue({});
-      (CategoryModel.insertMany as jest.Mock).mockResolvedValue(
-        seedCategories.map((c) => ({ ...c, _id: fakeCatId })),
-      );
+      (CategoryModel.findOne as jest.Mock).mockResolvedValue(null);
+      (CategoryModel.create as jest.Mock).mockImplementation(async (category) => ({
+        ...category,
+        _id: fakeCatId,
+      }));
       (CategoryModel.findByIdAndUpdate as jest.Mock).mockResolvedValue({});
-
-      (ProductModel.deleteMany as jest.Mock).mockResolvedValue({});
-      (ProductModel.insertMany as jest.Mock).mockResolvedValue(seedProducts);
+      (ProductModel.findOne as jest.Mock).mockResolvedValue(null);
+      (ProductModel.create as jest.Mock).mockImplementation(async (product) => product);
       (ProductModel.countDocuments as jest.Mock).mockResolvedValue(2);
-
-      (UserModel.deleteMany as jest.Mock).mockResolvedValue({});
-      (UserModel.create as jest.Mock).mockResolvedValue(seedUsers);
-
-      (CouponModel.deleteMany as jest.Mock).mockResolvedValue({});
-      (CouponModel.insertMany as jest.Mock).mockResolvedValue(seedCoupons);
+      (UserModel.findOne as jest.Mock).mockResolvedValue(null);
+      (UserModel.create as jest.Mock).mockImplementation(async (user) => user);
+      (CouponModel.findOne as jest.Mock).mockResolvedValue(null);
+      (CouponModel.create as jest.Mock).mockImplementation(async (coupon) => coupon);
     });
 
-    it('should execute seeder and return correct counts for all models', async () => {
+    it('creates missing demo records without deleting existing records', async () => {
       const result = await runSeed();
 
-      expect(CategoryModel.deleteMany).toHaveBeenCalled();
-      expect(CategoryModel.insertMany).toHaveBeenCalledWith(seedCategories);
-      expect(ProductModel.deleteMany).toHaveBeenCalled();
-      expect(ProductModel.insertMany).toHaveBeenCalled();
-      expect(UserModel.deleteMany).toHaveBeenCalled();
-      expect(UserModel.create).toHaveBeenCalledWith(seedUsers);
-      expect(CouponModel.deleteMany).toHaveBeenCalled();
-      expect(CouponModel.insertMany).toHaveBeenCalledWith(seedCoupons);
+      expect(CategoryModel.create).toHaveBeenCalledTimes(seedCategories.length);
+      expect(ProductModel.create).toHaveBeenCalledTimes(seedProducts.length);
+      expect(UserModel.create).toHaveBeenCalledTimes(seedUsers.length);
+      expect(CouponModel.create).toHaveBeenCalledTimes(seedCoupons.length);
+      expect(CategoryModel.deleteMany).not.toHaveBeenCalled();
+      expect(ProductModel.deleteMany).not.toHaveBeenCalled();
+      expect(UserModel.deleteMany).not.toHaveBeenCalled();
+      expect(CouponModel.deleteMany).not.toHaveBeenCalled();
 
       expect(result.categoriesCount).toBe(seedCategories.length);
       expect(result.productsCount).toBe(seedProducts.length);
