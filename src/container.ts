@@ -1,5 +1,6 @@
 import { MongoTransactionRunner } from './infrastructure/database/MongoTransactionRunner';
 import 'reflect-metadata';
+import { MongoWebhookReceiptStore } from './infrastructure/database/MongoWebhookReceiptStore';
 import { container } from 'tsyringe';
 import { UserRepository } from './infrastructure/database/repositories/UserRepository';
 import { CategoryRepository } from './infrastructure/database/repositories/CategoryRepository';
@@ -63,6 +64,7 @@ container.register(CartService, { useClass: CartService });
 container.register(CouponService, { useClass: CouponService });
 container.register('ITransactionRunner', { useClass: MongoTransactionRunner });
 container.register(OrderService, { useClass: OrderService });
+container.register('IWebhookReceiptStore', { useClass: MongoWebhookReceiptStore });
 container.register(PaymentService, { useClass: PaymentService });
 container.register(ReviewService, { useClass: ReviewService });
 container.register(WishlistService, { useClass: WishlistService });

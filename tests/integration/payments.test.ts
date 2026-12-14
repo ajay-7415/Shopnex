@@ -132,6 +132,14 @@ describe('Payment Endpoints (Integration Tests)', () => {
     container.registerInstance('IPaymentRepository', mockPaymentRepo);
     container.registerInstance('IOrderRepository', mockOrderRepo);
     container.registerInstance(StripeProvider, mockStripeProvider);
+    const receipts = new Set<string>();
+    container.registerInstance('IWebhookReceiptStore', {
+      processOnce: async (id: string, operation: () => Promise<void>) => {
+        if (receipts.has(id)) return;
+        await operation();
+        receipts.add(id);
+      },
+    });
 
     app = createApp();
   });
@@ -193,6 +201,7 @@ describe('Payment Endpoints (Integration Tests)', () => {
         .post('/api/v1/payments/webhook')
         .set('Stripe-Signature', 'test-signature')
         .send({
+          id: 'evt_checkout_completed',
           type: 'checkout.session.completed',
           data: {
             object: {

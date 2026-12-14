@@ -1,5 +1,6 @@
 import { inject, injectable } from 'tsyringe';
 import { IPaymentRepository } from '../interfaces/IPaymentRepository';
+import { IWebhookReceiptStore } from '../interfaces/IWebhookReceiptStore';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
 import { StripeProvider } from '../../infrastructure/payment/StripeProvider';
 import { PaymentStatus } from '../../domain/enums/PaymentStatus';
@@ -21,6 +22,8 @@ export class PaymentService {
     @inject('IOrderRepository')
     private orderRepository: IOrderRepository,
     private stripeProvider: StripeProvider,
+    @inject('IWebhookReceiptStore')
+    private webhookReceipts: IWebhookReceiptStore,
   ) {}
 
   async createCheckoutSession(
@@ -87,7 +90,11 @@ export class PaymentService {
   }
 
   async handleSignedWebhook(payload: Buffer, signature: string) {
-    return this.handleWebhook(this.stripeProvider.constructWebhookEvent(payload, signature));
+    const event = this.stripeProvider.constructWebhookEvent(payload, signature);
+    await this.webhookReceipts.processOnce(event.id, async () => {
+      await this.handleWebhook(event);
+    });
+    return { handled: true, eventType: event.type };
   }
 
   async handleWebhook(event: any): Promise<{ handled: boolean; eventType: string }> {
@@ -99,7 +106,10 @@ export class PaymentService {
         if (session.payment_status !== 'paid') break;
         const payment = await this.paymentRepository.findByStripeSessionId(session.id);
 
-        if (payment && payment.status !== PaymentStatus.REFUNDED) {
+        if (!payment) {
+          throw new AppError('Checkout session is awaiting local payment registration', 503, 'PAYMENT_NOT_READY');
+        }
+        if (payment.status !== PaymentStatus.REFUNDED) {
           await this.paymentRepository.update(payment.id, {
             status: PaymentStatus.PAID,
             transactionId:

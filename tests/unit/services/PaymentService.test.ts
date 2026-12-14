@@ -107,7 +107,9 @@ describe('PaymentService (Unit Tests)', () => {
       createRefund: jest.fn(),
     } as any;
 
-    paymentService = new PaymentService(mockPaymentRepo, mockOrderRepo, mockStripeProvider);
+    paymentService = new PaymentService(mockPaymentRepo, mockOrderRepo, mockStripeProvider, {
+      processOnce: async (_eventId, operation) => operation(),
+    });
   });
 
   describe('createCheckoutSession', () => {
