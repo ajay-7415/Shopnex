@@ -2,6 +2,9 @@ import { Request, Response } from 'express';
 import { injectable, inject } from 'tsyringe';
 import { OrderService } from '../../application/services/OrderService';
 import { sendSuccess, sendCreated } from '../../shared/utils/apiResponse';
+import { PaymentStatus } from '../../domain/enums/PaymentStatus';
+import { ValidationError } from '../../shared/errors';
+import { renderOrderReceipt } from './orderReceipt';
 import { UserRole } from '../../domain/enums/UserRole';
 
 @injectable()
@@ -26,6 +29,18 @@ export class OrderController {
     const orderId = req.params.id as string;
     const order = await this.orderService.getOrderById(userId, orderId, isAdmin);
     sendSuccess(res, order, 'Order retrieved successfully');
+  };
+
+  getReceipt = async (req: Request, res: Response): Promise<void> => {
+    const order = await this.orderService.getOrderById(
+      req.user!.id,
+      req.params.id as string,
+      req.user!.role === UserRole.ADMIN,
+    );
+    if (order.paymentStatus !== PaymentStatus.PAID) {
+      throw new ValidationError('Receipts are available for paid orders');
+    }
+    res.set('Cache-Control', 'private, no-store').type('html').send(renderOrderReceipt(order));
   };
 
   cancelOrder = async (req: Request, res: Response): Promise<void> => {
