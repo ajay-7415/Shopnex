@@ -50,6 +50,12 @@ orderRouter.patch(
 
 // Specific order operations (Customer / Admin)
 orderRouter.get(
+  '/:id/tracking',
+  validate(orderIdParamSchema),
+  asyncHandler((req, res) => getController().getTracking(req, res)),
+);
+
+orderRouter.get(
   '/:id/receipt',
   validate(orderIdParamSchema),
   asyncHandler((req, res) => getController().getReceipt(req, res)),

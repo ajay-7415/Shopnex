@@ -202,6 +202,10 @@ Set the order's `paymentMethod` to `cod` at checkout. The order starts with paym
 
 Admins can download catalog rows from `GET /api/v1/products/export.csv`. The endpoint accepts the catalog filters, returns up to 100 products per page, and includes an `X-Total-Pages` header. Pass `page` to download later pages.
 
+## Order tracking
+
+Customers can look up their own order's shipping status, tracking number, and status history at `GET /api/v1/orders/:id/tracking`. Admins can update the tracking number through the order status endpoint.
+
 ## Order receipts
 
 Customers and admins can open a printable receipt for a paid order at `GET /api/v1/orders/:id/receipt`. The response is HTML and can be saved as PDF from the browser print dialog.

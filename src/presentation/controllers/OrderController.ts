@@ -31,6 +31,25 @@ export class OrderController {
     sendSuccess(res, order, 'Order retrieved successfully');
   };
 
+  getTracking = async (req: Request, res: Response): Promise<void> => {
+    const order = await this.orderService.getOrderById(
+      req.user!.id,
+      req.params.id as string,
+      req.user!.role === UserRole.ADMIN,
+    );
+    res.set('Cache-Control', 'private, no-store');
+    sendSuccess(
+      res,
+      {
+        orderNumber: order.orderNumber,
+        status: order.orderStatus,
+        trackingNumber: order.trackingNumber ?? null,
+        statusHistory: order.statusHistory.map(({ status, changedAt }) => ({ status, changedAt })),
+      },
+      'Order tracking retrieved successfully',
+    );
+  };
+
   getReceipt = async (req: Request, res: Response): Promise<void> => {
     const order = await this.orderService.getOrderById(
       req.user!.id,
