@@ -1,3 +1,4 @@
+import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { injectable, inject } from 'tsyringe';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
 import { IProductRepository } from '../interfaces/IProductRepository';
@@ -26,140 +27,101 @@ export class OrderService {
     private readonly cartRepository: ICartRepository,
     @inject('ICouponRepository')
     private readonly couponRepository: ICouponRepository,
+    @inject('ITransactionRunner')
+    private readonly transactions: ITransactionRunner,
   ) {}
 
   async createOrder(userId: string, dto: CreateOrderDto): Promise<IOrder> {
-    const rawItems = dto.items && dto.items.length > 0 ? dto.items : null;
-    const orderItems: IOrderItem[] = [];
+    return this.transactions.run(async () => {
+      const fromCart = !dto.items?.length;
+      const items = fromCart ? (await this.cartRepository.findByUserId(userId))?.items : dto.items;
+      if (!items?.length) {
+        throw new ValidationError('Cannot create an order with an empty cart');
+      }
 
-    if (rawItems) {
-      for (const item of rawItems) {
+      const orderItems: IOrderItem[] = [];
+      for (const item of items) {
         const product = await this.productRepository.findById(item.productId);
         if (!product) {
           throw new NotFoundError(`Product '${item.productId}' not found`);
         }
-        let price = product.price;
-        let stock = product.stock;
-        let sku = product.sku;
-
-        if (item.variantId && product.variants?.length) {
-          const variant = product.variants.find(
-            (v) => v.id === item.variantId || v.sku === item.variantId,
-          );
-          if (variant) {
-            price = variant.price;
-            stock = variant.stock;
-            sku = variant.sku;
-          }
+        const variant = product.variants?.find(
+          (candidate) => candidate.id === item.variantId || candidate.sku === item.variantId,
+        );
+        if (!variant && (item.variantId || product.variants?.length)) {
+          throw new ValidationError(`Select a valid variant for '${product.name}'`);
         }
-
+        const stock = variant?.stock ?? product.stock;
         if (stock < item.quantity) {
           throw new ValidationError(
             `Insufficient stock for '${product.name}'. Available: ${stock}, requested: ${item.quantity}`,
           );
         }
-
+        const price = variant?.price ?? product.price;
+        const updated = await this.productRepository.updateStock(
+          product.id,
+          stock - item.quantity,
+          variant?.id,
+        );
+        if (!updated) {
+          throw new ValidationError(`Could not reserve stock for '${product.name}'`);
+        }
         orderItems.push({
           productId: product.id,
-          variantId: item.variantId || null,
+          variantId: variant?.id ?? null,
           name: product.name,
-          sku,
+          sku: variant?.sku ?? product.sku,
           price,
           quantity: item.quantity,
           image: product.images?.[0],
           itemTotal: OrderPricingCalculator.calculateItemTotal(price, item.quantity),
         });
       }
-    } else {
-      const cart = await this.cartRepository.findByUserId(userId);
-      if (!cart || !cart.items || cart.items.length === 0) {
-        throw new ValidationError('Cannot create an order with an empty cart');
+
+      const subtotal = Number(orderItems.reduce((acc, curr) => acc + curr.itemTotal, 0).toFixed(2));
+      let discount = 0;
+      const appliedCouponCode = dto.couponCode || null;
+
+      if (appliedCouponCode) {
+        const coupon = await this.couponRepository.findByCode(appliedCouponCode);
+        OrderPricingCalculator.validateCoupon(coupon, subtotal);
+        discount = OrderPricingCalculator.calculateCouponDiscount(coupon!, subtotal);
+        await this.couponRepository.incrementUsedCount(coupon!.id);
       }
 
-      for (const item of cart.items) {
-        const product = await this.productRepository.findById(item.productId);
-        if (!product) {
-          throw new NotFoundError(`Product '${item.productId}' not found`);
-        }
+      const pricing = OrderPricingCalculator.calculateOrderPricing(subtotal, discount);
 
-        let stock = product.stock;
-        if (item.variantId && product.variants?.length) {
-          const variant = product.variants.find((v) => v.id === item.variantId);
-          if (variant) stock = variant.stock;
-        }
+      const orderNumber = `ORD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-        if (stock < item.quantity) {
-          throw new ValidationError(
-            `Insufficient stock for '${product.name}'. Available: ${stock}, requested: ${item.quantity}`,
-          );
-        }
+      const order = await this.orderRepository.create({
+        orderNumber,
+        userId,
+        items: orderItems,
+        shippingAddress: dto.shippingAddress,
+        paymentMethod: dto.paymentMethod || 'stripe',
+        paymentStatus: PaymentStatus.PENDING,
+        orderStatus: OrderStatus.PENDING,
+        subtotal,
+        discount,
+        couponCode: appliedCouponCode,
+        shippingFee: pricing.shippingFee,
+        tax: pricing.tax,
+        totalAmount: pricing.totalAmount,
+        notes: dto.notes || null,
+        statusHistory: [
+          {
+            status: OrderStatus.PENDING,
+            comment: 'Order placed successfully',
+            changedAt: new Date(),
+          },
+        ],
+      });
 
-        orderItems.push({
-          productId: item.productId,
-          variantId: item.variantId || null,
-          name: item.name,
-          sku: item.sku,
-          price: item.price,
-          quantity: item.quantity,
-          image: item.image,
-          itemTotal: item.itemTotal,
-        });
+      if (fromCart) {
+        await this.cartRepository.clear(userId);
       }
-    }
-
-    const subtotal = Number(orderItems.reduce((acc, curr) => acc + curr.itemTotal, 0).toFixed(2));
-    let discount = 0;
-    const appliedCouponCode = dto.couponCode || null;
-
-    if (appliedCouponCode) {
-      const coupon = await this.couponRepository.findByCode(appliedCouponCode);
-      OrderPricingCalculator.validateCoupon(coupon, subtotal);
-      discount = OrderPricingCalculator.calculateCouponDiscount(coupon!, subtotal);
-      await this.couponRepository.incrementUsedCount(coupon!.id);
-    }
-
-    const pricing = OrderPricingCalculator.calculateOrderPricing(subtotal, discount);
-
-    for (const item of orderItems) {
-      const product = await this.productRepository.findById(item.productId);
-      if (product) {
-        const newStock = Math.max(0, product.stock - item.quantity);
-        await this.productRepository.updateStock(
-          item.productId,
-          newStock,
-          item.variantId || undefined,
-        );
-      }
-    }
-
-    const orderNumber = `ORD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    const order = await this.orderRepository.create({
-      orderNumber,
-      userId,
-      items: orderItems,
-      shippingAddress: dto.shippingAddress,
-      paymentMethod: dto.paymentMethod || 'stripe',
-      paymentStatus: PaymentStatus.PENDING,
-      orderStatus: OrderStatus.PENDING,
-      subtotal,
-      discount,
-      couponCode: appliedCouponCode,
-      shippingFee: pricing.shippingFee,
-      tax: pricing.tax,
-      totalAmount: pricing.totalAmount,
-      notes: dto.notes || null,
-      statusHistory: [
-        {
-          status: OrderStatus.PENDING,
-          comment: 'Order placed successfully',
-          changedAt: new Date(),
-        },
-      ],
+      return order;
     });
-
-    await this.cartRepository.clear(userId);
-    return order;
   }
 
   async getUserOrders(
@@ -195,43 +157,35 @@ export class OrderService {
   }
 
   async cancelOrder(userId: string, orderId: string, dto: CancelOrderDto): Promise<IOrder> {
-    const order = await this.orderRepository.findById(orderId);
-    if (!order) {
-      throw new NotFoundError('Order not found');
-    }
-    if (order.userId !== userId) {
-      throw new AuthorizationError('Access denied: You do not own this order');
-    }
-
-    if (order.orderStatus !== OrderStatus.PENDING && order.orderStatus !== OrderStatus.PROCESSING) {
-      throw new ValidationError(`Cannot cancel an order in '${order.orderStatus}' status`);
-    }
-
-    for (const item of order.items) {
-      const product = await this.productRepository.findById(item.productId);
-      if (product) {
-        const restoredStock = product.stock + item.quantity;
-        await this.productRepository.updateStock(
-          item.productId,
-          restoredStock,
-          item.variantId || undefined,
-        );
+    return this.transactions.run(async () => {
+      const order = await this.orderRepository.findById(orderId);
+      if (!order) {
+        throw new NotFoundError('Order not found');
       }
-    }
+      if (order.userId !== userId) {
+        throw new AuthorizationError('Access denied: You do not own this order');
+      }
 
-    const updated = await this.orderRepository.update(orderId, {
-      orderStatus: OrderStatus.CANCELLED,
-      statusHistory: [
-        ...order.statusHistory,
-        {
-          status: OrderStatus.CANCELLED,
-          comment: dto.reason || 'Cancelled by customer',
-          changedAt: new Date(),
-        },
-      ],
+      if (order.orderStatus !== OrderStatus.PENDING && order.orderStatus !== OrderStatus.PROCESSING) {
+        throw new ValidationError(`Cannot cancel an order in '${order.orderStatus}' status`);
+      }
+
+      await this.restoreStock(order.items);
+
+      const updated = await this.orderRepository.update(orderId, {
+        orderStatus: OrderStatus.CANCELLED,
+        statusHistory: [
+          ...order.statusHistory,
+          {
+            status: OrderStatus.CANCELLED,
+            comment: dto.reason || 'Cancelled by customer',
+            changedAt: new Date(),
+          },
+        ],
+      });
+
+      return updated!;
     });
-
-    return updated!;
   }
 
   async getAllOrdersAdmin(
@@ -255,55 +209,61 @@ export class OrderService {
   }
 
   async updateOrderStatusAdmin(orderId: string, dto: UpdateOrderStatusDto): Promise<IOrder> {
-    const order = await this.orderRepository.findById(orderId);
-    if (!order) {
-      throw new NotFoundError('Order not found');
-    }
+    return this.transactions.run(async () => {
+      const order = await this.orderRepository.findById(orderId);
+      if (!order) {
+        throw new NotFoundError('Order not found');
+      }
 
-    if (
-      order.orderStatus === OrderStatus.CANCELLED ||
-      order.orderStatus === OrderStatus.DELIVERED
-    ) {
-      throw new ValidationError(
-        `Cannot change status of an order that is already '${order.orderStatus}'`,
+      if (
+        order.orderStatus === OrderStatus.CANCELLED ||
+        order.orderStatus === OrderStatus.DELIVERED
+      ) {
+        throw new ValidationError(
+          `Cannot change status of an order that is already '${order.orderStatus}'`,
+        );
+      }
+
+      if (dto.status === OrderStatus.CANCELLED) {
+        await this.restoreStock(order.items);
+      }
+
+      const updatePayload: Partial<IOrder> = {
+        orderStatus: dto.status,
+        statusHistory: [
+          ...order.statusHistory,
+          {
+            status: dto.status,
+            comment: dto.comment || `Status updated to ${dto.status} by admin`,
+            changedAt: new Date(),
+          },
+        ],
+      };
+
+      if (dto.trackingNumber !== undefined) {
+        updatePayload.trackingNumber = dto.trackingNumber;
+      }
+
+      if (dto.status === OrderStatus.DELIVERED) {
+        updatePayload.paymentStatus = PaymentStatus.PAID;
+      }
+
+      const updated = await this.orderRepository.update(orderId, updatePayload);
+      return updated!;
+    });
+  }
+
+  private async restoreStock(items: IOrderItem[]): Promise<void> {
+    for (const item of items) {
+      const product = await this.productRepository.findById(item.productId);
+      if (!product) continue;
+      const variant = product.variants?.find((candidate) => candidate.id === item.variantId);
+      if (item.variantId && !variant) continue;
+      await this.productRepository.updateStock(
+        product.id,
+        (variant?.stock ?? product.stock) + item.quantity,
+        variant?.id,
       );
     }
-
-    if (dto.status === OrderStatus.CANCELLED) {
-      for (const item of order.items) {
-        const product = await this.productRepository.findById(item.productId);
-        if (product) {
-          const restoredStock = product.stock + item.quantity;
-          await this.productRepository.updateStock(
-            item.productId,
-            restoredStock,
-            item.variantId || undefined,
-          );
-        }
-      }
-    }
-
-    const updatePayload: Partial<IOrder> = {
-      orderStatus: dto.status,
-      statusHistory: [
-        ...order.statusHistory,
-        {
-          status: dto.status,
-          comment: dto.comment || `Status updated to ${dto.status} by admin`,
-          changedAt: new Date(),
-        },
-      ],
-    };
-
-    if (dto.trackingNumber !== undefined) {
-      updatePayload.trackingNumber = dto.trackingNumber;
-    }
-
-    if (dto.status === OrderStatus.DELIVERED) {
-      updatePayload.paymentStatus = PaymentStatus.PAID;
-    }
-
-    const updated = await this.orderRepository.update(orderId, updatePayload);
-    return updated!;
   }
 }

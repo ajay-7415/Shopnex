@@ -1,3 +1,4 @@
+import { MongoTransactionRunner } from './infrastructure/database/MongoTransactionRunner';
 import 'reflect-metadata';
 import { container } from 'tsyringe';
 import { UserRepository } from './infrastructure/database/repositories/UserRepository';
@@ -60,6 +61,7 @@ container.register(CategoryService, { useClass: CategoryService });
 container.register(ProductService, { useClass: ProductService });
 container.register(CartService, { useClass: CartService });
 container.register(CouponService, { useClass: CouponService });
+container.register('ITransactionRunner', { useClass: MongoTransactionRunner });
 container.register(OrderService, { useClass: OrderService });
 container.register(PaymentService, { useClass: PaymentService });
 container.register(ReviewService, { useClass: ReviewService });

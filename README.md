@@ -90,7 +90,7 @@ ShopNex API strictly decouples transport, application orchestration, domain enti
 
 - **Node.js**: `v20.x` or later
 - **npm**: `v10.x` or later
-- **MongoDB**: `v7.0` (local or Docker container)
+- **MongoDB**: `v7.0` replica set for order transactions (Compose initializes a local replica set)
 - **Redis**: `v7.0` (local or Docker container)
 
 ### Installation Steps

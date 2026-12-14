@@ -9,6 +9,7 @@ import { logger } from '../shared/logger/Logger';
 export async function connectDatabase(): Promise<void> {
   try {
     mongoose.set('strictQuery', true);
+    mongoose.set('transactionAsyncLocalStorage', true);
 
     await mongoose.connect(env.MONGODB_URI, {
       maxPoolSize: 10,

@@ -154,7 +154,9 @@ describe('OrderService (Unit Tests)', () => {
       incrementUsedCount: jest.fn(),
     };
 
-    orderService = new OrderService(mockOrderRepo, mockProductRepo, mockCartRepo, mockCouponRepo);
+    orderService = new OrderService(mockOrderRepo, mockProductRepo, mockCartRepo, mockCouponRepo, {
+      run: (operation) => operation(),
+    });
   });
 
   describe('createOrder', () => {
@@ -166,7 +168,7 @@ describe('OrderService (Unit Tests)', () => {
 
       expect(order.orderStatus).toBe(OrderStatus.PENDING);
       expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 8, undefined);
-      expect(mockCartRepo.clear).toHaveBeenCalledWith(userId);
+      expect(mockCartRepo.clear).not.toHaveBeenCalled();
       expect(mockOrderRepo.create).toHaveBeenCalled();
     });
 

@@ -169,6 +169,9 @@ describe('Order Endpoints (Integration Tests)', () => {
 
     container.registerInstance('IOrderRepository', mockOrderRepo);
     container.registerInstance('IProductRepository', mockProductRepo);
+    container.registerInstance('ITransactionRunner', {
+      run: <T>(operation: () => Promise<T>) => operation(),
+    });
     container.registerInstance('ICartRepository', mockCartRepo);
     container.registerInstance('ICouponRepository', mockCouponRepo);
 
