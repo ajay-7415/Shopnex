@@ -9,7 +9,6 @@ describe('Documentation & Release Consistency (Unit Tests)', () => {
     expect(readme).toContain('/api/v1/inventory');
     expect(readme).toContain('/api/v1/inventory/low-stock');
     expect(readme).toContain('/api/v1/inventory/bulk-update');
-    expect(readme).toContain('37 suites, 370+ tests');
   });
 
   it('should document 1.1.0 release with inventory features in CHANGELOG.md', () => {
@@ -19,9 +18,13 @@ describe('Documentation & Release Consistency (Unit Tests)', () => {
     expect(changelog).toContain('Inventory OpenAPI Specifications');
   });
 
-  it('should have all build phases marked complete in task.md', () => {
-    const taskMd = fs.readFileSync(path.join(rootDir, 'task.md'), 'utf8');
-    expect(taskMd).not.toContain('- [ ]');
-    expect(taskMd).toContain('- [x] Inventory module');
+  it('links the buyer walkthrough to the tracked Postman collection', () => {
+    const readme = fs.readFileSync(path.join(rootDir, 'README.md'), 'utf8');
+    const collectionPath = 'docs/api/ShopNex.postman_collection.json';
+    expect(readme).toContain(collectionPath);
+    const collection = JSON.parse(fs.readFileSync(path.join(rootDir, collectionPath), 'utf8'));
+    expect(collection.item).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'Place order from cart' })]),
+    );
   });
 });

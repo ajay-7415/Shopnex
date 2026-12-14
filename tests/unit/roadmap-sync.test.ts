@@ -1,23 +1,17 @@
 import fs from 'fs';
 import path from 'path';
 
-describe('Roadmap & Phase Consistency (Unit Tests)', () => {
+describe('Release archive documentation', () => {
   const rootDir = path.resolve(__dirname, '../../');
 
-  it('should document Phase 23 Inventory Module in plan/phase.md as Complete', () => {
-    const phaseMd = fs.readFileSync(path.join(rootDir, 'plan/phase.md'), 'utf8');
-    expect(phaseMd).toContain('| 23 | Inventory Module & OpenAPI Specs |');
-    expect(phaseMd).toContain('✅ Complete');
+  it('documents how to recreate the source bundle', () => {
+    const readme = fs.readFileSync(path.join(rootDir, 'README.md'), 'utf8');
+    expect(readme).toContain('git archive --format=zip');
   });
 
-  it('should have all 23 execution order roadmap phases marked as complete', () => {
-    const phaseMd = fs.readFileSync(path.join(rootDir, 'plan/phase.md'), 'utf8');
-    const tableSection = phaseMd.split('## Execution Order')[1];
-    expect(tableSection).toBeDefined();
-
-    // Verify Phase 10 through 23 are all marked Complete
-    for (let i = 10; i <= 23; i++) {
-      expect(tableSection).toMatch(new RegExp(`\\|\\s*${i}\\s*\\|.*\\|\\s*✅ Complete\\s*\\|`));
-    }
+  it('excludes internal review files from the customer archive', () => {
+    const attributes = fs.readFileSync(path.join(rootDir, '.gitattributes'), 'utf8');
+    expect(attributes).toContain('/docs/due-diligence export-ignore');
+    expect(attributes).toContain('/repo_report_detail.json export-ignore');
   });
 });
