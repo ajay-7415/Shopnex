@@ -84,7 +84,7 @@ export class AuthService {
       password: dto.password,
       firstName: dto.firstName,
       lastName: dto.lastName,
-      role: dto.role || UserRole.CUSTOMER,
+      role: UserRole.CUSTOMER,
     });
 
     const tokens = this.generateTokens(user);

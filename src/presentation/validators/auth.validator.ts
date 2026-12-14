@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { CONSTANTS } from '../../config/constants';
-import { UserRole } from '../../domain/enums/UserRole';
 
 export const registerSchema = z.object({
   body: z.object({
@@ -18,7 +17,6 @@ export const registerSchema = z.object({
       ),
     firstName: z.string().min(1, 'First name is required').max(50).trim(),
     lastName: z.string().min(1, 'Last name is required').max(50).trim(),
-    role: z.nativeEnum(UserRole).optional(),
   }),
 });
 

@@ -52,6 +52,7 @@ describe('Auth Endpoints (Integration Tests)', () => {
       mockUserRepo.update.mockResolvedValue(mockUser);
 
       const res = await request(app).post('/api/v1/auth/register').send({
+        role: UserRole.ADMIN,
         email: 'buyer@example.com',
         password: 'Password123!',
         firstName: 'Jane',
@@ -59,6 +60,9 @@ describe('Auth Endpoints (Integration Tests)', () => {
       });
 
       expect(res.status).toBe(201);
+      expect(mockUserRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ role: UserRole.CUSTOMER }),
+      );
       expect(res.body.success).toBe(true);
       expect(res.body.data.user.email).toBe('buyer@example.com');
       expect(res.body.data.tokens.accessToken).toBeDefined();
