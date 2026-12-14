@@ -209,10 +209,10 @@ Run `docker compose down` to stop the stack and preserve local data.
 | `JWT_SECRET`              | Secret key used for signing HS256 authentication tokens             | `secret-key-32chars`                |   Yes    |
 | `JWT_ACCESS_EXPIRY`       | Lifetime of short-lived access JWT tokens                           | `15m`                               |   Yes    |
 | `JWT_REFRESH_EXPIRY`      | Lifetime of long-lived refresh JWT tokens                           | `7d`                                |   Yes    |
-| `FRONTEND_URL`            | Base URL of the frontend client application for email links         | `https://shopnex.store`             |   Yes    |
+| `FRONTEND_URL`            | Base URL of the frontend client application for email links         | `https://shopnex.store`             |    No    |
 | `SMTP_HOST`               | Hostname of the SMTP mail relay server                              | `smtp.mailtrap.io`                  |   Yes    |
 | `SMTP_PORT`               | Port of the SMTP mail relay server                                  | `587`                               |   Yes    |
-| `SMTP_SECURE`             | Enable TLS/SSL connection for SMTP email delivery                   | `false`                             |   Yes    |
+| `SMTP_SECURE`             | Enable TLS/SSL connection for SMTP email delivery                   | `false`                             |    No    |
 | `SMTP_USER`               | Username credential for SMTP authentication                         | `your-smtp-user`                    |    No    |
 | `SMTP_PASS`               | Password credential for SMTP authentication                         | `your-smtp-password`                |    No    |
 | `EMAIL_FROM`              | Outgoing sender email address in email headers                      | `noreply@shopnex.com`               |   Yes    |

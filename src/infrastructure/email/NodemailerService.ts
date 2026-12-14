@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { injectable } from 'tsyringe';
+import { env } from '../../config/env';
 import {
   IEmailService,
   SendEmailOptions,
@@ -29,7 +30,7 @@ export class NodemailerService implements IEmailService {
       this.transporter = nodemailer.createTransport({
         host,
         port: parseInt(process.env.SMTP_PORT || '587', 10),
-        secure: process.env.SMTP_SECURE === 'true',
+        secure: env.SMTP_SECURE,
         auth: { user, pass },
       });
       logger.info('NodemailerService initialized with SMTP transport');
@@ -93,7 +94,7 @@ export class NodemailerService implements IEmailService {
   }
 
   async sendPasswordReset(email: string, resetToken: string): Promise<boolean> {
-    const frontendUrl = process.env.FRONTEND_URL || 'https://shopnex.store';
+    const frontendUrl = env.FRONTEND_URL ?? env.APP_URL;
     const resetUrl = `${frontendUrl}/reset-password?token=${resetToken}`;
     const html = renderPasswordResetTemplate(resetUrl);
     return this.sendEmail({

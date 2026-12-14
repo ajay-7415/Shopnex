@@ -46,8 +46,8 @@ export function createApp(): express.Application {
   );
 
   const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim());
-  if (process.env.FRONTEND_URL && !allowedOrigins.includes(process.env.FRONTEND_URL)) {
-    allowedOrigins.push(process.env.FRONTEND_URL);
+  if (env.FRONTEND_URL && !allowedOrigins.includes(env.FRONTEND_URL)) {
+    allowedOrigins.push(env.FRONTEND_URL);
   }
 
   app.use(
