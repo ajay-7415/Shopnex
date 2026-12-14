@@ -108,7 +108,9 @@ describe('User Endpoints (Integration Tests)', () => {
       const res = await request(app)
         .patch('/api/v1/users/me')
         .set('Authorization', `Bearer ${customerToken}`)
-        .send({ firstName: 'Janet' });
+        .send({ firstName: 'Janet', role: UserRole.ADMIN });
+
+      expect(mockUserRepo.update).toHaveBeenCalledWith(customerUser.id, { firstName: 'Janet' });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);

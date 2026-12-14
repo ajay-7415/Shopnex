@@ -25,7 +25,11 @@ export class UserService {
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto): Promise<IUser> {
-    const updatedUser = await this.userRepository.update(userId, dto);
+    const { firstName, lastName } = dto;
+    const updatedUser = await this.userRepository.update(userId, {
+      ...(firstName !== undefined ? { firstName } : {}),
+      ...(lastName !== undefined ? { lastName } : {}),
+    });
     if (!updatedUser) {
       throw new NotFoundError('User');
     }
