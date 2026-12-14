@@ -168,7 +168,7 @@ describe('OrderService (Unit Tests)', () => {
 
       expect(order.orderStatus).toBe(OrderStatus.PENDING);
       expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 8, undefined);
-      expect(mockCartRepo.clear).not.toHaveBeenCalled();
+      expect(mockCartRepo.clear).toHaveBeenCalledWith(userId);
       expect(mockOrderRepo.create).toHaveBeenCalled();
     });
 
@@ -181,7 +181,7 @@ describe('OrderService (Unit Tests)', () => {
 
       expect(order).toBeDefined();
       expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 9, undefined);
-      expect(mockCartRepo.clear).toHaveBeenCalledWith(userId);
+      expect(mockCartRepo.clear).not.toHaveBeenCalled();
     });
 
     it('should throw ValidationError if cart is empty and no items provided', async () => {
