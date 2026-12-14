@@ -198,12 +198,14 @@ describe('PaymentService (Unit Tests)', () => {
         data: {
           object: {
             id: 'cs_test_123',
+            payment_status: 'paid',
             payment_intent: 'pi_test_123',
           },
         },
       };
 
       mockPaymentRepo.findByStripeSessionId.mockResolvedValue(mockPayment);
+      mockOrderRepo.findById.mockResolvedValue(mockOrder);
 
       const result = await paymentService.handleWebhook(event);
 
@@ -279,6 +281,7 @@ describe('PaymentService (Unit Tests)', () => {
         status: PaymentStatus.PAID,
       });
 
+      mockPaymentRepo.update.mockResolvedValue({ ...mockPayment, status: PaymentStatus.REFUNDED });
       const result = await paymentService.handleWebhook(event);
 
       expect(result.handled).toBe(true);

@@ -37,7 +37,7 @@ export class PaymentService {
       throw new AuthorizationError('You are not authorized to pay for this order');
     }
 
-    if (order.paymentStatus === PaymentStatus.PAID) {
+    if (order.paymentStatus === PaymentStatus.PAID || order.paymentStatus === PaymentStatus.REFUNDED) {
       throw new AppError('Order has already been paid', 400, 'ORDER_ALREADY_PAID');
     }
 
@@ -86,19 +86,20 @@ export class PaymentService {
     };
   }
 
+  async handleSignedWebhook(payload: Buffer, signature: string) {
+    return this.handleWebhook(this.stripeProvider.constructWebhookEvent(payload, signature));
+  }
+
   async handleWebhook(event: any): Promise<{ handled: boolean; eventType: string }> {
     logger.info(`Processing Stripe webhook event: ${event.type}`);
 
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object;
-        const payment =
-          (await this.paymentRepository.findByStripeSessionId(session.id)) ||
-          (session.metadata?.orderId
-            ? await this.paymentRepository.findByOrderId(session.metadata.orderId)
-            : null);
+        if (session.payment_status !== 'paid') break;
+        const payment = await this.paymentRepository.findByStripeSessionId(session.id);
 
-        if (payment) {
+        if (payment && payment.status !== PaymentStatus.REFUNDED) {
           await this.paymentRepository.update(payment.id, {
             status: PaymentStatus.PAID,
             transactionId:
@@ -109,10 +110,7 @@ export class PaymentService {
                 : payment.stripePaymentIntentId,
           });
 
-          await this.orderRepository.update(payment.orderId, {
-            paymentStatus: PaymentStatus.PAID,
-            orderStatus: OrderStatus.PROCESSING,
-          });
+          await this.recordPaidOrder(payment.orderId);
         }
         break;
       }
@@ -120,15 +118,12 @@ export class PaymentService {
       case 'payment_intent.succeeded': {
         const pi = event.data.object;
         const payment = await this.paymentRepository.findByPaymentIntentId(pi.id);
-        if (payment) {
+        if (payment && payment.status !== PaymentStatus.REFUNDED) {
           await this.paymentRepository.update(payment.id, {
             status: PaymentStatus.PAID,
             transactionId: pi.id,
           });
-          await this.orderRepository.update(payment.orderId, {
-            paymentStatus: PaymentStatus.PAID,
-            orderStatus: OrderStatus.PROCESSING,
-          });
+          await this.recordPaidOrder(payment.orderId);
         }
         break;
       }
@@ -136,7 +131,7 @@ export class PaymentService {
       case 'payment_intent.payment_failed': {
         const pi = event.data.object;
         const payment = await this.paymentRepository.findByPaymentIntentId(pi.id);
-        if (payment) {
+        if (payment && [PaymentStatus.PENDING, PaymentStatus.FAILED].includes(payment.status)) {
           await this.paymentRepository.update(payment.id, {
             status: PaymentStatus.FAILED,
           });
@@ -152,15 +147,10 @@ export class PaymentService {
         const piId = charge.payment_intent;
         const payment = piId ? await this.paymentRepository.findByPaymentIntentId(piId) : null;
         if (payment) {
-          const refundAmt = charge.amount_refunded ? charge.amount_refunded / 100 : payment.amount;
-          await this.paymentRepository.update(payment.id, {
-            status: PaymentStatus.REFUNDED,
-            refundAmount: refundAmt,
-          });
-          await this.orderRepository.update(payment.orderId, {
-            paymentStatus: PaymentStatus.REFUNDED,
-            orderStatus: OrderStatus.REFUNDED,
-          });
+          const refundAmount = charge.amount_refunded / 100;
+          if (refundAmount >= (payment.refundAmount ?? 0)) {
+            await this.recordRefund(payment.id, payment.orderId, payment.amount, refundAmount);
+          }
         }
         break;
       }
@@ -186,26 +176,67 @@ export class PaymentService {
       );
     }
 
-    const refundAmount = dto.amount || payment.amount;
-    if (refundAmount > payment.amount) {
-      throw new ValidationError('Refund amount exceeds total paid payment amount');
+    const paidCents = Math.round(payment.amount * 100);
+    const refundedCents = Math.round((payment.refundAmount ?? 0) * 100);
+    const remainingCents = paidCents - refundedCents;
+    const requestedCents = dto.amount === undefined ? remainingCents : Math.round(dto.amount * 100);
+    if (requestedCents <= 0 || requestedCents > remainingCents) {
+      throw new ValidationError('Refund amount must be positive and within the remaining balance');
     }
 
-    const piId = payment.stripePaymentIntentId || payment.transactionId || 'pi_test_refund_intent';
-    const refundResult = await this.stripeProvider.createRefund(piId, refundAmount);
+    const piId = payment.stripePaymentIntentId || payment.transactionId;
+    if (!piId?.startsWith('pi_')) {
+      throw new ValidationError('Payment has no Stripe payment intent');
+    }
+    const refundResult = await this.stripeProvider.createRefund(piId, requestedCents / 100);
+    if (refundResult.status !== 'succeeded') {
+      throw new AppError(
+        'Stripe has not confirmed the refund. Check the refund status in Stripe before retrying.',
+        409,
+        'REFUND_NOT_CONFIRMED',
+      );
+    }
 
-    const updatedPayment = await this.paymentRepository.update(payment.id, {
-      status: PaymentStatus.REFUNDED,
-      refundId: refundResult.refundId,
+    return this.recordRefund(
+      payment.id,
+      payment.orderId,
+      payment.amount,
+      (refundedCents + requestedCents) / 100,
+      refundResult.refundId,
+    );
+  }
+
+  private async recordPaidOrder(orderId: string): Promise<void> {
+    const order = await this.orderRepository.findById(orderId);
+    if (!order || order.paymentStatus === PaymentStatus.REFUNDED) return;
+
+    await this.orderRepository.update(orderId, {
+      paymentStatus: PaymentStatus.PAID,
+      ...(order.orderStatus === OrderStatus.PENDING ? { orderStatus: OrderStatus.PROCESSING } : {}),
+    });
+  }
+
+  private async recordRefund(
+    paymentId: string,
+    orderId: string,
+    originalAmount: number,
+    refundAmount: number,
+    refundId?: string,
+  ): Promise<PaymentResponseDto> {
+    const isFullRefund = refundAmount >= originalAmount;
+    const updated = await this.paymentRepository.update(paymentId, {
+      status: isFullRefund ? PaymentStatus.REFUNDED : PaymentStatus.PAID,
       refundAmount,
+      ...(refundId ? { refundId } : {}),
     });
-
-    await this.orderRepository.update(payment.orderId, {
-      paymentStatus: PaymentStatus.REFUNDED,
-      orderStatus: OrderStatus.REFUNDED,
-    });
-
-    return updatedPayment as PaymentResponseDto;
+    if (!updated) throw new NotFoundError('Payment');
+    if (isFullRefund) {
+      await this.orderRepository.update(orderId, {
+        paymentStatus: PaymentStatus.REFUNDED,
+        orderStatus: OrderStatus.REFUNDED,
+      });
+    }
+    return updated as PaymentResponseDto;
   }
 
   async getPaymentById(

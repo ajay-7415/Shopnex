@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { injectable, inject } from 'tsyringe';
 import { PaymentService } from '../../application/services/PaymentService';
+import { ValidationError } from '../../shared/errors';
 import { sendSuccess, sendCreated } from '../../shared/utils/apiResponse';
 
 @injectable()
@@ -15,7 +16,11 @@ export class PaymentController {
   };
 
   handleWebhook = async (req: Request, res: Response): Promise<void> => {
-    const result = await this.paymentService.handleWebhook(req.body);
+    const signature = req.get('stripe-signature');
+    if (!signature || !Buffer.isBuffer(req.body)) {
+      throw new ValidationError('Stripe webhook requires a signature and a raw JSON body');
+    }
+    const result = await this.paymentService.handleSignedWebhook(req.body, signature);
     sendSuccess(res, result, 'Webhook processed successfully');
   };
 

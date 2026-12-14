@@ -30,7 +30,7 @@ function sanitizeObject(obj: unknown): void {
  * Sanitizes req.body and req.params to prevent NoSQL injection.
  */
 export function sanitizeMiddleware(req: Request, _res: Response, next: NextFunction): void {
-  if (req.body) {
+  if (!Buffer.isBuffer(req.body) && req.body) {
     sanitizeObject(req.body);
   }
   if (req.params) {

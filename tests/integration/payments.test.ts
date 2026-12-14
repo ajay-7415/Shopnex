@@ -122,7 +122,7 @@ describe('Payment Endpoints (Integration Tests)', () => {
         url: 'https://checkout.stripe.com/pay/cs_test_session_123',
         paymentIntentId: 'pi_test_intent_123',
       }),
-      constructWebhookEvent: jest.fn(),
+      constructWebhookEvent: jest.fn((payload: Buffer) => JSON.parse(payload.toString('utf8'))),
       createRefund: jest.fn().mockResolvedValue({
         refundId: 're_test_refund_123',
         status: 'succeeded',
@@ -191,10 +191,12 @@ describe('Payment Endpoints (Integration Tests)', () => {
 
       const response = await request(app)
         .post('/api/v1/payments/webhook')
+        .set('Stripe-Signature', 'test-signature')
         .send({
           type: 'checkout.session.completed',
           data: {
             object: {
+              payment_status: 'paid',
               id: 'cs_test_session_123',
               payment_intent: 'pi_test_intent_123',
             },
@@ -205,6 +207,11 @@ describe('Payment Endpoints (Integration Tests)', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data.handled).toBe(true);
     });
+  });
+
+  it('rejects unsigned webhook requests', async () => {
+    const response = await request(app).post('/api/v1/payments/webhook').send({});
+    expect(response.status).toBe(400);
   });
 
   describe('POST /api/v1/payments/:id/refund', () => {
@@ -222,6 +229,12 @@ describe('Payment Endpoints (Integration Tests)', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
+      expect(mockPaymentRepo.update).toHaveBeenCalledWith(paymentId, {
+        status: PaymentStatus.PAID,
+        refundAmount: 50,
+        refundId: 're_test_refund_123',
+      });
+      expect(mockOrderRepo.update).not.toHaveBeenCalled();
     });
 
     it('should forbid customer from refunding (403)', async () => {

@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { injectable } from 'tsyringe';
 import { env } from '../../config/env';
+import { AppError } from '../../shared/errors';
 import { logger } from '../../shared/logger/Logger';
 
 export interface ICreateCheckoutSessionParams {
@@ -26,12 +27,14 @@ export interface IRefundResult {
 
 @injectable()
 export class StripeProvider {
-  private stripe: Stripe;
+  private stripe?: Stripe;
 
-  constructor() {
-    this.stripe = new Stripe(env.STRIPE_SECRET_KEY || 'sk_test_mock_dummy_key_for_testing_0000', {
-      apiVersion: '2025-02-24.acacia' as any,
-    });
+  private getClient(): Stripe {
+    if (!env.STRIPE_SECRET_KEY) {
+      throw new AppError('Stripe is not configured', 503, 'STRIPE_UNAVAILABLE');
+    }
+    this.stripe ??= new Stripe(env.STRIPE_SECRET_KEY);
+    return this.stripe;
   }
 
   async createCheckoutSession(
@@ -45,7 +48,7 @@ export class StripeProvider {
     const currency = (params.currency || 'usd').toLowerCase();
     const amountInCents = Math.round(params.amount * 100);
 
-    const session = await this.stripe.checkout.sessions.create({
+    const session = await this.getClient().checkout.sessions.create({
       payment_method_types: ['card'],
       mode: 'payment',
       customer_email: params.customerEmail,
@@ -82,7 +85,18 @@ export class StripeProvider {
   }
 
   constructWebhookEvent(payload: string | Buffer, signature: string): Stripe.Event {
-    return this.stripe.webhooks.constructEvent(payload, signature, env.STRIPE_WEBHOOK_SECRET);
+    if (!env.STRIPE_WEBHOOK_SECRET) {
+      throw new AppError('Stripe webhooks are not configured', 503, 'STRIPE_UNAVAILABLE');
+    }
+    const stripe = this.getClient();
+    try {
+      return stripe.webhooks.constructEvent(payload, signature, env.STRIPE_WEBHOOK_SECRET);
+    } catch (error) {
+      if (error instanceof Stripe.errors.StripeSignatureVerificationError) {
+        throw new AppError('Invalid Stripe webhook signature', 400, 'INVALID_STRIPE_SIGNATURE');
+      }
+      throw error;
+    }
   }
 
   async createRefund(paymentIntentId: string, amount?: number): Promise<IRefundResult> {
@@ -94,12 +108,12 @@ export class StripeProvider {
       refundData.amount = Math.round(amount * 100);
     }
 
-    const refund = await this.stripe.refunds.create(refundData);
+    const refund = await this.getClient().refunds.create(refundData);
     logger.info(`Stripe refund created: ${refund.id} for payment intent ${paymentIntentId}`);
 
     return {
       refundId: refund.id,
-      status: refund.status || 'succeeded',
+      status: refund.status ?? 'unknown',
     };
   }
 }
