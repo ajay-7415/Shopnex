@@ -3,17 +3,21 @@ import { IOrder } from '../../domain/entities/Order';
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
 function escapeHtml(text: string): string {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 export function renderOrderReceipt(order: IOrder): string {
-  const rows = order.items.map((item) => `
+  const rows = order.items
+    .map(
+      (item) => `
       <tr>
         <td>${escapeHtml(item.name)}</td>
         <td>${item.quantity}</td>
         <td>${money.format(item.price)}</td>
         <td>${money.format(item.itemTotal)}</td>
-      </tr>`).join('');
+      </tr>`,
+    )
+    .join('');
   const address = order.shippingAddress;
   return `<!doctype html>
 <html lang="en">
