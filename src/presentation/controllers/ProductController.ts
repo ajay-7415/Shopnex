@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import { injectable, inject } from 'tsyringe';
 import { ProductService } from '../../application/services/ProductService';
+import { productQuerySchema } from '../validators/product.validator';
+import { renderProductCsv } from './productCsv';
 import { sendSuccess, sendCreated, sendPaginatedSuccess } from '../../shared/utils/apiResponse';
 
 @injectable()
@@ -20,6 +22,17 @@ export class ProductController {
     }
     const result = await this.productService.listProducts(query as any);
     sendPaginatedSuccess(res, result.products, result.meta, 'Products retrieved successfully');
+  };
+
+  exportProducts = async (req: Request, res: Response): Promise<void> => {
+    const { query } = productQuerySchema.parse({ query: req.query });
+    const { products, meta } = await this.productService.listProducts({ ...query, limit: query.limit ?? 100 });
+    res
+      .set('Cache-Control', 'private, no-store')
+      .set('X-Total-Pages', String(meta.totalPages))
+      .attachment('shopnex-products.csv')
+      .type('text/csv')
+      .send(renderProductCsv(products));
   };
 
   getFeatured = async (req: Request, res: Response): Promise<void> => {

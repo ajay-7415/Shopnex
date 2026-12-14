@@ -31,6 +31,14 @@ productRouter.get(
 );
 
 productRouter.get(
+  '/export.csv',
+  authenticate,
+  authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  validate(productQuerySchema),
+  asyncHandler((req, res) => getController().exportProducts(req, res)),
+);
+
+productRouter.get(
   '/:id',
   validate(productIdParamSchema),
   asyncHandler((req, res) => getController().getProductById(req, res)),

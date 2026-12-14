@@ -198,6 +198,10 @@ Run `docker compose down` to stop the stack and preserve local data.
 
 Set the order's `paymentMethod` to `cod` at checkout. The order starts with payment pending and requires no Stripe session. Once the shipment arrives and payment has been collected, an admin records delivery through `PATCH /api/v1/orders/:id/status`. Recording delivery marks the COD payment as paid.
 
+## Product CSV export
+
+Admins can download catalog rows from `GET /api/v1/products/export.csv`. The endpoint accepts the catalog filters, returns up to 100 products per page, and includes an `X-Total-Pages` header. Pass `page` to download later pages.
+
 ## Order receipts
 
 Customers and admins can open a printable receipt for a paid order at `GET /api/v1/orders/:id/receipt`. The response is HTML and can be saved as PDF from the browser print dialog.
