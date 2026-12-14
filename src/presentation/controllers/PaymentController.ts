@@ -26,7 +26,11 @@ export class PaymentController {
 
   processRefund = async (req: Request, res: Response): Promise<void> => {
     const paymentId = req.params.id as string;
-    const result = await this.paymentService.processRefund(paymentId, req.body);
+    const result = await this.paymentService.processRefund(
+      paymentId,
+      req.body,
+      req.get('Idempotency-Key'),
+    );
     sendSuccess(res, result, 'Refund processed successfully');
   };
 

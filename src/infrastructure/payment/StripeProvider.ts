@@ -117,7 +117,11 @@ export class StripeProvider {
     }
   }
 
-  async createRefund(paymentIntentId: string, amount?: number): Promise<IRefundResult> {
+  async createRefund(
+    paymentIntentId: string,
+    amount?: number,
+    idempotencyKey?: string,
+  ): Promise<IRefundResult> {
     const refundData: Stripe.RefundCreateParams = {
       payment_intent: paymentIntentId,
     };
@@ -126,7 +130,7 @@ export class StripeProvider {
       refundData.amount = Math.round(amount * 100);
     }
 
-    const refund = await this.getClient().refunds.create(refundData);
+    const refund = await this.getClient().refunds.create(refundData, { idempotencyKey });
     logger.info(`Stripe refund created: ${refund.id} for payment intent ${paymentIntentId}`);
 
     return {

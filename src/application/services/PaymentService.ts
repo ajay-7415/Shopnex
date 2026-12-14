@@ -190,7 +190,16 @@ export class PaymentService {
     return { handled: true, eventType: event.type };
   }
 
-  async processRefund(paymentId: string, dto: RefundPaymentDto): Promise<PaymentResponseDto> {
+  async processRefund(
+    paymentId: string,
+    dto: RefundPaymentDto,
+    idempotencyKey?: string,
+  ): Promise<PaymentResponseDto> {
+    if (idempotencyKey !== undefined && !/^[A-Za-z0-9_-]{1,128}$/.test(idempotencyKey)) {
+      throw new ValidationError(
+        'Idempotency-Key must contain 1 to 128 letters, digits, underscores, or hyphens',
+      );
+    }
     const payment = await this.paymentRepository.findById(paymentId);
     if (!payment) {
       throw new NotFoundError('Payment');
@@ -216,7 +225,15 @@ export class PaymentService {
     if (!piId?.startsWith('pi_')) {
       throw new ValidationError('Payment has no Stripe payment intent');
     }
-    const refundResult = await this.stripeProvider.createRefund(piId, requestedCents / 100);
+    const refundResult = idempotencyKey
+      ? await this.stripeProvider.createRefund(
+          piId,
+          requestedCents / 100,
+          `refund:${payment.id}:${idempotencyKey}`,
+        )
+      : await this.stripeProvider.createRefund(piId, requestedCents / 100);
+    const latest = await this.paymentRepository.findById(payment.id);
+    if (latest?.refundId === refundResult.refundId) return latest;
     if (refundResult.status !== 'succeeded') {
       throw new AppError(
         'Stripe has not confirmed the refund. Check the refund status in Stripe before retrying.',

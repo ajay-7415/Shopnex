@@ -194,6 +194,10 @@ Run `docker compose down` to stop the stack and preserve local data.
 
 ---
 
+## Retrying Stripe refunds
+
+For `POST /api/v1/payments/:id/refund`, supply a unique `Idempotency-Key` for each refund and reuse it with the same amount when retrying. A retry can report the payment's updated status or remaining balance. Check the payment record before initiating another refund.
+
 ## Cash on delivery
 
 Set the order's `paymentMethod` to `cod` at checkout. The order starts with payment pending and requires no Stripe session. Once the shipment arrives and payment has been collected, an admin records delivery through `PATCH /api/v1/orders/:id/status`. Recording delivery marks the COD payment as paid.
