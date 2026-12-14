@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- Cash-on-delivery checkout, customer order tracking, and printable receipts for paid orders.
+- Admin CSV export for product catalog pages and a Postman checkout walkthrough.
+- Compose CI checks for repeatable demo seeding and concurrent orders competing for the same stock.
+
+### Fixed
+
+- Order creation, inventory updates, coupon redemption, and cart clearing use a MongoDB transaction.
+- Stripe webhooks verify signatures and process each event once. Checkout reuses open Stripe sessions, and refunds reconcile against Stripe's cumulative total.
+- Public registration assigns the customer role. Profile updates only accept editable fields. Password resets use email, and access and refresh tokens have distinct purposes.
+- Demo seeding preserves existing records. Source archives exclude internal audit reports.
+
 ## [1.1.0] - 2026-09-01
 
 ### Added
