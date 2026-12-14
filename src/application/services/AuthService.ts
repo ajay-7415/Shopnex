@@ -20,7 +20,6 @@ import {
   ValidationError,
 } from '../../shared/errors';
 import { env } from '../../config/env';
-import { CONSTANTS } from '../../config/constants';
 import { IUser } from '../../domain/entities/User';
 import { UserRole } from '../../domain/enums/UserRole';
 
@@ -213,11 +212,8 @@ export class AuthService {
       throw new ValidationError('Password reset token is invalid or has expired');
     }
 
-    const salt = await bcrypt.genSalt(CONSTANTS.PASSWORD.SALT_ROUNDS);
-    const hashedPassword = await bcrypt.hash(dto.password, salt);
-
     await this.userRepository.update(user.id, {
-      password: hashedPassword,
+      password: dto.password,
       passwordResetToken: null,
       passwordResetExpires: null,
       refreshToken: null, // Revoke active sessions
@@ -241,11 +237,8 @@ export class AuthService {
       throw new AuthenticationError('Current password is incorrect');
     }
 
-    const salt = await bcrypt.genSalt(CONSTANTS.PASSWORD.SALT_ROUNDS);
-    const hashedPassword = await bcrypt.hash(dto.newPassword, salt);
-
     await this.userRepository.update(userId, {
-      password: hashedPassword,
+      password: dto.newPassword,
       refreshToken: null, // Revoke old sessions
     });
   }

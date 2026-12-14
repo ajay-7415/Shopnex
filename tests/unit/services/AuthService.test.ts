@@ -221,7 +221,10 @@ describe('AuthService (Unit Tests)', () => {
         }),
       ).resolves.not.toThrow();
 
-      expect(mockUserRepo.update).toHaveBeenCalled();
+      expect(mockUserRepo.update).toHaveBeenCalledWith(
+        mockUser.id,
+        expect.objectContaining({ password: 'NewPassword123!', refreshToken: null }),
+      );
     });
 
     it('should reject invalid or expired reset token', async () => {
@@ -248,7 +251,10 @@ describe('AuthService (Unit Tests)', () => {
         }),
       ).resolves.not.toThrow();
 
-      expect(mockUserRepo.update).toHaveBeenCalled();
+      expect(mockUserRepo.update).toHaveBeenCalledWith(
+        'user-123',
+        expect.objectContaining({ password: 'NewPassword123!', refreshToken: null }),
+      );
     });
 
     it('should throw AuthenticationError when current password is wrong', async () => {
