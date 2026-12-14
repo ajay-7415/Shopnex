@@ -2,6 +2,7 @@ import { injectable, inject } from 'tsyringe';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
+import { IEmailService } from '../interfaces/IEmailService';
 import { IUserRepository } from '../interfaces/IUserRepository';
 import {
   RegisterDTO,
@@ -25,7 +26,10 @@ import { UserRole } from '../../domain/enums/UserRole';
 
 @injectable()
 export class AuthService {
-  constructor(@inject('UserRepository') private readonly userRepository: IUserRepository) {}
+  constructor(
+    @inject('UserRepository') private readonly userRepository: IUserRepository,
+    @inject('IEmailService') private readonly emailService: IEmailService,
+  ) {}
 
   /**
    * Generates Access Token and Refresh Token for a user.
@@ -190,7 +194,7 @@ export class AuthService {
   /**
    * Request password reset token.
    */
-  async forgotPassword(dto: ForgotPasswordDTO): Promise<{ message: string; resetToken?: string }> {
+  async forgotPassword(dto: ForgotPasswordDTO): Promise<{ message: string }> {
     const user = await this.userRepository.findByEmail(dto.email);
     if (!user) {
       // Return generic success to avoid email enumeration
@@ -206,11 +210,8 @@ export class AuthService {
       passwordResetExpires: expires,
     });
 
-    // In dev/test environment, return the token for testing convenience
-    return {
-      message: 'If that email is registered, a password reset link has been sent.',
-      ...(env.NODE_ENV !== 'production' && { resetToken }),
-    };
+    await this.emailService.sendPasswordReset(user.email, resetToken);
+    return { message: 'If that email is registered, a password reset link has been sent.' };
   }
 
   /**

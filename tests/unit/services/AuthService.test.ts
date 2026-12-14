@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import type { IEmailService } from '../../../src/application/interfaces/IEmailService';
 import { AuthService } from '../../../src/application/services/AuthService';
 import { IUserRepository } from '../../../src/application/interfaces/IUserRepository';
 import { UserRole } from '../../../src/domain/enums/UserRole';
@@ -16,6 +17,7 @@ jest.setTimeout(30000);
 
 describe('AuthService (Unit Tests)', () => {
   let authService: AuthService;
+  let sendPasswordReset: jest.Mock;
   let mockUserRepo: jest.Mocked<IUserRepository>;
 
   const mockUser: IUser = {
@@ -48,7 +50,8 @@ describe('AuthService (Unit Tests)', () => {
       resetLoginAttempts: jest.fn(),
     };
 
-    authService = new AuthService(mockUserRepo);
+    sendPasswordReset = jest.fn().mockResolvedValue(true);
+    authService = new AuthService(mockUserRepo, { sendPasswordReset } as IEmailService);
   });
 
   describe('register', () => {
@@ -199,7 +202,8 @@ describe('AuthService (Unit Tests)', () => {
       mockUserRepo.findByEmail.mockResolvedValue(mockUser);
 
       const result = await authService.forgotPassword({ email: 'test@example.com' });
-      expect(result.message).toBeDefined();
+      expect(result).not.toHaveProperty('resetToken');
+      expect(sendPasswordReset).toHaveBeenCalledWith(mockUser.email, expect.any(String));
       expect(mockUserRepo.update).toHaveBeenCalled();
     });
 

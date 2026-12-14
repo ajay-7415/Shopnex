@@ -35,6 +35,7 @@ authRouter.post(
 
 authRouter.post(
   '/refresh',
+  authRateLimiter,
   validate(refreshTokenSchema),
   asyncHandler((req, res) => getController().refreshToken(req, res)),
 );
@@ -48,6 +49,7 @@ authRouter.post(
 
 authRouter.post(
   '/reset-password',
+  authRateLimiter,
   validate(resetPasswordSchema),
   asyncHandler((req, res) => getController().resetPassword(req, res)),
 );
