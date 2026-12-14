@@ -3,12 +3,6 @@ import jwt from 'jsonwebtoken';
 import { AuthenticationError } from '../../shared/errors';
 import { env } from '../../config/env';
 
-interface JwtPayload {
-  id: string;
-  email: string;
-  role: string;
-}
-
 /**
  * Middleware that verifies the JWT Bearer token in the Authorization header.
  * Attaches the decoded user payload to `req.user`.
@@ -23,7 +17,16 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
   const token = authHeader.split(' ')[1];
 
   try {
-    const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+    const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
+    if (
+      typeof decoded === 'string' ||
+      typeof decoded.id !== 'string' ||
+      typeof decoded.email !== 'string' ||
+      typeof decoded.role !== 'string' ||
+      (decoded.tokenUse !== undefined && decoded.tokenUse !== 'access')
+    ) {
+      return next(new AuthenticationError('Invalid access token'));
+    }
     req.user = {
       id: decoded.id,
       email: decoded.email,

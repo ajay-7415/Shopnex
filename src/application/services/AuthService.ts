@@ -37,11 +37,14 @@ export class AuthService {
       role: user.role,
     };
 
-    const accessToken = jwt.sign(payload, env.JWT_SECRET, {
+    const accessToken = jwt.sign({ ...payload, tokenUse: 'access' }, env.JWT_SECRET, {
+      algorithm: 'HS256',
       expiresIn: env.JWT_ACCESS_EXPIRY as jwt.SignOptions['expiresIn'],
     });
 
-    const refreshToken = jwt.sign({ id: user.id }, env.JWT_SECRET, {
+    const refreshToken = jwt.sign({ id: user.id, tokenUse: 'refresh' }, env.JWT_SECRET, {
+      algorithm: 'HS256',
+      jwtid: crypto.randomUUID(),
       expiresIn: env.JWT_REFRESH_EXPIRY as jwt.SignOptions['expiresIn'],
     });
 
@@ -145,7 +148,16 @@ export class AuthService {
    */
   async refreshToken(dto: RefreshTokenDTO): Promise<AuthTokens> {
     try {
-      const decoded = jwt.verify(dto.refreshToken, env.JWT_SECRET) as { id: string };
+      const decoded = jwt.verify(dto.refreshToken, env.JWT_SECRET, { algorithms: ['HS256'] });
+      if (
+        typeof decoded === 'string' ||
+        typeof decoded.id !== 'string' ||
+        (decoded.tokenUse === undefined
+          ? decoded.role !== undefined || decoded.email !== undefined
+          : decoded.tokenUse !== 'refresh')
+      ) {
+        throw new AuthenticationError('Invalid or expired refresh token');
+      }
       const user = await this.userRepository.findById(decoded.id);
 
       if (!user || user.refreshToken !== dto.refreshToken) {
