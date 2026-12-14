@@ -26,7 +26,10 @@ export class ProductController {
 
   exportProducts = async (req: Request, res: Response): Promise<void> => {
     const { query } = productQuerySchema.parse({ query: req.query });
-    const { products, meta } = await this.productService.listProducts({ ...query, limit: query.limit ?? 100 });
+    const { products, meta } = await this.productService.listProducts({
+      ...query,
+      limit: query.limit ?? 100,
+    });
     res
       .set('Cache-Control', 'private, no-store')
       .set('X-Total-Pages', String(meta.totalPages))

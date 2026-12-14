@@ -36,7 +36,10 @@ const envSchema = z.object({
   // Email (SMTP)
   SMTP_HOST: z.string().default('smtp.mailtrap.io'),
   SMTP_PORT: z.coerce.number().default(587),
-  SMTP_SECURE: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   SMTP_USER: z.string().default(''),
   SMTP_PASS: z.string().default(''),
   EMAIL_FROM: z.string().email().default('noreply@shopnex.com'),
@@ -59,7 +62,10 @@ const envSchema = z.object({
   // App
   APP_NAME: z.string().default('ShopNex API'),
   APP_URL: z.string().url().default('http://localhost:3000'),
-  FRONTEND_URL: z.preprocess((value) => value === '' ? undefined : value, z.string().url().optional()),
+  FRONTEND_URL: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().url().optional(),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;

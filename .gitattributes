@@ -3,3 +3,4 @@
 /repo_analyzer_LLM_det_new_02.py export-ignore
 /repo_report.csv export-ignore
 /repo_report_detail.json export-ignore
+*.ts text eol=lf

@@ -24,7 +24,8 @@ export async function runSeed(): Promise<SeedResult> {
   const createdCategories = [];
   for (const category of seedCategories) {
     createdCategories.push(
-      (await CategoryModel.findOne({ slug: category.slug })) ?? (await CategoryModel.create(category)),
+      (await CategoryModel.findOne({ slug: category.slug })) ??
+        (await CategoryModel.create(category)),
     );
   }
   const categoryMap = new Map<string, mongoose.Types.ObjectId>();
@@ -57,7 +58,9 @@ export async function runSeed(): Promise<SeedResult> {
   // 3. Seed Users (using create to trigger pre-save password hashing hooks)
   const createdUsers = [];
   for (const user of seedUsers) {
-    createdUsers.push((await UserModel.findOne({ email: user.email })) ?? (await UserModel.create(user)));
+    createdUsers.push(
+      (await UserModel.findOne({ email: user.email })) ?? (await UserModel.create(user)),
+    );
   }
 
   // 4. Seed Coupons

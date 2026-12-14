@@ -174,7 +174,10 @@ export class OrderService {
         throw new AuthorizationError('Access denied: You do not own this order');
       }
 
-      if (order.orderStatus !== OrderStatus.PENDING && order.orderStatus !== OrderStatus.PROCESSING) {
+      if (
+        order.orderStatus !== OrderStatus.PENDING &&
+        order.orderStatus !== OrderStatus.PROCESSING
+      ) {
         throw new ValidationError(`Cannot cancel an order in '${order.orderStatus}' status`);
       }
 

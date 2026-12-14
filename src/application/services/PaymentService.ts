@@ -41,7 +41,10 @@ export class PaymentService {
       throw new AuthorizationError('You are not authorized to pay for this order');
     }
 
-    if (order.paymentStatus === PaymentStatus.PAID || order.paymentStatus === PaymentStatus.REFUNDED) {
+    if (
+      order.paymentStatus === PaymentStatus.PAID ||
+      order.paymentStatus === PaymentStatus.REFUNDED
+    ) {
       throw new AppError('Order has already been paid', 400, 'ORDER_ALREADY_PAID');
     }
 
@@ -118,7 +121,11 @@ export class PaymentService {
         const payment = await this.paymentRepository.findByStripeSessionId(session.id);
 
         if (!payment) {
-          throw new AppError('Checkout session is awaiting local payment registration', 503, 'PAYMENT_NOT_READY');
+          throw new AppError(
+            'Checkout session is awaiting local payment registration',
+            503,
+            'PAYMENT_NOT_READY',
+          );
         }
         if (payment.status !== PaymentStatus.REFUNDED) {
           await this.paymentRepository.update(payment.id, {
