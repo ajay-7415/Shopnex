@@ -1,3 +1,4 @@
+import { literalSearch } from '../../../shared/utils/literalSearch';
 import mongoose from 'mongoose';
 import { injectable } from 'tsyringe';
 import { ICouponRepository } from '../../../application/interfaces/ICouponRepository';
@@ -67,7 +68,7 @@ export class CouponRepository implements ICouponRepository {
       mongoFilter.isActive = filter.isActive;
     }
     if (filter.search) {
-      const regex = new RegExp(filter.search, 'i');
+      const regex = literalSearch(filter.search);
       mongoFilter.$or = [{ code: regex }, { description: regex }];
     }
     if (filter.discountType) {

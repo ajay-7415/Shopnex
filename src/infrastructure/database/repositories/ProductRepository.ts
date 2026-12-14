@@ -1,3 +1,4 @@
+import { literalSearch } from '../../../shared/utils/literalSearch';
 import mongoose from 'mongoose';
 import { injectable } from 'tsyringe';
 import { IProductRepository } from '../../../application/interfaces/IProductRepository';
@@ -119,7 +120,7 @@ export class ProductRepository implements IProductRepository {
     }
 
     if (query.search) {
-      const searchRegex = new RegExp(query.search, 'i');
+      const searchRegex = literalSearch(query.search);
       filter.$or = [
         { name: searchRegex },
         { description: searchRegex },

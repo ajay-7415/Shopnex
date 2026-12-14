@@ -1,3 +1,4 @@
+import { literalSearch } from '../../../shared/utils/literalSearch';
 import { injectable } from 'tsyringe';
 import {
   IUserRepository,
@@ -66,7 +67,7 @@ export class UserRepository implements IUserRepository {
     }
 
     if (filters.search) {
-      const searchRegex = new RegExp(filters.search, 'i');
+      const searchRegex = literalSearch(filters.search);
       query.$or = [{ email: searchRegex }, { firstName: searchRegex }, { lastName: searchRegex }];
     }
 
