@@ -179,7 +179,7 @@ npm run audit:deps
 
 ## 🐳 Docker & One-Command Local Setup
 
-Boot the entire stack (Node.js API + MongoDB 7.0 + Redis 7.0) with zero local runtime dependencies:
+Install Docker with Compose v2, copy `.env.example` to `.env`, and set `JWT_SECRET` to a unique random value of at least 16 characters. Start the local stack with:
 
 ```bash
 docker compose up --build
@@ -189,14 +189,9 @@ Services exposed:
 
 - **API Server**: `http://localhost:3000`
 - **Swagger Docs**: `http://localhost:3000/api/docs`
-- **MongoDB**: `localhost:27017`
-- **Redis**: `localhost:6379`
+MongoDB and Redis are reachable within the Compose network.
 
-To stop and remove containers and volumes:
-
-```bash
-docker compose down -v
-```
+Run `docker compose down` to stop the stack and preserve local data.
 
 ---
 
