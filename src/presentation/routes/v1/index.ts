@@ -17,21 +17,24 @@ import { inventoryRouter } from './inventory.routes';
 
 const v1Router = Router();
 
-// Mount feature routers
-v1Router.use('/auth', authRouter);
-v1Router.use('/users', userRouter);
-v1Router.use('/categories', categoryRouter);
-v1Router.use('/products', productRouter);
-v1Router.use('/cart', cartRouter);
-v1Router.use('/coupons', couponRouter);
-v1Router.use('/orders', orderRouter);
-v1Router.use('/payments', paymentRouter);
-v1Router.use('/reviews', reviewRouter);
-v1Router.use('/wishlist', wishlistRouter);
-v1Router.use('/uploads', uploadRouter);
-v1Router.use('/emails', emailRouter);
-v1Router.use('/analytics', analyticsRouter);
-v1Router.use('/cache', cacheRouter);
-v1Router.use('/inventory', inventoryRouter);
+export const v1Routes = [
+  ['/auth', authRouter],
+  ['/users', userRouter],
+  ['/categories', categoryRouter],
+  ['/products', productRouter],
+  ['/cart', cartRouter],
+  ['/coupons', couponRouter],
+  ['/orders', orderRouter],
+  ['/payments', paymentRouter],
+  ['/reviews', reviewRouter],
+  ['/wishlist', wishlistRouter],
+  ['/uploads', uploadRouter],
+  ['/emails', emailRouter],
+  ['/analytics', analyticsRouter],
+  ['/cache', cacheRouter],
+  ['/inventory', inventoryRouter],
+] as const;
+
+for (const [prefix, router] of v1Routes) v1Router.use(prefix, router);
 
 export { v1Router };

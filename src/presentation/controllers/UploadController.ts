@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { inject, injectable } from 'tsyringe';
 import { UploadService } from '../../application/services/UploadService';
 import { sendCreated, sendSuccess } from '../../shared/utils/apiResponse';
+import { NotFoundError } from '../../shared/errors';
 
 @injectable()
 export class UploadController {
@@ -25,7 +26,7 @@ export class UploadController {
 
   deleteImage = async (req: Request, res: Response): Promise<void> => {
     const publicId = req.params.publicId as string;
-    await this.uploadService.deleteImage(publicId);
+    if (!(await this.uploadService.deleteImage(publicId))) throw new NotFoundError('Image');
     sendSuccess(res, { success: true }, 'Image deleted successfully');
   };
 }

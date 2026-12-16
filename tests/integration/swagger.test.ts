@@ -20,6 +20,12 @@ describe('Swagger & OpenAPI Documentation Endpoints', () => {
       expect(response.status).toBe(200);
       expect(response.headers['content-type']).toContain('application/json');
       expect(response.body.openapi).toBe('3.0.3');
+      expect(response.body.paths['/orders'].post.requestBody).toBeDefined();
+      expect(response.body.paths['/payments/webhook'].post.parameters).toContainEqual(
+        expect.objectContaining({ name: 'Stripe-Signature' }),
+      );
+      expect(response.body.paths['/products/{id}'].patch.security).toEqual([{ bearerAuth: [] }]);
+      expect(response.body.paths['/health'].servers).toEqual([{ url: '/' }]);
       expect(response.body.info).toBeDefined();
       expect(response.body.info.title).toBe('ShopNex E-Commerce REST API');
       expect(response.body.info.version).toBe('1.0.0');

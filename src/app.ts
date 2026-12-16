@@ -6,10 +6,11 @@ import cors from 'cors';
 import { env, setupSwagger } from './config';
 import { CONSTANTS } from './config/constants';
 import { errorHandler } from './shared/errors';
+import { requestBodyErrorHandler } from './shared/errors/errorHandler';
 import { requestIdMiddleware } from './presentation/middleware/requestId.middleware';
 import { sanitizeMiddleware } from './presentation/middleware/sanitize.middleware';
 import { healthRouter } from './presentation/routes/health.routes';
-import { v1Router } from './presentation/routes/v1';
+import { v1Router, v1Routes } from './presentation/routes/v1';
 import { logger } from './shared/logger/Logger';
 
 /**
@@ -73,6 +74,7 @@ export function createApp(): express.Application {
   );
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+  app.use(requestBodyErrorHandler);
   app.use(sanitizeMiddleware);
 
   // ─── 4. Request logging ────────────────────────────────────────────────────
@@ -97,7 +99,7 @@ export function createApp(): express.Application {
   }
 
   // ─── 5. Routes & Documentation ───────────────────────────────────────────
-  setupSwagger(app);
+  setupSwagger(app, v1Routes);
   app.use(healthRouter);
   app.use(CONSTANTS.API_PREFIX, v1Router);
 

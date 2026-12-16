@@ -6,6 +6,10 @@ import { UserRole } from '../../src/domain/enums/UserRole';
 import { IUser } from '../../src/domain/entities/User';
 import jwt from 'jsonwebtoken';
 import express from 'express';
+import bcrypt from 'bcryptjs';
+import { UserModel } from '../../src/infrastructure/database/models/UserModel';
+import { UserRepository } from '../../src/infrastructure/database/repositories/UserRepository';
+import { AuthService } from '../../src/application/services/AuthService';
 
 describe('Auth Endpoints (Integration Tests)', () => {
   let app: express.Application;
@@ -42,7 +46,41 @@ describe('Auth Endpoints (Integration Tests)', () => {
     };
 
     container.registerInstance('UserRepository', mockUserRepo);
+    container.registerInstance('AccessUserRepository', { findById: async () => mockUser });
     app = createApp();
+  });
+
+  it('uses stored credentials for authentication while keeping profile reads public-safe', async () => {
+    const password = 'FixturePassword42!';
+    const doc = UserModel.hydrate({
+      ...mockUser,
+      _id: mockUser.id,
+      password: await bcrypt.hash(password, 4),
+    });
+    jest.spyOn(UserModel, 'findOne').mockReturnValue({
+      select: async () => doc,
+    } as unknown as ReturnType<typeof UserModel.findOne>);
+    jest.spyOn(UserModel, 'findById').mockReturnValue({
+      select: async () => doc,
+      then: (resolve: (value: typeof doc) => unknown) => Promise.resolve(doc).then(resolve),
+    } as unknown as ReturnType<typeof UserModel.findById>);
+    const users = new UserRepository();
+    jest.spyOn(users, 'update').mockImplementation(async (_id, updates) => {
+      Object.assign(doc, updates);
+      return mockUser;
+    });
+    const auth = new AuthService(users, { sendPasswordReset: async () => true });
+
+    const { tokens } = await auth.login({ email: mockUser.email, password });
+    const renewed = await auth.refreshToken({ refreshToken: tokens.refreshToken });
+    expect(renewed.refreshToken).not.toBe(tokens.refreshToken);
+    expect(await users.findById(mockUser.id)).not.toHaveProperty('password');
+    expect(await users.findById(mockUser.id)).not.toHaveProperty('refreshToken');
+    await auth.changePassword(mockUser.id, {
+      currentPassword: password,
+      newPassword: 'NewFixture123!',
+    });
+    expect(doc.refreshToken).toBeNull();
   });
 
   describe('POST /api/v1/auth/register', () => {
@@ -95,6 +133,17 @@ describe('Auth Endpoints (Integration Tests)', () => {
   });
 
   describe('POST /api/v1/auth/login', () => {
+    it.each([
+      ['application/json', 400, 'INVALID_REQUEST_BODY'],
+      ['application/json; charset=iso-8859-1', 415, 'UNSUPPORTED_MEDIA_TYPE'],
+    ])('should handle invalid request bodies with Content-Type %s', async (type, status, code) => {
+      const res = await request(app).post('/api/v1/auth/login').set('Content-Type', type).send('{');
+
+      expect(res.status).toBe(status);
+      expect(res.body.success).toBe(false);
+      expect(res.body.errors).toEqual([expect.objectContaining({ code })]);
+    });
+
     it('should return 400 when email or password format is invalid', async () => {
       const res = await request(app).post('/api/v1/auth/login').send({
         email: 'not-an-email',
@@ -140,6 +189,24 @@ describe('Auth Endpoints (Integration Tests)', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.data.email).toBe(mockUser.email);
     });
+  });
+
+  it('uses the current account state when verifying an existing access token', async () => {
+    const lookup = container.resolve<{ findById: (id: string) => Promise<unknown> }>(
+      'AccessUserRepository',
+    );
+    const token = jwt.sign(
+      { id: mockUser.id, email: mockUser.email, role: UserRole.ADMIN, tokenUse: 'access' },
+      process.env.JWT_SECRET!,
+      { expiresIn: '5m' },
+    );
+    const getUsers = () =>
+      request(app).get('/api/v1/users').set('Authorization', `Bearer ${token}`);
+    const account = jest.spyOn(lookup, 'findById');
+    account.mockResolvedValue({ ...mockUser, role: UserRole.CUSTOMER });
+    expect((await getUsers()).status).toBe(403);
+    account.mockResolvedValue({ ...mockUser, isActive: false });
+    expect((await getUsers()).status).toBe(401);
   });
 
   describe('POST /api/v1/auth/logout', () => {

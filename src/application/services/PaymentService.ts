@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { inject, injectable } from 'tsyringe';
 import { IPaymentRepository } from '../interfaces/IPaymentRepository';
 import { ITransactionRunner } from '../interfaces/ITransactionRunner';
@@ -35,6 +36,14 @@ export class PaymentService {
     userEmail: string,
     dto: CreateCheckoutSessionDto,
   ): Promise<CheckoutSessionResponseDto> {
+    return this.transactions.run(() => this.registerCheckoutSession(userId, userEmail, dto));
+  }
+
+  private async registerCheckoutSession(
+    userId: string,
+    userEmail: string,
+    dto: CreateCheckoutSessionDto,
+  ): Promise<CheckoutSessionResponseDto> {
     const order = await this.orderRepository.findById(dto.orderId);
     if (!order) {
       throw new NotFoundError('Order');
@@ -58,6 +67,9 @@ export class PaymentService {
     if (order.paymentMethod !== PaymentMethod.STRIPE) {
       throw new ValidationError('This order does not use Stripe checkout');
     }
+
+    // Write the order before talking to Stripe so a concurrent cancellation must retry.
+    await this.orderRepository.update(order.id, { checkoutRevision: randomUUID() });
 
     let payment = await this.paymentRepository.findByOrderId(order.id);
     if (payment?.status === PaymentStatus.PAID || payment?.status === PaymentStatus.REFUNDED) {
@@ -264,6 +276,13 @@ export class PaymentService {
   private async recordPaidOrder(orderId: string): Promise<void> {
     const order = await this.orderRepository.findById(orderId);
     if (!order || order.paymentStatus === PaymentStatus.REFUNDED) return;
+    if (order.orderStatus === OrderStatus.CANCELLED) {
+      logger.error(
+        { orderId },
+        'Stripe payment recorded for a cancelled order and requires a refund',
+      );
+      return;
+    }
 
     await this.orderRepository.update(orderId, {
       paymentStatus: PaymentStatus.PAID,
@@ -286,9 +305,12 @@ export class PaymentService {
     });
     if (!updated) throw new NotFoundError('Payment');
     if (isFullRefund) {
+      const order = await this.orderRepository.findById(orderId);
       await this.orderRepository.update(orderId, {
         paymentStatus: PaymentStatus.REFUNDED,
-        orderStatus: OrderStatus.REFUNDED,
+        ...(order?.orderStatus !== OrderStatus.CANCELLED
+          ? { orderStatus: OrderStatus.REFUNDED }
+          : {}),
       });
     }
     return updated as PaymentResponseDto;

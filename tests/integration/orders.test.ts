@@ -23,7 +23,7 @@ describe('Order Endpoints (Integration Tests)', () => {
   let mockCouponRepo: jest.Mocked<ICouponRepository>;
 
   const customerId = '507f1f77bcf86cd799439011';
-  const otherCustomerId = '507f1f77bcf86cd799439022';
+  const otherCustomerId = '507f1f77bcf86cd799439012';
   const adminId = '507f1f77bcf86cd799439099';
 
   const customerToken = jwt.sign(
@@ -168,6 +168,7 @@ describe('Order Endpoints (Integration Tests)', () => {
     };
 
     container.registerInstance('IOrderRepository', mockOrderRepo);
+    container.registerInstance('IPaymentRepository', { findByOrderId: async () => null });
     container.registerInstance('IProductRepository', mockProductRepo);
     container.registerInstance('ITransactionRunner', {
       run: <T>(operation: () => Promise<T>) => operation(),

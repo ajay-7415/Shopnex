@@ -17,6 +17,8 @@ export const uploadMiddleware = multer({
   storage,
   limits: {
     fileSize: 5 * 1024 * 1024, // 5MB limit
+    fields: 0,
+    files: 5,
   },
   fileFilter,
 });

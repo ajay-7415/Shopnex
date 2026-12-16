@@ -2,101 +2,46 @@ openapi: 3.0.3
 info:
   title: ShopNex E-Commerce REST API
   version: 1.0.0
-  description: E-commerce REST API with Node.js, Express, TypeScript, MongoDB, Redis, and Stripe.
+  description: 'E-commerce REST API with Node.js, Express, TypeScript, MongoDB, Redis, and Stripe.'
   contact:
     name: ShopNex Engineering Team
-    url: https://github.com/shopnex/shopnex-api
+    url: 'https://github.com/shopnex/shopnex-api'
 servers:
   - url: /api/v1
     description: V1 API Endpoints
-  - url: /
-    description: Root Server / Health Checks
 tags:
   - name: Health
     description: System health & readiness probes
   - name: Auth
-    description: Authentication, registration, JWT refresh & password reset
+    description: 'Authentication, registration, JWT refresh & password reset'
   - name: Users
-    description: User profile, address management & admin operations
+    description: 'User profile, address management & admin operations'
   - name: Categories
     description: Hierarchical category tree & catalog categorization
   - name: Products
-    description: Product catalog, search, filtering, variants & SKU tracking
+    description: 'Product catalog, search, filtering, variants & SKU tracking'
   - name: Cart
-    description: Shopping cart operations, line-item management & calculations
+    description: 'Shopping cart operations, line-item management & calculations'
   - name: Coupons
-    description: Discounts, promotional campaigns & validation engine
+    description: 'Discounts, promotional campaigns & validation engine'
   - name: Orders
-    description: Checkout checkout flow, order lifecycle & customer tracking
+    description: 'Checkout flow, order lifecycle & customer tracking'
   - name: Payments
-    description: Stripe payments, webhooks processing & refund engine
+    description: 'Stripe payments, webhooks processing & refund engine'
   - name: Reviews
-    description: Product ratings, customer reviews & admin moderation
+    description: 'Product ratings, customer reviews & admin moderation'
   - name: Wishlist
     description: Customer saved items & cart integration
   - name: Uploads
     description: Cloudinary/Multer image uploads & asset management
   - name: Emails
-    description: Transactional email notification engine
+    description: Nodemailer transactional email notification engine
   - name: Analytics
-    description: Admin executive dashboard, revenue & order telemetry
+    description: 'Admin executive dashboard, revenue & order telemetry'
   - name: Cache
     description: Redis caching operations & key management
-paths:
-  /health:
-    get:
-      tags: [Health]
-      summary: Liveness check
-      responses:
-        '200':
-          description: Server is healthy
-  /ready:
-    get:
-      tags: [Health]
-      summary: Readiness check
-      responses:
-        '200':
-          description: Server is ready
-  /auth/register:
-    post:
-      tags: [Auth]
-      summary: Register customer account
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [email, password, firstName, lastName]
-              properties:
-                email: { type: string, format: email }
-                password: { type: string, minLength: 8 }
-                firstName: { type: string }
-                lastName: { type: string }
-      responses:
-        '201':
-          description: Account created successfully
-        '400':
-          description: Validation error
-  /auth/login:
-    post:
-      tags: [Auth]
-      summary: User login
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [email, password]
-              properties:
-                email: { type: string, format: email }
-                password: { type: string }
-      responses:
-        '200':
-          description: Login successful
-        '401':
-          description: Invalid credentials
+  - name: Inventory
+    description: 'Stock control, low-stock threshold alerts & bulk SKU adjustments'
 components:
   securitySchemes:
     bearerAuth:
@@ -108,14 +53,3008 @@ components:
     ApiResponse:
       type: object
       properties:
-        success: { type: boolean, example: true }
-        data: { type: object }
-        message: { type: string }
-        errors: { type: array, items: { type: object } }
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+        message:
+          type: string
+          example: Operation completed successfully
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                nullable: true
+              message:
+                type: string
+              code:
+                type: string
+          example: []
     ErrorResponse:
       type: object
       properties:
-        success: { type: boolean, example: false }
-        data: { type: object, nullable: true }
-        message: { type: string }
-        errors: { type: array, items: { type: object } }
+        success:
+          type: boolean
+          example: false
+        data:
+          type: object
+          nullable: true
+          example: null
+        message:
+          type: string
+          example: Validation failed
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                nullable: true
+                example: email
+              message:
+                type: string
+                example: Invalid email address
+              code:
+                type: string
+                example: INVALID_INPUT
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 60d0fe4f5311236168a109ca
+        email:
+          type: string
+          format: email
+          example: buyer@example.com
+        role:
+          type: string
+          enum:
+            - customer
+            - admin
+            - vendor
+          example: customer
+        firstName:
+          type: string
+          example: Jane
+        lastName:
+          type: string
+          example: Doe
+        phone:
+          type: string
+          example: '+1234567890'
+        isEmailVerified:
+          type: boolean
+          example: true
+        isActive:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+    Product:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 60d0fe4f5311236168a109cb
+        title:
+          type: string
+          example: Wireless Noise-Cancelling Headphones
+        slug:
+          type: string
+          example: wireless-noise-cancelling-headphones
+        description:
+          type: string
+          example: Premium wireless headphones with ANC
+        price:
+          type: number
+          example: 199.99
+        compareAtPrice:
+          type: number
+          nullable: true
+          example: 249.99
+        sku:
+          type: string
+          example: TECH-WNC-001
+        stock:
+          type: integer
+          example: 50
+        category:
+          type: string
+          example: 60d0fe4f5311236168a109cc
+        images:
+          type: array
+          items:
+            type: string
+          example:
+            - 'https://res.cloudinary.com/demo/image/upload/v1/sample.jpg'
+        status:
+          type: string
+          enum:
+            - active
+            - draft
+            - archived
+          example: active
+        ratings:
+          type: object
+          properties:
+            average:
+              type: number
+              example: 4.8
+            count:
+              type: integer
+              example: 124
+    Category:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 60d0fe4f5311236168a109cc
+        name:
+          type: string
+          example: Electronics
+        slug:
+          type: string
+          example: electronics
+        description:
+          type: string
+          example: Electronic devices and accessories
+        parent:
+          type: string
+          nullable: true
+          example: null
+        level:
+          type: integer
+          example: 0
+        isActive:
+          type: boolean
+          example: true
+    Cart:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 60d0fe4f5311236168a109cd
+        user:
+          type: string
+          example: 60d0fe4f5311236168a109ca
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              product:
+                type: string
+                example: 60d0fe4f5311236168a109cb
+              quantity:
+                type: integer
+                example: 2
+              unitPrice:
+                type: number
+                example: 199.99
+              totalPrice:
+                type: number
+                example: 399.98
+        totalItems:
+          type: integer
+          example: 2
+        subtotal:
+          type: number
+          example: 399.98
+        discount:
+          type: number
+          example: 0
+        total:
+          type: number
+          example: 399.98
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 60d0fe4f5311236168a109ce
+        orderNumber:
+          type: string
+          example: ORD-2026-88192
+        user:
+          type: string
+          example: 60d0fe4f5311236168a109ca
+        items:
+          type: array
+          items:
+            type: object
+        orderStatus:
+          type: string
+          enum:
+            - pending
+            - processing
+            - shipped
+            - delivered
+            - cancelled
+          example: pending
+        paymentStatus:
+          type: string
+          enum:
+            - pending
+            - completed
+            - failed
+            - refunded
+          example: completed
+        total:
+          type: number
+          example: 399.98
+        createdAt:
+          type: string
+          format: date-time
+    Coupon:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 60d0fe4f5311236168a109cf
+        code:
+          type: string
+          example: SUMMER20
+        discountType:
+          type: string
+          enum:
+            - percentage
+            - fixed
+          example: percentage
+        discountValue:
+          type: number
+          example: 20
+        minOrderAmount:
+          type: number
+          example: 50
+        isActive:
+          type: boolean
+          example: true
+        expiresAt:
+          type: string
+          format: date-time
+    InventoryItem:
+      type: object
+      properties:
+        productId:
+          type: string
+          example: 60d0fe4f5311236168a109ca
+        name:
+          type: string
+          example: Wireless Headphones
+        sku:
+          type: string
+          example: WH-1000XM4
+        stock:
+          type: integer
+          example: 45
+        lowStockThreshold:
+          type: integer
+          example: 5
+        stockStatus:
+          type: string
+          enum:
+            - in_stock
+            - low_stock
+            - out_of_stock
+          example: in_stock
+        price:
+          type: number
+          example: 349.99
+        isActive:
+          type: boolean
+          example: true
+    UpdateInventoryStockRequest:
+      type: object
+      required:
+        - stock
+      properties:
+        stock:
+          type: integer
+          minimum: 0
+          example: 50
+        lowStockThreshold:
+          type: integer
+          minimum: 0
+          example: 10
+    BulkInventoryUpdateRequest:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - stock
+            properties:
+              productId:
+                type: string
+                example: 60d0fe4f5311236168a109ca
+              sku:
+                type: string
+                example: WH-1000XM4
+              stock:
+                type: integer
+                minimum: 0
+                example: 75
+              lowStockThreshold:
+                type: integer
+                minimum: 0
+                example: 15
+paths:
+  /auth/register:
+    post:
+      summary: POST /auth/register
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  pattern: >-
+                    ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                  pattern: '^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)'
+                firstName:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                lastName:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+              required:
+                - email
+                - password
+                - firstName
+                - lastName
+      responses:
+        '201':
+          description: Successful response
+        '400':
+          description: Invalid request
+  /auth/login:
+    post:
+      summary: POST /auth/login
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  pattern: >-
+                    ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+                password:
+                  type: string
+                  minLength: 1
+              required:
+                - email
+                - password
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+  /auth/refresh:
+    post:
+      summary: POST /auth/refresh
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  minLength: 1
+              required:
+                - refreshToken
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+  /auth/forgot-password:
+    post:
+      summary: POST /auth/forgot-password
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  pattern: >-
+                    ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+              required:
+                - email
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+  /auth/reset-password:
+    post:
+      summary: POST /auth/reset-password
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                  minLength: 1
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                  pattern: '^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)'
+              required:
+                - token
+                - password
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+  /auth/me:
+    get:
+      summary: GET /auth/me
+      tags:
+        - Auth
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /auth/logout:
+    post:
+      summary: POST /auth/logout
+      tags:
+        - Auth
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /auth/change-password:
+    post:
+      summary: POST /auth/change-password
+      tags:
+        - Auth
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currentPassword:
+                  type: string
+                  minLength: 1
+                newPassword:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                  pattern: '^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)'
+              required:
+                - currentPassword
+                - newPassword
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /users/me:
+    get:
+      summary: GET /users/me
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+    patch:
+      summary: PATCH /users/me
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                firstName:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                lastName:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+    delete:
+      summary: DELETE /users/me
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /users/me/addresses:
+    get:
+      summary: GET /users/me/addresses
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+    post:
+      summary: POST /users/me/addresses
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                street:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                city:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                state:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                postalCode:
+                  type: string
+                  minLength: 1
+                  maxLength: 20
+                country:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                isDefault:
+                  type: boolean
+              required:
+                - street
+                - city
+                - state
+                - postalCode
+                - country
+      responses:
+        '201':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/users/me/addresses/{addressId}':
+    patch:
+      summary: 'PATCH /users/me/addresses/{addressId}'
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: addressId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                street:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                city:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                state:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                postalCode:
+                  type: string
+                  minLength: 1
+                  maxLength: 20
+                country:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                isDefault:
+                  type: boolean
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+    delete:
+      summary: 'DELETE /users/me/addresses/{addressId}'
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: addressId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/users/me/addresses/{addressId}/default':
+    post:
+      summary: 'POST /users/me/addresses/{addressId}/default'
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: addressId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /users:
+    get:
+      summary: GET /users
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - customer
+              - seller
+              - admin
+              - super_admin
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: order
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/users/{id}':
+    get:
+      summary: 'GET /users/{id}'
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+    delete:
+      summary: 'DELETE /users/{id}'
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '204':
+          description: No content
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/users/{id}/role':
+    patch:
+      summary: 'PATCH /users/{id}/role'
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  enum:
+                    - customer
+                    - seller
+                    - admin
+                    - super_admin
+              required:
+                - role
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/users/{id}/status':
+    patch:
+      summary: 'PATCH /users/{id}/status'
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isActive:
+                  type: boolean
+              required:
+                - isActive
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /categories/tree:
+    get:
+      summary: GET /categories/tree
+      tags:
+        - Categories
+      responses:
+        '200':
+          description: Successful response
+  '/categories/slug/{slug}':
+    get:
+      summary: 'GET /categories/slug/{slug}'
+      tags:
+        - Categories
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+  '/categories/{id}':
+    get:
+      summary: 'GET /categories/{id}'
+      tags:
+        - Categories
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+    patch:
+      summary: 'PATCH /categories/{id}'
+      tags:
+        - Categories
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                slug:
+                  type: string
+                  maxLength: 100
+                description:
+                  type: string
+                  maxLength: 1000
+                image:
+                  type: string
+                parentId:
+                  nullable: true
+                  type: string
+                displayOrder:
+                  type: integer
+                  minimum: -9007199254740991
+                  maximum: 9007199254740991
+                isActive:
+                  type: boolean
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+    delete:
+      summary: 'DELETE /categories/{id}'
+      tags:
+        - Categories
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /categories:
+    get:
+      summary: GET /categories
+      tags:
+        - Categories
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: parentId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: level
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+    post:
+      summary: POST /categories
+      tags:
+        - Categories
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                slug:
+                  type: string
+                  maxLength: 100
+                description:
+                  type: string
+                  maxLength: 1000
+                image:
+                  type: string
+                parentId:
+                  nullable: true
+                  type: string
+                displayOrder:
+                  type: integer
+                  minimum: -9007199254740991
+                  maximum: 9007199254740991
+                isActive:
+                  type: boolean
+              required:
+                - name
+      responses:
+        '201':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /products/featured:
+    get:
+      summary: GET /products/featured
+      tags:
+        - Products
+      responses:
+        '200':
+          description: Successful response
+  '/products/slug/{slug}':
+    get:
+      summary: 'GET /products/slug/{slug}'
+      tags:
+        - Products
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+  /products/export.csv:
+    get:
+      summary: GET /products/export.csv
+      tags:
+        - Products
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: categoryId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: minPrice
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+(\.\d+)?$
+        - name: maxPrice
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+(\.\d+)?$
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - PUBLISHED
+              - OUT_OF_STOCK
+              - ARCHIVED
+        - name: inStock
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: isFeatured
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tags
+          in: query
+          required: false
+          schema:
+            anyOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+      responses:
+        '200':
+          description: Product catalog CSV
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/products/{id}':
+    get:
+      summary: 'GET /products/{id}'
+      tags:
+        - Products
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+    patch:
+      summary: 'PATCH /products/{id}'
+      tags:
+        - Products
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                slug:
+                  type: string
+                  maxLength: 200
+                sku:
+                  type: string
+                  maxLength: 100
+                description:
+                  type: string
+                shortDescription:
+                  type: string
+                  maxLength: 500
+                price:
+                  type: number
+                  minimum: 0
+                compareAtPrice:
+                  type: number
+                  minimum: 0
+                costPrice:
+                  type: number
+                  minimum: 0
+                stock:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                lowStockThreshold:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                status:
+                  type: string
+                  enum:
+                    - DRAFT
+                    - PUBLISHED
+                    - OUT_OF_STOCK
+                    - ARCHIVED
+                categoryId:
+                  nullable: true
+                  type: string
+                tags:
+                  type: array
+                  items:
+                    type: string
+                images:
+                  type: array
+                  items:
+                    type: string
+                variants:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      sku:
+                        type: string
+                        maxLength: 100
+                      name:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                      price:
+                        type: number
+                        minimum: 0
+                      compareAtPrice:
+                        type: number
+                        minimum: 0
+                      stock:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      attributes:
+                        type: object
+                        additionalProperties:
+                          type: string
+                      image:
+                        type: string
+                attributes:
+                  type: object
+                  additionalProperties:
+                    type: string
+                isFeatured:
+                  type: boolean
+                isActive:
+                  type: boolean
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+    delete:
+      summary: 'DELETE /products/{id}'
+      tags:
+        - Products
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /products:
+    get:
+      summary: GET /products
+      tags:
+        - Products
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: categoryId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: minPrice
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+(\.\d+)?$
+        - name: maxPrice
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+(\.\d+)?$
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - PUBLISHED
+              - OUT_OF_STOCK
+              - ARCHIVED
+        - name: inStock
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: isFeatured
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tags
+          in: query
+          required: false
+          schema:
+            anyOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+    post:
+      summary: POST /products
+      tags:
+        - Products
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                slug:
+                  type: string
+                  maxLength: 200
+                sku:
+                  type: string
+                  maxLength: 100
+                description:
+                  type: string
+                shortDescription:
+                  type: string
+                  maxLength: 500
+                price:
+                  type: number
+                  minimum: 0
+                compareAtPrice:
+                  type: number
+                  minimum: 0
+                costPrice:
+                  type: number
+                  minimum: 0
+                stock:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                lowStockThreshold:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                status:
+                  type: string
+                  enum:
+                    - DRAFT
+                    - PUBLISHED
+                    - OUT_OF_STOCK
+                    - ARCHIVED
+                categoryId:
+                  nullable: true
+                  type: string
+                tags:
+                  type: array
+                  items:
+                    type: string
+                images:
+                  type: array
+                  items:
+                    type: string
+                variants:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      sku:
+                        type: string
+                        maxLength: 100
+                      name:
+                        type: string
+                        minLength: 1
+                        maxLength: 100
+                      price:
+                        type: number
+                        minimum: 0
+                      compareAtPrice:
+                        type: number
+                        minimum: 0
+                      stock:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      attributes:
+                        type: object
+                        additionalProperties:
+                          type: string
+                      image:
+                        type: string
+                    required:
+                      - name
+                      - price
+                      - stock
+                attributes:
+                  type: object
+                  additionalProperties:
+                    type: string
+                isFeatured:
+                  type: boolean
+                isActive:
+                  type: boolean
+              required:
+                - name
+                - price
+      responses:
+        '201':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/products/{id}/stock':
+    patch:
+      summary: 'PATCH /products/{id}/stock'
+      tags:
+        - Products
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                stock:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                variantId:
+                  type: string
+              required:
+                - stock
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /cart:
+    get:
+      summary: GET /cart
+      tags:
+        - Cart
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+    delete:
+      summary: DELETE /cart
+      tags:
+        - Cart
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /cart/items:
+    post:
+      summary: POST /cart/items
+      tags:
+        - Cart
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                productId:
+                  type: string
+                  minLength: 1
+                variantId:
+                  type: string
+                quantity:
+                  default: 1
+                  type: integer
+                  minimum: 1
+                  maximum: 9007199254740991
+              required:
+                - productId
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/cart/items/{productId}':
+    patch:
+      summary: 'PATCH /cart/items/{productId}'
+      tags:
+        - Cart
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quantity:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                variantId:
+                  type: string
+              required:
+                - quantity
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+    delete:
+      summary: 'DELETE /cart/items/{productId}'
+      tags:
+        - Cart
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: variantId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /coupons/validate:
+    post:
+      summary: POST /coupons/validate
+      tags:
+        - Coupons
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                cartSubtotal:
+                  type: number
+                  minimum: 0
+                itemCategoryIds:
+                  type: array
+                  items:
+                    type: string
+                itemProductIds:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - code
+                - cartSubtotal
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/coupons/code/{code}':
+    get:
+      summary: 'GET /coupons/code/{code}'
+      tags:
+        - Coupons
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /coupons:
+    get:
+      summary: GET /coupons
+      tags:
+        - Coupons
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+    post:
+      summary: POST /coupons
+      tags:
+        - Coupons
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  minLength: 3
+                  maxLength: 30
+                  pattern: '^[A-Za-z0-9_-]+$'
+                description:
+                  type: string
+                  maxLength: 500
+                discountType:
+                  type: string
+                  enum:
+                    - percentage
+                    - fixed
+                discountAmount:
+                  type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                minOrderAmount:
+                  type: number
+                  minimum: 0
+                maxDiscountAmount:
+                  type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                startDate:
+                  type: string
+                expiryDate:
+                  type: string
+                  minLength: 1
+                usageLimit:
+                  type: integer
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 9007199254740991
+                perUserLimit:
+                  type: integer
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 9007199254740991
+                isActive:
+                  type: boolean
+                applicableCategories:
+                  type: array
+                  items:
+                    type: string
+                applicableProducts:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - code
+                - discountType
+                - discountAmount
+                - expiryDate
+      responses:
+        '201':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/coupons/{id}':
+    get:
+      summary: 'GET /coupons/{id}'
+      tags:
+        - Coupons
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+    patch:
+      summary: 'PATCH /coupons/{id}'
+      tags:
+        - Coupons
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description:
+                  type: string
+                  maxLength: 500
+                discountType:
+                  type: string
+                  enum:
+                    - percentage
+                    - fixed
+                discountAmount:
+                  type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                minOrderAmount:
+                  type: number
+                  minimum: 0
+                maxDiscountAmount:
+                  type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                startDate:
+                  type: string
+                expiryDate:
+                  type: string
+                usageLimit:
+                  type: integer
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 9007199254740991
+                perUserLimit:
+                  type: integer
+                  minimum: 0
+                  exclusiveMinimum: true
+                  maximum: 9007199254740991
+                isActive:
+                  type: boolean
+                applicableCategories:
+                  type: array
+                  items:
+                    type: string
+                applicableProducts:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+    delete:
+      summary: 'DELETE /coupons/{id}'
+      tags:
+        - Coupons
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '204':
+          description: No content
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /orders:
+    post:
+      summary: POST /orders
+      tags:
+        - Orders
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                shippingAddress:
+                  type: object
+                  properties:
+                    fullName:
+                      type: string
+                      minLength: 2
+                    phone:
+                      type: string
+                      minLength: 5
+                    addressLine1:
+                      type: string
+                      minLength: 3
+                    addressLine2:
+                      type: string
+                    city:
+                      type: string
+                      minLength: 2
+                    state:
+                      type: string
+                      minLength: 2
+                    postalCode:
+                      type: string
+                      minLength: 2
+                    country:
+                      type: string
+                      minLength: 2
+                  required:
+                    - fullName
+                    - phone
+                    - addressLine1
+                    - city
+                    - state
+                    - postalCode
+                    - country
+                paymentMethod:
+                  default: stripe
+                  type: string
+                  enum:
+                    - stripe
+                    - cod
+                couponCode:
+                  nullable: true
+                  type: string
+                notes:
+                  nullable: true
+                  type: string
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      productId:
+                        type: string
+                        minLength: 1
+                      variantId:
+                        nullable: true
+                        type: string
+                      quantity:
+                        type: integer
+                        minimum: 1
+                        maximum: 9007199254740991
+                    required:
+                      - productId
+                      - quantity
+              required:
+                - shippingAddress
+      responses:
+        '201':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+    get:
+      summary: GET /orders
+      tags:
+        - Orders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            default: 1
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - name: limit
+          in: query
+          required: false
+          schema:
+            default: 10
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - PROCESSING
+              - SHIPPED
+              - DELIVERED
+              - CANCELLED
+              - REFUNDED
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+            pattern: >-
+              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+            pattern: >-
+              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /orders/admin/all:
+    get:
+      summary: GET /orders/admin/all
+      tags:
+        - Orders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            default: 1
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - name: limit
+          in: query
+          required: false
+          schema:
+            default: 10
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - PROCESSING
+              - SHIPPED
+              - DELIVERED
+              - CANCELLED
+              - REFUNDED
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+            pattern: >-
+              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+            pattern: >-
+              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/orders/{id}/status':
+    patch:
+      summary: 'PATCH /orders/{id}/status'
+      tags:
+        - Orders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - PENDING
+                    - PROCESSING
+                    - SHIPPED
+                    - DELIVERED
+                    - CANCELLED
+                    - REFUNDED
+                trackingNumber:
+                  nullable: true
+                  type: string
+                comment:
+                  nullable: true
+                  type: string
+              required:
+                - status
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/orders/{id}/tracking':
+    get:
+      summary: 'GET /orders/{id}/tracking'
+      tags:
+        - Orders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/orders/{id}/receipt':
+    get:
+      summary: 'GET /orders/{id}/receipt'
+      tags:
+        - Orders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/orders/{id}':
+    get:
+      summary: 'GET /orders/{id}'
+      tags:
+        - Orders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/orders/{id}/cancel':
+    patch:
+      summary: 'PATCH /orders/{id}/cancel'
+      tags:
+        - Orders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /payments/webhook:
+    post:
+      summary: POST /payments/webhook
+      tags:
+        - Payments
+      parameters:
+        - name: Stripe-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+  /payments/checkout-session:
+    post:
+      summary: POST /payments/checkout-session
+      tags:
+        - Payments
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                orderId:
+                  type: string
+                  minLength: 1
+                successUrl:
+                  type: string
+                  format: uri
+                cancelUrl:
+                  type: string
+                  format: uri
+              required:
+                - orderId
+      responses:
+        '201':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/payments/{id}/refund':
+    post:
+      summary: 'POST /payments/{id}/refund'
+      tags:
+        - Payments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/payments/order/{orderId}':
+    get:
+      summary: 'GET /payments/order/{orderId}'
+      tags:
+        - Payments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/payments/{id}':
+    get:
+      summary: 'GET /payments/{id}'
+      tags:
+        - Payments
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/reviews/products/{productId}':
+    get:
+      summary: 'GET /reviews/products/{productId}'
+      tags:
+        - Reviews
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+    post:
+      summary: 'POST /reviews/products/{productId}'
+      tags:
+        - Reviews
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                title:
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+                comment:
+                  type: string
+                  minLength: 5
+                  maxLength: 1000
+              required:
+                - rating
+                - title
+                - comment
+      responses:
+        '201':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /reviews/admin:
+    get:
+      summary: GET /reviews/admin
+      tags:
+        - Reviews
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - APPROVED
+              - REJECTED
+        - name: productId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/reviews/{id}/status':
+    patch:
+      summary: 'PATCH /reviews/{id}/status'
+      tags:
+        - Reviews
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - PENDING
+                    - APPROVED
+                    - REJECTED
+              required:
+                - status
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/reviews/{id}':
+    delete:
+      summary: 'DELETE /reviews/{id}'
+      tags:
+        - Reviews
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /wishlist:
+    get:
+      summary: GET /wishlist
+      tags:
+        - Wishlist
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+    delete:
+      summary: DELETE /wishlist
+      tags:
+        - Wishlist
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  '/wishlist/products/{productId}':
+    post:
+      summary: 'POST /wishlist/products/{productId}'
+      tags:
+        - Wishlist
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+    delete:
+      summary: 'DELETE /wishlist/products/{productId}'
+      tags:
+        - Wishlist
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/wishlist/products/{productId}/move-to-cart':
+    post:
+      summary: 'POST /wishlist/products/{productId}/move-to-cart'
+      tags:
+        - Wishlist
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /uploads/image:
+    post:
+      summary: POST /uploads/image
+      tags:
+        - Uploads
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: folder
+          in: query
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - image
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  /uploads/images:
+    post:
+      summary: POST /uploads/images
+      tags:
+        - Uploads
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: folder
+          in: query
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - images
+              properties:
+                images:
+                  type: array
+                  maxItems: 5
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '201':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/uploads/{publicId}':
+    delete:
+      summary: 'DELETE /uploads/{publicId}'
+      tags:
+        - Uploads
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: publicId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /emails/test:
+    post:
+      summary: POST /emails/test
+      tags:
+        - Emails
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /analytics/overview:
+    get:
+      summary: GET /analytics/overview
+      tags:
+        - Analytics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /analytics/sales:
+    get:
+      summary: GET /analytics/sales
+      tags:
+        - Analytics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /analytics/top-products:
+    get:
+      summary: GET /analytics/top-products
+      tags:
+        - Analytics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /analytics/order-status:
+    get:
+      summary: GET /analytics/order-status
+      tags:
+        - Analytics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /cache/flush:
+    post:
+      summary: POST /cache/flush
+      tags:
+        - Cache
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /cache/health:
+    get:
+      summary: GET /cache/health
+      tags:
+        - Cache
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Successful response
+        '401':
+          description: Authentication required
+  /inventory:
+    get:
+      summary: Retrieve inventory status
+      tags:
+        - Inventory
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: limit
+          schema:
+            type: integer
+        - in: query
+          name: lowStockOnly
+          schema:
+            type: boolean
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Inventory list retrieved successfully
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin access required
+  /inventory/low-stock:
+    get:
+      summary: Retrieve low stock alerts
+      tags:
+        - Inventory
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Low stock alerts retrieved successfully
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - Admin access required
+  '/inventory/{id}':
+    patch:
+      summary: Update product stock level
+      tags:
+        - Inventory
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInventoryStockRequest'
+      responses:
+        '200':
+          description: Stock updated successfully
+        '400':
+          description: Validation error
+        '404':
+          description: Product not found
+  /inventory/bulk-update:
+    post:
+      summary: Bulk update inventory
+      tags:
+        - Inventory
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkInventoryUpdateRequest'
+      responses:
+        '200':
+          description: Bulk stock update completed
+        '400':
+          description: Validation error
+  /health:
+    get:
+      summary: Liveness check
+      description: Returns 200 if the server process is alive and responding
+      tags:
+        - System Health
+      responses:
+        '200':
+          description: Server process is healthy
+    servers:
+      - url: /
+  /ready:
+    get:
+      summary: Readiness probe with diagnostics
+      description: 'Returns 200 with database, cache, and system memory diagnostics when ready'
+      tags:
+        - System Health
+      responses:
+        '200':
+          description: Server is ready to process incoming traffic
+        '503':
+          description: Server dependencies unavailable
+    servers:
+      - url: /

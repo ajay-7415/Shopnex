@@ -72,6 +72,7 @@ export interface ProductQueryDto {
   maxPrice?: number;
   status?: ProductStatus;
   inStock?: boolean;
+  lowStockOnly?: boolean;
   isFeatured?: boolean;
   isActive?: boolean;
   tags?: string | string[];

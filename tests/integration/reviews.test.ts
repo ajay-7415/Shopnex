@@ -18,7 +18,7 @@ describe('Review Endpoints (Integration Tests)', () => {
   let mockProductRepo: jest.Mocked<IProductRepository>;
 
   const customerId = '507f1f77bcf86cd799439011';
-  const otherCustomerId = '507f1f77bcf86cd799439022';
+  const otherCustomerId = '507f1f77bcf86cd799439012';
   const adminId = '507f1f77bcf86cd799439099';
   const productId = '507f1f77bcf86cd799439033';
   const reviewId = '507f1f77bcf86cd799439044';

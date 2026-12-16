@@ -16,6 +16,8 @@ import { IOrder } from '../../../src/domain/entities/Order';
 describe('OrderService (Unit Tests)', () => {
   let orderService: OrderService;
   let mockOrderRepo: jest.Mocked<IOrderRepository>;
+  const findPaymentForOrder = jest.fn();
+  const expireCheckoutSession = jest.fn();
   let mockProductRepo: jest.Mocked<IProductRepository>;
   let mockCartRepo: jest.Mocked<ICartRepository>;
   let mockCouponRepo: jest.Mocked<ICouponRepository>;
@@ -154,9 +156,15 @@ describe('OrderService (Unit Tests)', () => {
       incrementUsedCount: jest.fn(),
     };
 
-    orderService = new OrderService(mockOrderRepo, mockProductRepo, mockCartRepo, mockCouponRepo, {
-      run: (operation) => operation(),
-    });
+    orderService = new OrderService(
+      mockOrderRepo,
+      mockProductRepo,
+      mockCartRepo,
+      mockCouponRepo,
+      { run: (operation) => operation() },
+      { findByOrderId: findPaymentForOrder.mockResolvedValue(null) },
+      { expireCheckoutSession: expireCheckoutSession.mockResolvedValue(undefined) },
+    );
   });
 
   describe('createOrder', () => {
@@ -323,6 +331,18 @@ describe('OrderService (Unit Tests)', () => {
   });
 
   describe('cancelOrder', () => {
+    it('leaves inventory reserved when Stripe cannot expire checkout', async () => {
+      mockOrderRepo.findById.mockResolvedValue({ ...mockOrder });
+      findPaymentForOrder.mockResolvedValue({ stripeSessionId: 'cs_fixture' });
+      expireCheckoutSession.mockRejectedValue(new Error('Checkout already completed'));
+
+      await expect(orderService.cancelOrder(userId, mockOrder.id, {})).rejects.toThrow(
+        'Checkout already completed',
+      );
+      expect(expireCheckoutSession).toHaveBeenCalledWith('cs_fixture');
+      expect(mockProductRepo.updateStock).not.toHaveBeenCalled();
+    });
+
     it('should cancel pending order and restore stock', async () => {
       mockOrderRepo.findById.mockResolvedValue({
         ...mockOrder,

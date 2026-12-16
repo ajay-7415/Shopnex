@@ -3,6 +3,28 @@ import { AppError, ValidationError } from './AppError';
 import { logger } from '../logger/Logger';
 import { env } from '../../config/env';
 
+const bodyErrors = new Map([
+  [400, { message: 'Invalid request body', code: 'INVALID_REQUEST_BODY' }],
+  [413, { message: 'Request body is too large', code: 'PAYLOAD_TOO_LARGE' }],
+  [415, { message: 'Unsupported request body format', code: 'UNSUPPORTED_MEDIA_TYPE' }],
+]);
+
+export function requestBodyErrorHandler(
+  error: Error & { status?: number },
+  _req: Request,
+  _res: Response,
+  next: NextFunction,
+): void {
+  if (error.status !== undefined) {
+    const response = bodyErrors.get(error.status);
+    if (response) {
+      next(new AppError(response.message, error.status, response.code));
+      return;
+    }
+  }
+  next(error);
+}
+
 /**
  * Global error handler middleware.
  * Catches all errors, logs them, and returns a standardized JSON response.

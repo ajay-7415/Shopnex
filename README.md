@@ -2,7 +2,7 @@
 
 [![CI Pipeline](https://github.com/shopnex/shopnex-api/actions/workflows/ci.yml/badge.svg)](https://github.com/shopnex/shopnex-api/actions)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-20.x-green.svg)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-24.x-green.svg)](https://nodejs.org/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-7.0-brightgreen.svg)](https://www.mongodb.com/)
 [![Redis](https://img.shields.io/badge/Redis-7.0-red.svg)](https://redis.io/)
 [![OpenAPI 3.0](https://img.shields.io/badge/OpenAPI-3.0-orange.svg)](/api/docs)
@@ -85,7 +85,7 @@ ShopNex API strictly decouples transport, application orchestration, domain enti
 
 ### Prerequisites
 
-- **Node.js**: `v20.x` or later
+- **Node.js**: `v24.x` or later
 - **npm**: `v10.x` or later
 - **MongoDB**: `v7.0` replica set for order transactions (Compose initializes a local replica set)
 - **Redis**: `v7.0` (local or Docker container)
@@ -141,7 +141,7 @@ npm run build
 npm start
 ```
 
-The API server will listen on `http://localhost:3000`. Interactive OpenAPI 3.0 documentation is served at `http://localhost:3000/api/docs`.
+The API server will listen on `http://localhost:3000`. Interactive OpenAPI 3.0 documentation is served at `http://localhost:3000/api/docs`. Run `npm run docs:generate` to refresh the checked-in JSON and YAML specifications.
 
 ---
 

@@ -49,29 +49,30 @@ export class InventoryService {
       page,
       limit,
       search: query.search,
+      ...(query.lowStockOnly ? { lowStockOnly: true } : {}),
     });
 
-    let items = products.map((p) => this.mapToInventoryItem(p));
-
-    if (query.lowStockOnly) {
-      items = items.filter((item) => item.stock <= item.lowStockThreshold);
-    }
-
     return {
-      items,
-      meta: buildPaginationMeta(page, limit, query.lowStockOnly ? items.length : total),
+      items: products.map((p) => this.mapToInventoryItem(p)),
+      meta: buildPaginationMeta(page, limit, total),
     };
   }
 
   async getLowStockAlerts(): Promise<InventoryItemDto[]> {
-    const { products } = await this.productRepository.findAll({
-      page: 1,
-      limit: 1000,
-    });
-
-    return products
-      .map((p) => this.mapToInventoryItem(p))
-      .filter((item) => item.stock <= item.lowStockThreshold && item.isActive);
+    const limit = 100;
+    const items: InventoryItemDto[] = [];
+    for (let page = 1; ; page++) {
+      const { products, total } = await this.productRepository.findAll({
+        page,
+        limit,
+        lowStockOnly: true,
+        isActive: true,
+        sortBy: '_id',
+        sortOrder: 'asc',
+      });
+      items.push(...products.map((product) => this.mapToInventoryItem(product)));
+      if (products.length < limit || page * limit >= total) return items;
+    }
   }
 
   async updateStock(productId: string, dto: UpdateInventoryStockDto): Promise<InventoryItemDto> {

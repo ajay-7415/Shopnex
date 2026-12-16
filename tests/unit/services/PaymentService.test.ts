@@ -198,6 +198,23 @@ describe('PaymentService (Unit Tests)', () => {
   });
 
   describe('handleWebhook', () => {
+    it('records a legacy charge for refund without marking a cancelled order paid', async () => {
+      mockOrderRepo.findById.mockResolvedValue({
+        ...mockOrder,
+        orderStatus: OrderStatus.CANCELLED,
+      });
+      mockPaymentRepo.findByStripeSessionId.mockResolvedValue(mockPayment);
+      await paymentService.handleWebhook({
+        type: 'checkout.session.completed',
+        data: { object: { id: 'cs_legacy', payment_status: 'paid', payment_intent: 'pi_legacy' } },
+      });
+      expect(mockPaymentRepo.update).toHaveBeenCalledWith(
+        mockPayment.id,
+        expect.objectContaining({ status: PaymentStatus.PAID }),
+      );
+      expect(mockOrderRepo.update).not.toHaveBeenCalled();
+    });
+
     it('should handle checkout.session.completed and mark payment and order as PAID', async () => {
       const event = {
         type: 'checkout.session.completed',

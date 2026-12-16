@@ -35,7 +35,7 @@ export class StripeProvider {
     if (!env.STRIPE_SECRET_KEY) {
       throw new AppError('Stripe is not configured', 503, 'STRIPE_UNAVAILABLE');
     }
-    this.stripe ??= new Stripe(env.STRIPE_SECRET_KEY);
+    this.stripe ??= new Stripe(env.STRIPE_SECRET_KEY, { timeout: 8000, maxNetworkRetries: 1 });
     return this.stripe;
   }
 
@@ -90,6 +90,26 @@ export class StripeProvider {
       { idempotencyKey: `checkout:${params.orderId}:${params.previousSessionId ?? 'initial'}` },
     );
     return this.checkoutResult(session);
+  }
+
+  async expireCheckoutSession(sessionId: string): Promise<void> {
+    const sessions = this.getClient().checkout.sessions;
+    let session = await sessions.retrieve(sessionId);
+    if (session.status === 'open') {
+      try {
+        session = await sessions.expire(sessionId);
+      } catch (error) {
+        session = await sessions.retrieve(sessionId);
+        if (session.status === 'open') throw error;
+      }
+    }
+    if (session.status !== 'expired') {
+      throw new AppError(
+        'Checkout has completed or is awaiting confirmation',
+        409,
+        'CHECKOUT_PENDING',
+      );
+    }
   }
 
   private checkoutResult(session: Stripe.Checkout.Session): ICheckoutSessionResult {

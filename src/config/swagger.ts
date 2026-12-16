@@ -1,9 +1,9 @@
-import fs from 'fs';
 import path from 'path';
-import { Express, Request, Response } from 'express';
+import { Express, Request, Response, Router } from 'express';
 import swaggerJSDoc from 'swagger-jsdoc';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerSchemas } from './swagger.schemas';
+import { describeRoutes, Paths } from './swaggerRoutes';
 
 const options: swaggerJSDoc.Options = {
   definition: {
@@ -18,16 +18,7 @@ const options: swaggerJSDoc.Options = {
         url: 'https://github.com/shopnex/shopnex-api',
       },
     },
-    servers: [
-      {
-        url: '/api/v1',
-        description: 'V1 API Endpoints',
-      },
-      {
-        url: '/',
-        description: 'Root Server / Health Checks',
-      },
-    ],
+    servers: [{ url: '/api/v1', description: 'V1 API Endpoints' }],
     tags: [
       { name: 'Health', description: 'System health & readiness probes' },
       { name: 'Auth', description: 'Authentication, registration, JWT refresh & password reset' },
@@ -44,7 +35,7 @@ const options: swaggerJSDoc.Options = {
       { name: 'Coupons', description: 'Discounts, promotional campaigns & validation engine' },
       {
         name: 'Orders',
-        description: 'Checkout checkout flow, order lifecycle & customer tracking',
+        description: 'Checkout flow, order lifecycle & customer tracking',
       },
       { name: 'Payments', description: 'Stripe payments, webhooks processing & refund engine' },
       { name: 'Reviews', description: 'Product ratings, customer reviews & admin moderation' },
@@ -78,18 +69,22 @@ const options: swaggerJSDoc.Options = {
   ],
 };
 
-export const swaggerSpec = swaggerJSDoc(options);
+export const swaggerSpec = swaggerJSDoc(options) as { paths: Paths };
 
-/**
- * Configure and mount Swagger UI and raw OpenAPI JSON endpoint.
- * Also exports the generated specification to docs/api/openapi.json and yaml.
- */
-export function setupSwagger(app: Express): void {
+export function createSwaggerSpec(routers: readonly (readonly [string, Router])[]) {
+  return {
+    ...swaggerSpec,
+    paths: describeRoutes(routers, swaggerSpec.paths),
+  };
+}
+
+export function setupSwagger(app: Express, routers: readonly (readonly [string, Router])[]): void {
+  const spec = createSwaggerSpec(routers);
   // Serve Swagger UI documentation
   app.use(
     '/api/docs',
     swaggerUi.serve,
-    swaggerUi.setup(swaggerSpec, {
+    swaggerUi.setup(spec, {
       explorer: true,
       customSiteTitle: 'ShopNex API Documentation',
       customCss: '.swagger-ui .topbar { display: none }',
@@ -99,21 +94,6 @@ export function setupSwagger(app: Express): void {
   // Serve raw OpenAPI JSON document
   app.get('/api/docs.json', (_req: Request, res: Response) => {
     res.setHeader('Content-Type', 'application/json');
-    res.status(200).send(swaggerSpec);
+    res.status(200).send(spec);
   });
-
-  // Ensure docs/api directory exists and write offline specs
-  try {
-    const docsDir = path.join(process.cwd(), 'docs', 'api');
-    if (!fs.existsSync(docsDir)) {
-      fs.mkdirSync(docsDir, { recursive: true });
-    }
-    fs.writeFileSync(
-      path.join(docsDir, 'openapi.json'),
-      JSON.stringify(swaggerSpec, null, 2),
-      'utf-8',
-    );
-  } catch {
-    // Non-blocking in ephemeral/read-only test runs
-  }
 }

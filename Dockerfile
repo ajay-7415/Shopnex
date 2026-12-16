@@ -3,7 +3,7 @@
 # ==============================================================================
 
 # ─── Stage 1: Base image ──────────────────────────────────────────────────────
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 WORKDIR /app
 RUN apk add --no-cache libc6-compat
 
@@ -20,7 +20,7 @@ RUN npm run build
 RUN npm prune --production
 
 # ─── Stage 4: Production runner (Non-root user) ───────────────────────────────
-FROM node:20-alpine AS production
+FROM node:24-alpine AS production
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000

@@ -2,12 +2,14 @@ import { Request, Response, NextFunction } from 'express';
 import { ZodSchema, ZodError } from 'zod';
 import { ValidationError } from '../../shared/errors';
 
+export const requestSchemas = new WeakMap<object, ZodSchema>();
+
 /**
  * Higher-order middleware to validate incoming request data (body, params, query) using Zod schemas.
  * Throws a formatted ValidationError caught by the global error handler.
  */
 export function validate(schema: ZodSchema) {
-  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+  const middleware = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     try {
       const validated = await schema.parseAsync({
         body: req.body,
@@ -30,4 +32,6 @@ export function validate(schema: ZodSchema) {
       }
     }
   };
+  requestSchemas.set(middleware, schema);
+  return middleware;
 }

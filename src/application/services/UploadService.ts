@@ -49,7 +49,7 @@ export class UploadService {
     }
 
     const result = await this.storageProvider.delete(publicId);
-    logger.info(`Deleted image ${publicId}`);
+    if (result) logger.info(`Deleted image ${publicId}`);
     return result;
   }
 }

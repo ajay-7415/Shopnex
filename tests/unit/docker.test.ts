@@ -15,10 +15,10 @@ describe('Docker & Compose Infrastructure (Unit Tests)', () => {
     it('should implement multi-stage build pattern', () => {
       const content = fs.readFileSync(dockerfilePath, 'utf-8');
 
-      expect(content).toContain('FROM node:20-alpine AS base');
+      expect(content).toContain('FROM node:24-alpine AS base');
       expect(content).toContain('FROM base AS dependencies');
       expect(content).toContain('FROM base AS builder');
-      expect(content).toContain('FROM node:20-alpine AS production');
+      expect(content).toContain('FROM node:24-alpine AS production');
     });
 
     it('should enforce non-root unprivileged runner (USER node) for security', () => {

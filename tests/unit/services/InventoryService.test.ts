@@ -38,9 +38,16 @@ describe('InventoryService (Unit Tests)', () => {
 
   beforeEach(() => {
     mockProductRepository = {
-      findAll: jest.fn().mockResolvedValue({
-        products: sampleProducts,
-        total: sampleProducts.length,
+      findAll: jest.fn(async ({ page, limit, lowStockOnly, isActive }) => {
+        const matching = sampleProducts.filter(
+          (product) =>
+            (!lowStockOnly || product.stock <= product.lowStockThreshold) &&
+            (isActive === undefined || product.isActive === isActive),
+        );
+        return {
+          products: matching.slice((page - 1) * limit, page * limit),
+          total: matching.length,
+        };
       }),
       findById: jest.fn((id: string) => {
         const found = sampleProducts.find((p) => p.id === id);
@@ -75,6 +82,13 @@ describe('InventoryService (Unit Tests)', () => {
 
       expect(result.items).toHaveLength(2); // prod-2 (3) and prod-3 (0)
       expect(result.items.every((i) => i.stock <= i.lowStockThreshold)).toBe(true);
+      const firstPage = await inventoryService.getInventory({
+        lowStockOnly: true,
+        page: 1,
+        limit: 1,
+      });
+      expect(firstPage.items.map((item) => item.productId)).toEqual(['prod-2']);
+      expect(firstPage.meta.total).toBe(2);
     });
   });
 

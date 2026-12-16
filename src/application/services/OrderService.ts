@@ -2,6 +2,8 @@ import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { injectable, inject } from 'tsyringe';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
+import { IPaymentRepository } from '../interfaces/IPaymentRepository';
+import { StripeProvider } from '../../infrastructure/payment/StripeProvider';
 import { IProductRepository } from '../interfaces/IProductRepository';
 import { ICartRepository } from '../interfaces/ICartRepository';
 import { ICouponRepository } from '../interfaces/ICouponRepository';
@@ -30,6 +32,10 @@ export class OrderService {
     private readonly couponRepository: ICouponRepository,
     @inject('ITransactionRunner')
     private readonly transactions: ITransactionRunner,
+    @inject('IPaymentRepository')
+    private readonly paymentRepository: Pick<IPaymentRepository, 'findByOrderId'>,
+    @inject(StripeProvider)
+    private readonly stripeProvider: Pick<StripeProvider, 'expireCheckoutSession'>,
   ) {}
 
   async createOrder(userId: string, dto: CreateOrderDto): Promise<IOrder> {
@@ -184,8 +190,6 @@ export class OrderService {
       if (order.paymentStatus === PaymentStatus.PAID) {
         throw new ValidationError('Refund the paid order before releasing stock');
       }
-      await this.restoreStock(order.items);
-
       const updated = await this.orderRepository.update(orderId, {
         orderStatus: OrderStatus.CANCELLED,
         statusHistory: [
@@ -198,6 +202,8 @@ export class OrderService {
         ],
       });
 
+      await this.closeCheckout(order);
+      await this.restoreStock(order.items);
       return updated!;
     });
   }
@@ -242,7 +248,6 @@ export class OrderService {
         if (order.paymentStatus === PaymentStatus.PAID) {
           throw new ValidationError('Refund the paid order before releasing stock');
         }
-        await this.restoreStock(order.items);
       }
 
       const updatePayload: Partial<IOrder> = {
@@ -273,8 +278,20 @@ export class OrderService {
       }
 
       const updated = await this.orderRepository.update(orderId, updatePayload);
+      if (dto.status === OrderStatus.CANCELLED) {
+        await this.closeCheckout(order);
+        await this.restoreStock(order.items);
+      }
       return updated!;
     });
+  }
+
+  private async closeCheckout(order: IOrder): Promise<void> {
+    if (order.paymentMethod !== PaymentMethod.STRIPE) return;
+    const payment = await this.paymentRepository.findByOrderId(order.id);
+    if (payment?.stripeSessionId) {
+      await this.stripeProvider.expireCheckoutSession(payment.stripeSessionId);
+    }
   }
 
   private async restoreStock(items: IOrderItem[]): Promise<void> {

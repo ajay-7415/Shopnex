@@ -20,7 +20,7 @@ export class AnalyticsRepository implements IAnalyticsRepository {
         {
           $match: {
             paymentStatus: PaymentStatus.PAID,
-            status: { $ne: OrderStatus.CANCELLED },
+            orderStatus: { $ne: OrderStatus.CANCELLED },
           },
         },
         {
@@ -54,7 +54,7 @@ export class AnalyticsRepository implements IAnalyticsRepository {
         $match: {
           createdAt: { $gte: startDate, $lte: endDate },
           paymentStatus: PaymentStatus.PAID,
-          status: { $ne: OrderStatus.CANCELLED },
+          orderStatus: { $ne: OrderStatus.CANCELLED },
         },
       },
       {
@@ -81,7 +81,7 @@ export class AnalyticsRepository implements IAnalyticsRepository {
       {
         $match: {
           paymentStatus: PaymentStatus.PAID,
-          status: { $ne: OrderStatus.CANCELLED },
+          orderStatus: { $ne: OrderStatus.CANCELLED },
         },
       },
       { $unwind: '$items' },
@@ -112,7 +112,7 @@ export class AnalyticsRepository implements IAnalyticsRepository {
       OrderModel.aggregate([
         {
           $group: {
-            _id: '$status',
+            _id: '$orderStatus',
             count: { $sum: 1 },
           },
         },

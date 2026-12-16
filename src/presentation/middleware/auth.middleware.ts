@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { container } from 'tsyringe';
+import { IUserRepository } from '../../application/interfaces/IUserRepository';
 import { AuthenticationError } from '../../shared/errors';
 import { env } from '../../config/env';
 
@@ -7,7 +9,11 @@ import { env } from '../../config/env';
  * Middleware that verifies the JWT Bearer token in the Authorization header.
  * Attaches the decoded user payload to `req.user`.
  */
-export function authenticate(req: Request, _res: Response, next: NextFunction): void {
+export async function authenticate(
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): Promise<void> {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -16,6 +22,7 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
 
   const token = authHeader.split(' ')[1];
 
+  let userId: string;
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
     if (
@@ -27,16 +34,19 @@ export function authenticate(req: Request, _res: Response, next: NextFunction): 
     ) {
       return next(new AuthenticationError('Invalid access token'));
     }
-    req.user = {
-      id: decoded.id,
-      email: decoded.email,
-      role: decoded.role,
-    };
-    next();
+    userId = decoded.id;
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
       return next(new AuthenticationError('Access token has expired. Please refresh your token.'));
     }
     return next(new AuthenticationError('Invalid authentication token.'));
   }
+
+  const users = container.resolve<Pick<IUserRepository, 'findById'>>('AccessUserRepository');
+  const user = await users.findById(userId);
+  if (!user?.isActive) {
+    return next(new AuthenticationError('Account is unavailable'));
+  }
+  req.user = { id: user.id, email: user.email, role: user.role };
+  next();
 }

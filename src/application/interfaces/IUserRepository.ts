@@ -37,7 +37,7 @@ export interface PaginatedUsersResult {
 }
 
 export interface IUserRepository {
-  findById(id: string): Promise<IUser | null>;
+  findById(id: string, credential?: 'password' | 'refreshToken'): Promise<IUser | null>;
   findByEmail(email: string): Promise<IUser | null>;
   findByResetToken(token: string): Promise<IUser | null>;
   findWithPagination(

@@ -38,6 +38,7 @@ export interface IOrderDocument extends Document {
   paymentMethod: string;
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
+  checkoutRevision?: string;
   subtotal: number;
   discount: number;
   couponCode?: string | null;
@@ -169,6 +170,7 @@ const OrderSchema = new Schema<IOrderDocument>(
       default: OrderStatus.PENDING,
       index: true,
     },
+    checkoutRevision: { type: String, select: false },
     subtotal: {
       type: Number,
       required: true,

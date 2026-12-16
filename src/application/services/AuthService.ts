@@ -163,7 +163,7 @@ export class AuthService {
       ) {
         throw new AuthenticationError('Invalid or expired refresh token');
       }
-      const user = await this.userRepository.findById(decoded.id);
+      const user = await this.userRepository.findById(decoded.id, 'refreshToken');
 
       if (!user || user.refreshToken !== dto.refreshToken) {
         throw new AuthenticationError('Invalid or expired refresh token');
@@ -238,7 +238,7 @@ export class AuthService {
    * Change password for logged-in user.
    */
   async changePassword(userId: string, dto: ChangePasswordDTO): Promise<void> {
-    const user = await this.userRepository.findById(userId);
+    const user = await this.userRepository.findById(userId, 'password');
     if (!user) {
       throw new NotFoundError('User');
     }

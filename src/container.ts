@@ -33,6 +33,7 @@ import { InventoryService } from './application/services/InventoryService';
 // ─── Register Repositories ───────────────────────────────────────────────────
 container.register('IUserRepository', { useClass: UserRepository });
 container.register('UserRepository', { useClass: UserRepository });
+container.register('AccessUserRepository', { useClass: UserRepository });
 container.register('ICategoryRepository', { useClass: CategoryRepository });
 container.register('CategoryRepository', { useClass: CategoryRepository });
 container.register('IProductRepository', { useClass: ProductRepository });

@@ -4,6 +4,19 @@ process.env.MONGODB_URI = 'mongodb://localhost:27017/shopnex-test';
 process.env.LOG_LEVEL = 'fatal';
 
 import 'reflect-metadata';
-import '../src/container';
+import { container } from '../src/container';
+import { UserRole } from '../src/domain/enums/UserRole';
+
+container.registerInstance('AccessUserRepository', {
+  findById: async (id: string) => {
+    const isAdmin = ['507f1f77bcf86cd799439022', '507f1f77bcf86cd799439099'].includes(id);
+    return {
+      id,
+      email: isAdmin ? 'admin@example.com' : 'customer@example.com',
+      isActive: true,
+      role: isAdmin ? UserRole.ADMIN : UserRole.CUSTOMER,
+    };
+  },
+});
 
 jest.setTimeout(60000);

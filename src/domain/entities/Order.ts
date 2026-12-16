@@ -38,6 +38,7 @@ export interface IOrder {
   paymentMethod: string;
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
+  checkoutRevision?: string;
   subtotal: number;
   discount: number;
   couponCode?: string | null;

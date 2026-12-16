@@ -1,5 +1,6 @@
 import { literalSearch } from '../../../shared/utils/literalSearch';
 import { injectable } from 'tsyringe';
+import mongoose from 'mongoose';
 import {
   IUserRepository,
   CreateUserData,
@@ -30,25 +31,27 @@ export class UserRepository implements IUserRepository {
     return json;
   }
 
-  async findById(id: string): Promise<IUser | null> {
-    const user = await UserModel.findById(id).select(
-      '+password +refreshToken +passwordResetToken +passwordResetExpires',
-    );
-    return user ? this.toEntity(user) : null;
+  async findById(id: string, credential?: 'password' | 'refreshToken'): Promise<IUser | null> {
+    if (!mongoose.Types.ObjectId.isValid(id)) return null;
+    const query = UserModel.findById(id);
+    const user = await (credential ? query.select(`+${credential}`) : query);
+    if (!user) return null;
+    const entity = this.toEntity(user);
+    if (credential === 'password') entity.password = user.password;
+    if (credential === 'refreshToken') entity.refreshToken = user.refreshToken;
+    return entity;
   }
 
   async findByEmail(email: string): Promise<IUser | null> {
-    const user = await UserModel.findOne({ email: email.toLowerCase() }).select(
-      '+password +refreshToken +passwordResetToken +passwordResetExpires',
-    );
-    return user ? this.toEntity(user) : null;
+    const user = await UserModel.findOne({ email: email.toLowerCase() }).select('+password');
+    return user ? { ...this.toEntity(user), password: user.password } : null;
   }
 
   async findByResetToken(token: string): Promise<IUser | null> {
     const user = await UserModel.findOne({
       passwordResetToken: token,
       passwordResetExpires: { $gt: new Date() },
-    }).select('+password +passwordResetToken +passwordResetExpires');
+    });
     return user ? this.toEntity(user) : null;
   }
 

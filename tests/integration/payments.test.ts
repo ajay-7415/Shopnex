@@ -197,6 +197,17 @@ describe('Payment Endpoints (Integration Tests)', () => {
   });
 
   describe('POST /api/v1/payments/webhook', () => {
+    it('should return 413 when the request body exceeds the webhook limit', async () => {
+      const res = await request(app)
+        .post('/api/v1/payments/webhook')
+        .type('json')
+        .send(JSON.stringify('x'.repeat(1024 * 1024)));
+
+      expect(res.status).toBe(413);
+      expect(res.body.success).toBe(false);
+      expect(res.body.errors).toEqual([expect.objectContaining({ code: 'PAYLOAD_TOO_LARGE' })]);
+    });
+
     it('should process checkout.session.completed event (200)', async () => {
       mockPaymentRepo.findByStripeSessionId.mockResolvedValue(mockPayment);
 
