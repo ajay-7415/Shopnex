@@ -11,7 +11,6 @@ interface MemoryCacheEntry {
 @injectable()
 export class RedisCacheService implements ICacheService {
   private client: Redis | null = null;
-  private isRedisConnected: boolean = false;
   private readonly memoryStore = new Map<string, MemoryCacheEntry>();
 
   constructor() {
@@ -34,15 +33,12 @@ export class RedisCacheService implements ICacheService {
         this.client
           .connect()
           .then(() => {
-            this.isRedisConnected = true;
             logger.info('Connected to live Redis cluster');
           })
           .catch(() => {
-            this.isRedisConnected = false;
             logger.warn('Redis connection failed; operating with in-memory cache');
           });
       } catch {
-        this.isRedisConnected = false;
         logger.warn('Failed to initialize Redis client; falling back to in-memory store');
       }
     } else {
@@ -50,8 +46,14 @@ export class RedisCacheService implements ICacheService {
     }
   }
 
+  dispose(): void {
+    this.client?.disconnect();
+    this.client = null;
+    this.memoryStore.clear();
+  }
+
   async get<T>(key: string): Promise<T | null> {
-    if (this.isRedisConnected && this.client) {
+    if (this.client?.status === 'ready') {
       try {
         const raw = await this.client.get(key);
         return raw ? (JSON.parse(raw) as T) : null;
@@ -78,7 +80,7 @@ export class RedisCacheService implements ICacheService {
   async set(key: string, value: any, ttlSeconds: number = 3600): Promise<boolean> {
     const serialized = JSON.stringify(value);
 
-    if (this.isRedisConnected && this.client) {
+    if (this.client?.status === 'ready') {
       try {
         await this.client.set(key, serialized, 'EX', ttlSeconds);
         return true;
@@ -93,7 +95,7 @@ export class RedisCacheService implements ICacheService {
   }
 
   async del(key: string): Promise<boolean> {
-    if (this.isRedisConnected && this.client) {
+    if (this.client?.status === 'ready') {
       try {
         await this.client.del(key);
       } catch {
@@ -108,7 +110,7 @@ export class RedisCacheService implements ICacheService {
   async delPattern(pattern: string): Promise<number> {
     let count = 0;
 
-    if (this.isRedisConnected && this.client) {
+    if (this.client?.status === 'ready') {
       try {
         const keys = await this.client.keys(pattern);
         if (keys.length > 0) {
@@ -132,7 +134,7 @@ export class RedisCacheService implements ICacheService {
   }
 
   async flush(): Promise<boolean> {
-    if (this.isRedisConnected && this.client) {
+    if (this.client?.status === 'ready') {
       try {
         await this.client.flushdb();
       } catch {
@@ -147,7 +149,7 @@ export class RedisCacheService implements ICacheService {
   async isHealthy(): Promise<CacheHealthStatus> {
     return {
       status: 'healthy',
-      type: this.isRedisConnected ? 'redis' : 'memory',
+      type: this.client?.status === 'ready' ? 'redis' : 'memory',
       keysCount: this.memoryStore.size,
     };
   }

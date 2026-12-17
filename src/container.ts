@@ -73,8 +73,8 @@ container.register(UploadService, { useClass: UploadService });
 container.register('IEmailService', { useClass: NodemailerService });
 container.register(NodemailerService, { useClass: NodemailerService });
 container.register(AnalyticsService, { useClass: AnalyticsService });
-container.register('ICacheService', { useClass: RedisCacheService });
-container.register(RedisCacheService, { useClass: RedisCacheService });
+container.registerSingleton(RedisCacheService);
+container.register('ICacheService', { useToken: RedisCacheService });
 container.register(InventoryService, { useClass: InventoryService });
 
 export { container };

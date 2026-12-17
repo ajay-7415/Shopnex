@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { container } from '../../../src/container';
+import { ICacheService } from '../../../src/application/interfaces/ICacheService';
 import { RedisCacheService } from '../../../src/infrastructure/cache/RedisCacheService';
 
 describe('RedisCacheService (Unit Tests)', () => {
@@ -6,6 +8,20 @@ describe('RedisCacheService (Unit Tests)', () => {
 
   beforeEach(() => {
     cacheService = new RedisCacheService();
+  });
+
+  afterEach(() => {
+    cacheService.dispose();
+  });
+
+  it('shares cache state across separate container resolutions', async () => {
+    const writer = container.resolve(RedisCacheService);
+    const reader = container.resolve<ICacheService>('ICacheService');
+
+    expect(reader).toBe(writer);
+    await writer.set('shared:cache-key', 'value', 60);
+    expect(await reader.get('shared:cache-key')).toBe('value');
+    await reader.del('shared:cache-key');
   });
 
   describe('get & set', () => {
