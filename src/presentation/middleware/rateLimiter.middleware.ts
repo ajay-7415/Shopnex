@@ -13,11 +13,7 @@ export const apiRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   handler: (_req, _res, next) => {
-    next(
-      new RateLimitError(
-        'Too many requests from this IP. Please try again later.',
-      ),
-    );
+    next(new RateLimitError('Too many requests from this IP. Please try again later.'));
   },
   skip: () => process.env.NODE_ENV === 'test', // Skip in automated tests
 });
