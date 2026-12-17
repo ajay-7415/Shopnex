@@ -215,22 +215,41 @@ describe('OrderService (Unit Tests)', () => {
       ).rejects.toThrow(NotFoundError);
     });
 
-    it.each([{ status: ProductStatus.DRAFT }, { isActive: false }])(
-      'rejects unavailable products before reserving stock (%j)',
-      async (availability) => {
-        mockProductRepo.findById.mockResolvedValue({ ...mockProduct, ...availability });
+    it.each([
+      { status: ProductStatus.DRAFT },
+      { status: ProductStatus.ARCHIVED },
+      { isActive: false },
+    ])('rejects unavailable products before reserving stock (%j)', async (availability) => {
+      mockProductRepo.findById.mockResolvedValue({ ...mockProduct, ...availability });
 
-        await expect(
-          orderService.createOrder(userId, {
-            shippingAddress: mockShippingAddress,
-            paymentMethod: 'stripe',
-            items: [{ productId: 'prod-1', quantity: 1 }],
-          }),
-        ).rejects.toThrow(NotFoundError);
-        expect(mockProductRepo.updateStock).not.toHaveBeenCalled();
-        expect(mockOrderRepo.create).not.toHaveBeenCalled();
-      },
-    );
+      await expect(
+        orderService.createOrder(userId, {
+          shippingAddress: mockShippingAddress,
+          paymentMethod: 'stripe',
+          items: [{ productId: 'prod-1', quantity: 1 }],
+        }),
+      ).rejects.toThrow(NotFoundError);
+      expect(mockProductRepo.updateStock).not.toHaveBeenCalled();
+      expect(mockOrderRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a product sold out by another checkout as a validation error', async () => {
+      mockProductRepo.findById.mockResolvedValue({
+        ...mockProduct,
+        status: ProductStatus.OUT_OF_STOCK,
+        stock: 0,
+      });
+
+      await expect(
+        orderService.createOrder(userId, {
+          shippingAddress: mockShippingAddress,
+          paymentMethod: 'cod',
+          items: [{ productId: mockProduct.id, quantity: 1 }],
+        }),
+      ).rejects.toThrow(ValidationError);
+      expect(mockProductRepo.updateStock).not.toHaveBeenCalled();
+      expect(mockOrderRepo.create).not.toHaveBeenCalled();
+    });
 
     it('rejects a fractional quantity already stored in a cart', async () => {
       mockCartRepo.findByUserId.mockResolvedValue({

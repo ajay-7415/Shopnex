@@ -10,7 +10,7 @@ import { ICouponRepository } from '../interfaces/ICouponRepository';
 import { IOrder, IOrderItem } from '../../domain/entities/Order';
 import { OrderStatus } from '../../domain/enums/OrderStatus';
 import { PaymentStatus } from '../../domain/enums/PaymentStatus';
-import { ProductStatus } from '../../domain/enums/ProductStatus';
+import { ProductStatus, STOREFRONT_PRODUCT_STATUSES } from '../../domain/enums/ProductStatus';
 import {
   CreateOrderDto,
   UpdateOrderStatusDto,
@@ -54,8 +54,15 @@ export class OrderService {
           throw new ValidationError('Order item quantity must be a positive integer');
         }
         const product = await this.productRepository.findById(item.productId);
-        if (!product || !product.isActive || product.status !== ProductStatus.PUBLISHED) {
+        if (
+          !product ||
+          !product.isActive ||
+          !STOREFRONT_PRODUCT_STATUSES.includes(product.status)
+        ) {
           throw new NotFoundError(`Product '${item.productId}' not found`);
+        }
+        if (product.status === ProductStatus.OUT_OF_STOCK) {
+          throw new ValidationError(`Product '${product.name}' is out of stock`);
         }
         if (product.categoryId) categoryIds.add(product.categoryId);
         const variant = product.variants?.find(

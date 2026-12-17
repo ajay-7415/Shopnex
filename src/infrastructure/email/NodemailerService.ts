@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { injectable } from 'tsyringe';
 import { env } from '../../config/env';
 import {
@@ -16,7 +16,7 @@ import { logger } from '../../shared/logger/Logger';
 
 @injectable()
 export class NodemailerService implements IEmailService {
-  private transporter: nodemailer.Transporter;
+  private transporter: Transporter;
   private readonly fromAddress: string;
 
   constructor() {
