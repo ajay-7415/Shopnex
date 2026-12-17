@@ -215,6 +215,38 @@ describe('OrderService (Unit Tests)', () => {
       ).rejects.toThrow(NotFoundError);
     });
 
+    it.each([{ status: ProductStatus.DRAFT }, { isActive: false }])(
+      'rejects unavailable products before reserving stock (%j)',
+      async (availability) => {
+        mockProductRepo.findById.mockResolvedValue({ ...mockProduct, ...availability });
+
+        await expect(
+          orderService.createOrder(userId, {
+            shippingAddress: mockShippingAddress,
+            paymentMethod: 'stripe',
+            items: [{ productId: 'prod-1', quantity: 1 }],
+          }),
+        ).rejects.toThrow(NotFoundError);
+        expect(mockProductRepo.updateStock).not.toHaveBeenCalled();
+        expect(mockOrderRepo.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rejects a fractional quantity already stored in a cart', async () => {
+      mockCartRepo.findByUserId.mockResolvedValue({
+        ...mockCart,
+        items: [{ ...mockCart.items[0], quantity: 0.5 }],
+      });
+
+      await expect(
+        orderService.createOrder(userId, {
+          shippingAddress: mockShippingAddress,
+          paymentMethod: 'stripe',
+        }),
+      ).rejects.toThrow(ValidationError);
+      expect(mockProductRepo.updateStock).not.toHaveBeenCalled();
+    });
+
     it('should throw ValidationError if insufficient stock', async () => {
       mockProductRepo.findById.mockResolvedValue({ ...mockProduct, stock: 1 });
 
