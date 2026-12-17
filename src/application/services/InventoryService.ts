@@ -79,7 +79,12 @@ export class InventoryService {
 
   async updateStock(productId: string, dto: UpdateInventoryStockDto): Promise<InventoryItemDto> {
     const { stock, lowStockThreshold } = dto;
-    const updated = await this.productRepository.update(productId, { stock, lowStockThreshold });
+    const updated = await this.productRepository.updateStock(
+      productId,
+      stock,
+      undefined,
+      lowStockThreshold,
+    );
     if (!updated) throw new NotFoundError('Product');
     return this.mapToInventoryItem(updated);
   }

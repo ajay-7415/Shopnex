@@ -211,34 +211,76 @@ export class ProductRepository implements IProductRepository {
     return !!res;
   }
 
-  async updateStock(id: string, newStock: number, variantId?: string): Promise<IProduct | null> {
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+  async updateStock(
+    id: string,
+    newStock: number,
+    variantId?: string,
+    lowStockThreshold?: number,
+  ): Promise<IProduct | null> {
+    if (
+      !mongoose.Types.ObjectId.isValid(id) ||
+      (variantId !== undefined && !mongoose.Types.ObjectId.isValid(variantId))
+    ) {
       return null;
     }
 
-    if (variantId && mongoose.Types.ObjectId.isValid(variantId)) {
-      const doc = await ProductModel.findOneAndUpdate(
-        { _id: id, 'variants._id': new mongoose.Types.ObjectId(variantId) },
-        { $set: { 'variants.$.stock': newStock } },
-        { new: true },
-      );
-      if (doc) {
-        // Recalculate total stock
-        const totalStock = doc.variants.reduce((sum, v) => sum + v.stock, 0);
-        doc.stock = totalStock;
-        doc.status = totalStock > 0 ? ProductStatus.PUBLISHED : ProductStatus.OUT_OF_STOCK;
-        await doc.save();
-        return this.toEntity(doc);
-      }
-      return null;
+    const variantObjectId = variantId ? new mongoose.Types.ObjectId(variantId) : undefined;
+    const filter = {
+      _id: new mongoose.Types.ObjectId(id),
+      ...(variantObjectId && { 'variants._id': variantObjectId }),
+    };
+    const update: mongoose.PipelineStage[] = [];
+
+    if (variantObjectId) {
+      update.push({
+        $set: {
+          variants: {
+            $map: {
+              input: '$variants',
+              as: 'variant',
+              in: {
+                $cond: [
+                  { $eq: ['$$variant._id', variantObjectId] },
+                  { $mergeObjects: ['$$variant', { stock: newStock }] },
+                  '$$variant',
+                ],
+              },
+            },
+          },
+        },
+      });
     }
 
-    const status = newStock > 0 ? ProductStatus.PUBLISHED : ProductStatus.OUT_OF_STOCK;
-    const updated = await ProductModel.findByIdAndUpdate(
-      id,
-      { $set: { stock: newStock, status } },
-      { new: true },
+    update.push(
+      {
+        $set: {
+          stock: variantObjectId ? { $sum: '$variants.stock' } : newStock,
+          ...(lowStockThreshold !== undefined && { lowStockThreshold }),
+        },
+      },
+      {
+        $set: {
+          status: {
+            $cond: [
+              { $in: ['$status', [ProductStatus.PUBLISHED, ProductStatus.OUT_OF_STOCK]] },
+              {
+                $cond: [
+                  { $gt: ['$stock', 0] },
+                  ProductStatus.PUBLISHED,
+                  ProductStatus.OUT_OF_STOCK,
+                ],
+              },
+              '$status',
+            ],
+          },
+        },
+      },
     );
+
+    const updated = await ProductModel.findOneAndUpdate(filter, update, {
+      new: true,
+      updatePipeline: true,
+    });
     return updated ? this.toEntity(updated) : null;
   }
 

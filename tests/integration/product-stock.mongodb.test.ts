@@ -1,0 +1,77 @@
+import { randomUUID } from 'node:crypto';
+import mongoose from 'mongoose';
+import { ProductStatus } from '../../src/domain/enums/ProductStatus';
+import { ProductRepository } from '../../src/infrastructure/database/repositories/ProductRepository';
+
+const mongoUri = process.env.SHOPNEX_TEST_MONGODB_URI;
+const describeWithMongo = mongoUri ? describe : describe.skip;
+
+describeWithMongo('Product stock in MongoDB', () => {
+  const repository = new ProductRepository();
+
+  beforeAll(async () => {
+    await mongoose.connect(mongoUri!, {
+      dbName: `shopnex_stock_test_${randomUUID().replace(/-/g, '')}`,
+      serverSelectionTimeoutMS: 5_000,
+    });
+  });
+
+  afterAll(async () => {
+    try {
+      if (mongoose.connection.readyState === 1) await mongoose.connection.dropDatabase();
+    } finally {
+      await mongoose.disconnect();
+    }
+  });
+
+  it('updates variant and total stock together under concurrent writes', async () => {
+    const product = await repository.create({
+      name: 'Stock test product',
+      slug: 'stock-test-product',
+      sku: 'STOCK-TEST',
+      price: 10,
+      stock: 8,
+      status: ProductStatus.PUBLISHED,
+      variants: [
+        { name: 'Blue', sku: 'STOCK-BLUE', price: 10, stock: 4 },
+        { name: 'Red', sku: 'STOCK-RED', price: 10, stock: 4 },
+      ],
+    });
+
+    await expect(repository.updateStock(product.id, 50, 'invalid')).resolves.toBeNull();
+    await expect(repository.findById(product.id)).resolves.toMatchObject({ stock: 8 });
+
+    const [blue, red] = product.variants;
+    expect(blue.id).toBeDefined();
+    expect(red.id).toBeDefined();
+    await Promise.all([
+      repository.updateStock(product.id, 2, blue.id),
+      repository.updateStock(product.id, 3, red.id),
+    ]);
+
+    await expect(repository.findById(product.id)).resolves.toMatchObject({
+      stock: 5,
+      status: ProductStatus.PUBLISHED,
+      variants: [{ stock: 2 }, { stock: 3 }],
+    });
+  });
+
+  it.each([ProductStatus.DRAFT, ProductStatus.ARCHIVED])(
+    'preserves %s when stock changes',
+    async (status) => {
+      const product = await repository.create({
+        name: status,
+        slug: status.toLowerCase(),
+        sku: status,
+        price: 10,
+        status,
+      });
+
+      await expect(repository.updateStock(product.id, 6, undefined, 2)).resolves.toMatchObject({
+        stock: 6,
+        lowStockThreshold: 2,
+        status,
+      });
+    },
+  );
+});

@@ -10,7 +10,12 @@ export interface IProductRepository {
   findFeatured(limit?: number): Promise<IProduct[]>;
   update(id: string, data: Partial<IProduct>): Promise<IProduct | null>;
   delete(id: string): Promise<boolean>;
-  updateStock(id: string, newStock: number, variantId?: string): Promise<IProduct | null>;
+  updateStock(
+    id: string,
+    newStock: number,
+    variantId?: string,
+    lowStockThreshold?: number,
+  ): Promise<IProduct | null>;
   existsBySlug(slug: string, excludeId?: string): Promise<boolean>;
   existsBySku(sku: string, excludeId?: string): Promise<boolean>;
 }

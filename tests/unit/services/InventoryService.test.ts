@@ -57,12 +57,17 @@ describe('InventoryService (Unit Tests)', () => {
         const found = sampleProducts.find((p) => p.sku === sku);
         return Promise.resolve(found || null);
       }),
-      update: jest.fn((id: string, data: any) => {
-        const prod = sampleProducts.find((p) => p.id === id);
-        if (!prod) return Promise.resolve(null);
-        const { stock, lowStockThreshold = prod.lowStockThreshold } = data;
-        return Promise.resolve({ ...prod, stock, lowStockThreshold });
-      }),
+      updateStock: jest.fn(
+        (id: string, stock: number, _variantId?: string, lowStockThreshold?: number) => {
+          const prod = sampleProducts.find((p) => p.id === id);
+          if (!prod) return Promise.resolve(null);
+          return Promise.resolve({
+            ...prod,
+            stock,
+            lowStockThreshold: lowStockThreshold ?? prod.lowStockThreshold,
+          });
+        },
+      ),
     };
 
     inventoryService = new InventoryService(mockProductRepository);
@@ -111,10 +116,7 @@ describe('InventoryService (Unit Tests)', () => {
         lowStockThreshold: 10,
       });
 
-      expect(mockProductRepository.update).toHaveBeenCalledWith('prod-1', {
-        stock: 50,
-        lowStockThreshold: 10,
-      });
+      expect(mockProductRepository.updateStock).toHaveBeenCalledWith('prod-1', 50, undefined, 10);
       expect(updated.stock).toBe(50);
       expect(updated.stockStatus).toBe('in_stock');
     });
@@ -142,7 +144,7 @@ describe('InventoryService (Unit Tests)', () => {
     });
 
     it('counts a product that disappears before the update as an error', async () => {
-      mockProductRepository.update.mockResolvedValueOnce(null);
+      mockProductRepository.updateStock.mockResolvedValueOnce(null);
 
       await expect(
         inventoryService.bulkUpdateStock({ items: [{ sku: 'MK-002', stock: 15 }] }),

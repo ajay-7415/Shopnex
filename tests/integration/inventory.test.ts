@@ -120,7 +120,7 @@ describe('Inventory Endpoints (Integration Tests)', () => {
 
     it('should return 200 and updated item when stock is valid', async () => {
       mockProductRepo.findById.mockResolvedValue(sampleProduct);
-      mockProductRepo.update.mockResolvedValue({ ...sampleProduct, stock: 45 });
+      mockProductRepo.updateStock.mockResolvedValue({ ...sampleProduct, stock: 45 });
 
       const res = await request(app)
         .patch('/api/v1/inventory/507f1f77bcf86cd799439001')
@@ -145,7 +145,7 @@ describe('Inventory Endpoints (Integration Tests)', () => {
 
     it('should return 200 with update metrics for valid items', async () => {
       mockProductRepo.findBySku.mockResolvedValue(sampleProduct);
-      mockProductRepo.update.mockResolvedValue({ ...sampleProduct, stock: 100 });
+      mockProductRepo.updateStock.mockResolvedValue({ ...sampleProduct, stock: 100 });
 
       const res = await request(app)
         .post('/api/v1/inventory/bulk-update')
