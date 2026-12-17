@@ -9,6 +9,7 @@ import { errorHandler } from './shared/errors';
 import { requestBodyErrorHandler } from './shared/errors/errorHandler';
 import { requestIdMiddleware } from './presentation/middleware/requestId.middleware';
 import { sanitizeMiddleware } from './presentation/middleware/sanitize.middleware';
+import { apiRateLimiter } from './presentation/middleware/rateLimiter.middleware';
 import { healthRouter } from './presentation/routes/health.routes';
 import { v1Router, v1Routes } from './presentation/routes/v1';
 import { logger } from './shared/logger/Logger';
@@ -107,7 +108,7 @@ export function createApp(): express.Application {
   // ─── 5. Routes & Documentation ───────────────────────────────────────────
   setupSwagger(app, v1Routes);
   app.use(healthRouter);
-  app.use(CONSTANTS.API_PREFIX, v1Router);
+  app.use(CONSTANTS.API_PREFIX, apiRateLimiter, v1Router);
 
   // ─── 6. 404 handler ────────────────────────────────────────────────────────
   app.use((_req, res) => {
