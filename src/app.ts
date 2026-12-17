@@ -20,6 +20,12 @@ import { logger } from './shared/logger/Logger';
 export function createApp(): express.Application {
   const app = express();
 
+  // Behind a load balancer or reverse proxy, trust the first proxy hop so
+  // req.ip and rate limiting key on the real client IP.
+  if (env.TRUST_PROXY) {
+    app.set('trust proxy', 1);
+  }
+
   // ─── 1. Request tracking (must be first for correlation ID) ────────────────
   app.use(requestIdMiddleware);
 
