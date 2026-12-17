@@ -1,7 +1,26 @@
 import { Request, Response, NextFunction } from 'express';
-import { AppError, ValidationError } from './AppError';
+import { AppError, ConflictError, ValidationError } from './AppError';
 import { logger } from '../logger/Logger';
 import { env } from '../../config/env';
+
+type DatabaseError = Error & { code?: number; name?: string };
+
+/**
+ * Translates common MongoDB/Mongoose errors into operational AppErrors so
+ * clients receive 4xx responses instead of a generic 500.
+ */
+export function normalizeDatabaseError(error: DatabaseError): Error {
+  if (error.code === 11000) {
+    return new ConflictError('A resource with these values already exists');
+  }
+  if (error.name === 'CastError') {
+    return new ValidationError('Invalid identifier provided');
+  }
+  if (error.name === 'ValidationError' && !(error instanceof ValidationError)) {
+    return new ValidationError('Invalid data provided');
+  }
+  return error;
+}
 
 const bodyErrors = new Map([
   [400, { message: 'Invalid request body', code: 'INVALID_REQUEST_BODY' }],
@@ -31,6 +50,7 @@ export function requestBodyErrorHandler(
  * Never exposes stack traces or internal errors to the client.
  */
 export function errorHandler(error: Error, req: Request, res: Response, _next: NextFunction): void {
+  error = normalizeDatabaseError(error);
   const requestId = req.headers['x-request-id'] as string | undefined;
 
   // Log the error with context
