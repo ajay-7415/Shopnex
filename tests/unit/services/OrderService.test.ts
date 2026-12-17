@@ -410,7 +410,7 @@ describe('OrderService (Unit Tests)', () => {
     });
 
     it('should update order status to SHIPPED with tracking number', async () => {
-      mockOrderRepo.findById.mockResolvedValue({ ...mockOrder });
+      mockOrderRepo.findById.mockResolvedValue({ ...mockOrder, paymentStatus: PaymentStatus.PAID });
 
       const result = await orderService.updateOrderStatusAdmin('order-1', {
         status: OrderStatus.SHIPPED,
@@ -418,6 +418,18 @@ describe('OrderService (Unit Tests)', () => {
       });
 
       expect(result.orderStatus).toBe(OrderStatus.SHIPPED);
+    });
+
+    it('rejects shipment for an unpaid online order', async () => {
+      mockOrderRepo.findById.mockResolvedValue({
+        ...mockOrder,
+        paymentStatus: PaymentStatus.PENDING,
+      });
+
+      await expect(
+        orderService.updateOrderStatusAdmin(mockOrder.id, { status: OrderStatus.SHIPPED }),
+      ).rejects.toThrow('Confirm online payment before shipping');
+      expect(mockOrderRepo.update).not.toHaveBeenCalled();
     });
 
     it('should reject status change if order is already DELIVERED', async () => {

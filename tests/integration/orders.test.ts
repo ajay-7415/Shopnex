@@ -336,7 +336,7 @@ describe('Order Endpoints (Integration Tests)', () => {
     });
 
     it('should allow admin to update order status to SHIPPED', async () => {
-      mockOrderRepo.findById.mockResolvedValue({ ...mockOrder });
+      mockOrderRepo.findById.mockResolvedValue({ ...mockOrder, paymentStatus: PaymentStatus.PAID });
 
       const res = await request(app)
         .patch(`/api/v1/orders/${mockOrder.id}/status`)

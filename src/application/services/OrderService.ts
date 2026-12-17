@@ -270,6 +270,14 @@ export class OrderService {
         updatePayload.trackingNumber = dto.trackingNumber;
       }
 
+      if (
+        dto.status === OrderStatus.SHIPPED &&
+        order.paymentMethod !== PaymentMethod.CASH_ON_DELIVERY &&
+        order.paymentStatus !== PaymentStatus.PAID
+      ) {
+        throw new ValidationError('Confirm online payment before shipping');
+      }
+
       if (dto.status === OrderStatus.DELIVERED) {
         if (order.paymentMethod === PaymentMethod.CASH_ON_DELIVERY) {
           if (order.orderStatus !== OrderStatus.SHIPPED) {
