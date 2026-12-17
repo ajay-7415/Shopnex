@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../../src/app';
 import express from 'express';
+import mongoose from 'mongoose';
 
 describe('Health Check Endpoints', () => {
   let app: express.Application;
@@ -26,19 +27,35 @@ describe('Health Check Endpoints', () => {
   });
 
   describe('GET /ready', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(mongoose.connection, 'readyState');
+    });
+
     it('should return 200 with ready status and subsystem diagnostics', async () => {
+      Object.defineProperty(mongoose.connection, 'readyState', {
+        configurable: true,
+        value: 1,
+      });
       const response = await request(app).get('/ready');
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(response.body.data.status).toBe('ready');
       expect(response.body.data.checks).toBeDefined();
-      expect(response.body.data.checks.database).toBeDefined();
+      expect(response.body.data.checks.database).toBe('connected');
       expect(response.body.data.checks.cache).toBeDefined();
       expect(response.body.data.memory).toBeDefined();
       expect(response.body.data.memory.heapUsed).toBeDefined();
       expect(response.body.data.memory.heapTotal).toBeDefined();
       expect(response.body.message).toContain('ready');
+    });
+
+    it('returns 503 while MongoDB is disconnected', async () => {
+      const response = await request(app).get('/ready').expect(503);
+
+      expect(response.body.success).toBe(false);
+      expect(response.body.data.status).toBe('degraded');
+      expect(response.body.data.checks.database).toBe('disconnected');
     });
   });
 

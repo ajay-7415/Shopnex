@@ -56,7 +56,7 @@ healthRouter.get('/ready', async (_req: Request, res: Response) => {
 
   const dbState = mongoose.connection.readyState;
   const dbStatus = dbState === 1 ? 'connected' : dbState === 2 ? 'connecting' : 'disconnected';
-  const isReady = dbState === 1 || process.env.NODE_ENV === 'test';
+  const isReady = dbState === 1;
 
   const memory = process.memoryUsage();
 
