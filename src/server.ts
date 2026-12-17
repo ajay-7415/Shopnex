@@ -1,72 +1,84 @@
 import 'reflect-metadata';
-import { createApp } from './app';
-import { env, connectDatabase } from './config';
-import { logger } from './shared/logger/Logger';
+import { once } from 'node:events';
 
-/**
- * Server entry point.
- * Connects to MongoDB, starts Express, and handles graceful shutdown.
- */
 async function bootstrap(): Promise<void> {
+  const { env } = await import('./config/env');
+  const { logger } = await import('./shared/logger/Logger');
+  const { connectDatabase, disconnectDatabase } = await import('./config/database');
+  const { container } = await import('./container');
+  const { createApp } = await import('./app');
+
+  const closeDependencies = async () => {
+    try {
+      await container.dispose();
+    } finally {
+      await disconnectDatabase();
+    }
+  };
+
   try {
-    // Connect to MongoDB
     await connectDatabase();
+    const server = createApp().listen(env.PORT, env.HOST);
+    await once(server, 'listening');
 
-    // Create Express app
-    const app = createApp();
+    logger.info(
+      { port: env.PORT, host: env.HOST, env: env.NODE_ENV },
+      `${env.APP_NAME} running at http://${env.HOST}:${env.PORT}`,
+    );
+    logger.info(`API docs: http://${env.HOST}:${env.PORT}/api/docs`);
+    logger.info(`Health check: http://${env.HOST}:${env.PORT}/health`);
 
-    // Start HTTP server
-    const server = app.listen(env.PORT, env.HOST, () => {
-      logger.info(
-        {
-          port: env.PORT,
-          host: env.HOST,
-          env: env.NODE_ENV,
-        },
-        `🚀 ${env.APP_NAME} running at http://${env.HOST}:${env.PORT}`,
-      );
-      logger.info(`📚 API docs: http://${env.HOST}:${env.PORT}/api/docs`);
-      logger.info(`❤️  Health check: http://${env.HOST}:${env.PORT}/health`);
-    });
+    let shuttingDown = false;
+    const shutdown = async (signal: NodeJS.Signals) => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      logger.info({ signal }, 'Starting graceful shutdown');
 
-    // ─── Graceful shutdown ─────────────────────────────────────────────────
-    const shutdown = async (signal: string) => {
-      logger.info(`${signal} received. Starting graceful shutdown...`);
-
-      server.close(async () => {
-        logger.info('HTTP server closed');
-
-        // Close database connection
-        const { disconnectDatabase } = await import('./config/database');
-        await disconnectDatabase();
-
-        logger.info('All connections closed. Exiting.');
-        process.exit(0);
-      });
-
-      // Force shutdown after 10 seconds
-      setTimeout(() => {
-        logger.error('Forced shutdown after timeout');
+      const timeout = setTimeout(() => {
+        logger.fatal('Forced shutdown after timeout');
         process.exit(1);
-      }, 10000);
+      }, 10_000);
+
+      try {
+        await new Promise<void>((resolve, reject) => {
+          server.close((error) => {
+            if (error) reject(error);
+            else resolve();
+          });
+        });
+      } catch (error) {
+        logger.error({ err: error }, 'Failed to close HTTP server');
+        process.exitCode = 1;
+      } finally {
+        try {
+          await closeDependencies();
+        } catch (error) {
+          logger.error({ err: error }, 'Failed to close dependencies');
+          process.exitCode = 1;
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
     };
 
-    process.on('SIGTERM', () => shutdown('SIGTERM'));
-    process.on('SIGINT', () => shutdown('SIGINT'));
-
-    // Handle unhandled rejections and uncaught exceptions
+    process.on('SIGTERM', () => void shutdown('SIGTERM'));
+    process.on('SIGINT', () => void shutdown('SIGINT'));
     process.on('unhandledRejection', (reason) => {
-      logger.error({ reason }, 'Unhandled Rejection');
+      logger.error({ reason }, 'Unhandled rejection');
     });
-
     process.on('uncaughtException', (error) => {
-      logger.fatal({ error }, 'Uncaught Exception — shutting down');
+      logger.fatal({ err: error }, 'Uncaught exception');
       process.exit(1);
     });
   } catch (error) {
-    logger.fatal({ error }, 'Failed to start server');
-    process.exit(1);
+    process.exitCode = 1;
+    const message = error instanceof Error ? error.message : String(error);
+    logger.fatal({ reason: message }, 'Failed to start server');
+    await closeDependencies();
   }
 }
 
-bootstrap();
+void bootstrap().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});
