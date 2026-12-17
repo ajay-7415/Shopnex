@@ -13,7 +13,7 @@
 
 **ShopNex API** provides product, cart, order, inventory, and payment APIs for online stores. Built with **Node.js, Express, TypeScript, MongoDB (Mongoose), and Redis**, it implements strict Layered Clean Architecture, dependency injection via TSyringe, end-to-end Zod boundary validation, JWT access/refresh token rotation, role-based access control (RBAC), multi-tier Redis caching, automated email notifications, and Stripe payment lifecycle processing.
 
-The repository guarantees a zero-friction developer onboarding flow: **Clone → Install → Test → Build → Run in under 2 minutes**.
+The setup instructions below cover installing dependencies, running tests, and starting the API.
 
 ---
 
@@ -147,7 +147,7 @@ The API server will listen on `http://localhost:3000`. Interactive OpenAPI 3.0 d
 
 ## 🧪 Test
 
-The test suite is 100% self-contained, offline, and mock-isolated with zero requirements for live cloud credentials or external databases.
+Most tests run locally with mocks and need no cloud credentials. The MongoDB stock integration suite runs when `SHOPNEX_TEST_MONGODB_URI` points to a live test database.
 
 ```bash
 # Run the full automated test suite
@@ -159,6 +159,10 @@ npm run test:watch
 # Enforce automated coverage gate (70%+ threshold for statements, branches, functions, lines)
 npm run test:coverage
 ```
+
+In the December 17, 2026 coverage run, Jest executed **7,634 of the 8,218 source lines it measured (92.89%)**. The other 584 lines were unexercised. Branch coverage was **79.31%**, meaning that tests took 874 of the 1,102 measured branches. Coverage shows which code ran. A checkout test can execute the successful-payment path while leaving the payment-failure path untested.
+
+The run took about **9 minutes 4 seconds** on the local Windows machine. Two readiness tests failed because of a test fixture, and three MongoDB tests were skipped because the run had no live test database. See the [coverage snapshot and test details](docs/due-diligence/build-report.md#december-2026-coverage-snapshot).
 
 ### Code Style & Type Safety
 

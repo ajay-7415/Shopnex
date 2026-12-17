@@ -1,5 +1,26 @@
 # Build & Deploy Verification Report
 
+## December 2026 coverage snapshot
+
+The local Windows run on December 17, 2026 took **543.666 seconds** (about **9 minutes 4 seconds**). Jest reported **425 passing tests**, **two readiness failures** caused by a fixture that tried to mock a non-configurable Mongoose property, and **three skipped MongoDB tests**. The MongoDB suite requires a live test database configured with `SHOPNEX_TEST_MONGODB_URI`.
+
+| Metric | Exercised | Measured | Coverage |
+| --- | ---: | ---: | ---: |
+| Statements | 7,634 | 8,218 | 92.89% |
+| Branches | 874 | 1,102 | 79.31% |
+| Functions | 289 | 326 | 88.65% |
+| Lines | 7,634 | 8,218 | 92.89% |
+
+Line coverage counts the measured source lines executed by the tests. In this run, tests executed 7,634 lines and left 584 unexercised. Branch coverage counts the alternatives taken at decision points. For example, a test can exercise a successful checkout while leaving the payment-failure branch untested. These measurements describe the code the tests reached. Assertions determine which outcomes the tests verified.
+
+The snapshot used the following command with Jest's V8 coverage provider. The project sets a 70% global threshold for each of the four metrics.
+
+```bash
+npm run test:coverage -- --maxWorkers=2 --silent --forceExit=false --coverageReporters=text-summary
+```
+
+## September 2026 baseline
+
 **Repo:** shopnex-api (TypeScript / Express 5 REST API)
 **Commit verified:** `3eb0c71` (branch `main`, clean working tree)
 **Date:** 2026-09-01
