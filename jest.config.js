@@ -27,6 +27,9 @@ module.exports = {
     '^@shared/(.*)$': '<rootDir>/src/shared/$1',
   },
   setupFiles: ['<rootDir>/tests/setup.ts'],
+  // Run tests in a single in-process worker: spawning jest-worker child
+  // processes fails with EPERM on locked-down Windows machines.
+  maxWorkers: 1,
   verbose: true,
   forceExit: true,
   clearMocks: true,
