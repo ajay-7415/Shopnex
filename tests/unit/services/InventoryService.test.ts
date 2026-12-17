@@ -58,8 +58,10 @@ describe('InventoryService (Unit Tests)', () => {
         return Promise.resolve(found || null);
       }),
       update: jest.fn((id: string, data: any) => {
-        const prod = sampleProducts.find((p) => p.id === id) || { id, lowStockThreshold: 5 };
-        return Promise.resolve({ ...prod, ...data });
+        const prod = sampleProducts.find((p) => p.id === id);
+        if (!prod) return Promise.resolve(null);
+        const { stock, lowStockThreshold = prod.lowStockThreshold } = data;
+        return Promise.resolve({ ...prod, stock, lowStockThreshold });
       }),
     };
 
@@ -137,6 +139,17 @@ describe('InventoryService (Unit Tests)', () => {
       expect(result.updatedCount).toBe(2);
       expect(result.errors).toHaveLength(1);
       expect(result.errors[0].identifier).toBe('NON-EXISTENT');
+    });
+
+    it('counts a product that disappears before the update as an error', async () => {
+      mockProductRepository.update.mockResolvedValueOnce(null);
+
+      await expect(
+        inventoryService.bulkUpdateStock({ items: [{ sku: 'MK-002', stock: 15 }] }),
+      ).resolves.toEqual({
+        updatedCount: 0,
+        errors: [{ identifier: 'MK-002', message: 'Product not found' }],
+      });
     });
   });
 });

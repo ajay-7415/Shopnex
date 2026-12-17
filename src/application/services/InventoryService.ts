@@ -1,5 +1,6 @@
 import { injectable, inject } from 'tsyringe';
 import { IProductRepository } from '../interfaces/IProductRepository';
+import { IProduct } from '../../domain/entities/Product';
 import {
   InventoryItemDto,
   InventoryQueryDto,
@@ -8,6 +9,7 @@ import {
   BulkInventoryUpdateResultDto,
 } from '../dtos/inventory.dto';
 import { NotFoundError } from '../../shared/errors';
+import { logger } from '../../shared/logger/Logger';
 import { parsePagination, buildPaginationMeta } from '../../shared/utils/pagination';
 
 @injectable()
@@ -17,7 +19,7 @@ export class InventoryService {
     private readonly productRepository: IProductRepository,
   ) {}
 
-  private mapToInventoryItem(product: any): InventoryItemDto {
+  private mapToInventoryItem(product: IProduct): InventoryItemDto {
     const threshold = product.lowStockThreshold ?? 5;
     let stockStatus: 'in_stock' | 'low_stock' | 'out_of_stock' = 'in_stock';
 
@@ -41,9 +43,9 @@ export class InventoryService {
 
   async getInventory(query: InventoryQueryDto): Promise<{
     items: InventoryItemDto[];
-    meta: any;
+    meta: ReturnType<typeof buildPaginationMeta>;
   }> {
-    const { page, limit } = parsePagination(query as Record<string, unknown>);
+    const { page, limit } = parsePagination(query);
 
     const { products, total } = await this.productRepository.findAll({
       page,
@@ -76,17 +78,9 @@ export class InventoryService {
   }
 
   async updateStock(productId: string, dto: UpdateInventoryStockDto): Promise<InventoryItemDto> {
-    const existing = await this.productRepository.findById(productId);
-    if (!existing) {
-      throw new NotFoundError('Product');
-    }
-
-    const updatePayload: any = { stock: dto.stock };
-    if (dto.lowStockThreshold !== undefined) {
-      updatePayload.lowStockThreshold = dto.lowStockThreshold;
-    }
-
-    const updated = await this.productRepository.update(productId, updatePayload);
+    const { stock, lowStockThreshold } = dto;
+    const updated = await this.productRepository.update(productId, { stock, lowStockThreshold });
+    if (!updated) throw new NotFoundError('Product');
     return this.mapToInventoryItem(updated);
   }
 
@@ -95,34 +89,21 @@ export class InventoryService {
     const errors: Array<{ identifier: string; message: string }> = [];
 
     for (const item of dto.items) {
+      const identifier = item.productId || item.sku || 'unknown';
       try {
-        let product: any = null;
-
-        if (item.productId) {
-          product = await this.productRepository.findById(item.productId);
-        } else if (item.sku) {
-          product = await this.productRepository.findBySku(item.sku);
-        }
-
-        if (!product) {
-          errors.push({
-            identifier: item.productId || item.sku || 'unknown',
-            message: 'Product not found',
-          });
-          continue;
-        }
-
-        const updatePayload: any = { stock: item.stock };
-        if (item.lowStockThreshold !== undefined) {
-          updatePayload.lowStockThreshold = item.lowStockThreshold;
-        }
-
-        await this.productRepository.update(product.id, updatePayload);
+        const productId =
+          item.productId ||
+          (item.sku ? (await this.productRepository.findBySku(item.sku))?.id : undefined);
+        if (!productId) throw new NotFoundError('Product');
+        await this.updateStock(productId, item);
         updatedCount++;
-      } catch (err: any) {
+      } catch (error) {
+        if (!(error instanceof NotFoundError)) {
+          logger.error({ err: error, identifier }, 'Inventory update failed');
+        }
         errors.push({
-          identifier: item.productId || item.sku || 'unknown',
-          message: err.message || 'Update failed',
+          identifier,
+          message: error instanceof NotFoundError ? error.message : 'Update failed',
         });
       }
     }
