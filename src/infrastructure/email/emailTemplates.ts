@@ -1,5 +1,20 @@
 import { OrderEmailData } from '../../application/interfaces/IEmailService';
 
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+/**
+ * Escapes HTML special characters in user-controlled values before they are
+ * interpolated into transactional email templates.
+ */
+export const escapeHtml = (value: string | number): string =>
+  String(value).replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+
 const emailWrapper = (title: string, content: string) => `
 <!DOCTYPE html>
 <html>
@@ -40,7 +55,7 @@ export const renderWelcomeTemplate = (name: string): string => {
   return emailWrapper(
     'Welcome to Shopnex',
     `
-    <h2>Welcome aboard, ${name}!</h2>
+    <h2>Welcome aboard, ${escapeHtml(name)}!</h2>
     <p>We are delighted to have you join our marketplace community. You can now browse thousands of curated products, curate your wishlist, and enjoy seamless one-click checkouts.</p>
     <p><a href="https://shopnex.store" class="button">Explore Products</a></p>
     <p>If you have any questions, our support team is available 24/7.</p>
@@ -53,8 +68,8 @@ export const renderOrderConfirmationTemplate = (data: OrderEmailData): string =>
     .map(
       (item) => `
     <tr>
-      <td>${item.productName}</td>
-      <td style="text-align:center">${item.quantity}</td>
+      <td>${escapeHtml(item.productName)}</td>
+      <td style="text-align:center">${escapeHtml(item.quantity)}</td>
       <td style="text-align:right">$${item.unitPrice.toFixed(2)}</td>
       <td style="text-align:right">$${item.total.toFixed(2)}</td>
     </tr>
@@ -63,10 +78,10 @@ export const renderOrderConfirmationTemplate = (data: OrderEmailData): string =>
     .join('');
 
   return emailWrapper(
-    `Order Confirmation #${data.orderNumber}`,
+    `Order Confirmation #${escapeHtml(data.orderNumber)}`,
     `
-    <h2>Thank you for your order, ${data.customerName}!</h2>
-    <p>Your order <strong>#${data.orderNumber}</strong> has been confirmed and is being prepared for fulfillment.</p>
+    <h2>Thank you for your order, ${escapeHtml(data.customerName)}!</h2>
+    <p>Your order <strong>#${escapeHtml(data.orderNumber)}</strong> has been confirmed and is being prepared for fulfillment.</p>
     
     <table class="table">
       <thead>
@@ -109,9 +124,9 @@ export const renderOrderConfirmationTemplate = (data: OrderEmailData): string =>
     <div style="background:#f4f5f7;padding:16px;border-radius:6px;margin-top:16px;">
       <h4 style="margin:0 0 8px 0;">Shipping Address:</h4>
       <p style="margin:0;font-size:14px;color:#42526e;">
-        ${data.shippingAddress.street}<br/>
-        ${data.shippingAddress.city}, ${data.shippingAddress.state} ${data.shippingAddress.postalCode}<br/>
-        ${data.shippingAddress.country}
+        ${escapeHtml(data.shippingAddress.street)}<br/>
+        ${escapeHtml(data.shippingAddress.city)}, ${escapeHtml(data.shippingAddress.state)} ${escapeHtml(data.shippingAddress.postalCode)}<br/>
+        ${escapeHtml(data.shippingAddress.country)}
       </p>
     </div>
   `,
@@ -124,16 +139,16 @@ export const renderOrderStatusTemplate = (
   status: string,
 ): string => {
   return emailWrapper(
-    `Order #${orderNumber} Update`,
+    `Order #${escapeHtml(orderNumber)} Update`,
     `
     <h2>Order Status Updated</h2>
-    <p>Hello ${name},</p>
-    <p>The status of your order <strong>#${orderNumber}</strong> has changed to:</p>
+    <p>Hello ${escapeHtml(name)},</p>
+    <p>The status of your order <strong>#${escapeHtml(orderNumber)}</strong> has changed to:</p>
     <div style="padding:12px 20px;background:#e3fcef;color:#006644;font-size:16px;font-weight:700;display:inline-block;border-radius:4px;margin:12px 0;">
-      ${status.toUpperCase()}
+      ${escapeHtml(status.toUpperCase())}
     </div>
     <p>You can track real-time delivery status in your order dashboard.</p>
-    <p><a href="https://shopnex.store/orders/${orderNumber}" class="button">View Order</a></p>
+    <p><a href="https://shopnex.store/orders/${encodeURIComponent(orderNumber)}" class="button">View Order</a></p>
   `,
   );
 };
@@ -144,7 +159,7 @@ export const renderPasswordResetTemplate = (resetUrl: string): string => {
     `
     <h2>Reset Your Password</h2>
     <p>We received a request to reset the password for your Shopnex account. Click the button below to choose a new password:</p>
-    <p><a href="${resetUrl}" class="button">Reset Password</a></p>
+    <p><a href="${escapeHtml(resetUrl)}" class="button">Reset Password</a></p>
     <p style="font-size:13px;color:#6b778c;margin-top:20px;">If you did not make this request, you can safely ignore this email. This link will expire in 1 hour.</p>
   `,
   );
