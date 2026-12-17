@@ -4,7 +4,7 @@ import { injectable } from 'tsyringe';
 import { IProductRepository } from '../../../application/interfaces/IProductRepository';
 import { IProduct } from '../../../domain/entities/Product';
 import { ProductQueryDto } from '../../../application/dtos/product.dto';
-import { ProductStatus } from '../../../domain/enums/ProductStatus';
+import { ProductStatus, STOREFRONT_PRODUCT_STATUSES } from '../../../domain/enums/ProductStatus';
 import { ProductModel, IProductDocument } from '../models/ProductModel';
 
 @injectable()
@@ -86,11 +86,17 @@ export class ProductRepository implements IProductRepository {
   async findAll(query: ProductQueryDto): Promise<{ products: IProduct[]; total: number }> {
     const filter: Record<string, any> = {};
 
-    if (query.status) {
+    if (query.storefrontOnly) {
+      const statuses = query.status
+        ? STOREFRONT_PRODUCT_STATUSES.filter((status) => status === query.status)
+        : STOREFRONT_PRODUCT_STATUSES;
+      filter.status = { $in: statuses };
+      filter.isActive = true;
+    } else if (query.status) {
       filter.status = query.status;
     }
 
-    if (query.isActive !== undefined) {
+    if (!query.storefrontOnly && query.isActive !== undefined) {
       filter.isActive = query.isActive;
     }
 

@@ -64,6 +64,7 @@ export interface UpdateProductDto {
 }
 
 export interface ProductQueryDto {
+  storefrontOnly?: boolean;
   page?: number;
   limit?: number;
   search?: string;

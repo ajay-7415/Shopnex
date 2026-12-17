@@ -103,6 +103,7 @@ describe('Product Endpoints (Integration Tests)', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.data).toHaveLength(1);
       expect(res.body.meta.total).toBe(1);
+      expect(res.body.data[0]).not.toHaveProperty('costPrice');
     });
 
     it('GET /api/v1/products/featured should return featured products', async () => {
@@ -112,6 +113,7 @@ describe('Product Endpoints (Integration Tests)', () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data).toHaveLength(1);
+      expect(res.body.data[0]).not.toHaveProperty('costPrice');
     });
 
     it('GET /api/v1/products/:id should return product by ID', async () => {
@@ -121,6 +123,7 @@ describe('Product Endpoints (Integration Tests)', () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data.name).toBe('Mechanical Gaming Keyboard');
+      expect(res.body.data).not.toHaveProperty('costPrice');
     });
 
     it('GET /api/v1/products/slug/:slug should return product by slug', async () => {
@@ -130,6 +133,26 @@ describe('Product Endpoints (Integration Tests)', () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data.slug).toBe('mechanical-gaming-keyboard');
+      expect(res.body.data).not.toHaveProperty('costPrice');
+    });
+
+    it('keeps storefront filtering enabled for public search', async () => {
+      mockProductRepo.findAll.mockResolvedValue({ products: [], total: 0 });
+
+      const res = await request(app).get('/api/v1/products?isActive=false&status=DRAFT');
+
+      expect(res.status).toBe(200);
+      expect(mockProductRepo.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({ storefrontOnly: true, status: ProductStatus.DRAFT }),
+      );
+    });
+
+    it('keeps drafts and inactive products out of storefront details', async () => {
+      mockProductRepo.findById.mockResolvedValue({ ...mockProduct, status: ProductStatus.DRAFT });
+      mockProductRepo.findBySlug.mockResolvedValue({ ...mockProduct, isActive: false });
+
+      await request(app).get(`/api/v1/products/${mockProduct.id}`).expect(404);
+      await request(app).get(`/api/v1/products/slug/${mockProduct.slug}`).expect(404);
     });
   });
 

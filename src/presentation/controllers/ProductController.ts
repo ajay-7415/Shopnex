@@ -1,9 +1,25 @@
 import { Request, Response } from 'express';
 import { injectable, inject } from 'tsyringe';
 import { ProductService } from '../../application/services/ProductService';
+import { IProduct } from '../../domain/entities/Product';
+import { STOREFRONT_PRODUCT_STATUSES } from '../../domain/enums/ProductStatus';
+import { NotFoundError } from '../../shared/errors';
 import { productQuerySchema } from '../validators/product.validator';
 import { renderProductCsv } from './productCsv';
 import { sendSuccess, sendCreated, sendPaginatedSuccess } from '../../shared/utils/apiResponse';
+
+function toStorefrontProduct(product: IProduct): Omit<IProduct, 'costPrice'> {
+  const response = { ...product };
+  delete response.costPrice;
+  return response;
+}
+
+function requireStorefrontProduct(product: IProduct): Omit<IProduct, 'costPrice'> {
+  if (!product.isActive || !STOREFRONT_PRODUCT_STATUSES.includes(product.status)) {
+    throw new NotFoundError('Product');
+  }
+  return toStorefrontProduct(product);
+}
 
 @injectable()
 export class ProductController {
@@ -15,13 +31,17 @@ export class ProductController {
   };
 
   listProducts = async (req: Request, res: Response): Promise<void> => {
-    // If not admin, restrict to active & published products by default
-    const query = { ...req.query };
-    if (!req.user || req.user.role !== 'ADMIN') {
-      query.isActive = query.isActive !== undefined ? query.isActive : ('true' as any);
-    }
-    const result = await this.productService.listProducts(query as any);
-    sendPaginatedSuccess(res, result.products, result.meta, 'Products retrieved successfully');
+    const { query } = productQuerySchema.parse({ query: req.query });
+    const { products, meta } = await this.productService.listProducts({
+      ...query,
+      storefrontOnly: true,
+    });
+    sendPaginatedSuccess(
+      res,
+      products.map(toStorefrontProduct),
+      meta,
+      'Products retrieved successfully',
+    );
   };
 
   exportProducts = async (req: Request, res: Response): Promise<void> => {
@@ -41,17 +61,17 @@ export class ProductController {
   getFeatured = async (req: Request, res: Response): Promise<void> => {
     const limit = req.query.limit ? Number(req.query.limit) : 10;
     const products = await this.productService.getFeaturedProducts(limit);
-    sendSuccess(res, products, 'Featured products retrieved successfully');
+    sendSuccess(res, products.map(toStorefrontProduct), 'Featured products retrieved successfully');
   };
 
   getProductById = async (req: Request, res: Response): Promise<void> => {
     const product = await this.productService.getProductById(req.params.id as string);
-    sendSuccess(res, product, 'Product retrieved successfully');
+    sendSuccess(res, requireStorefrontProduct(product), 'Product retrieved successfully');
   };
 
   getProductBySlug = async (req: Request, res: Response): Promise<void> => {
     const product = await this.productService.getProductBySlug(req.params.slug as string);
-    sendSuccess(res, product, 'Product retrieved successfully');
+    sendSuccess(res, requireStorefrontProduct(product), 'Product retrieved successfully');
   };
 
   updateProduct = async (req: Request, res: Response): Promise<void> => {
