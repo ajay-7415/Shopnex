@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import * as os from 'node:os';
 import mongoose from 'mongoose';
 import { ProductStatus } from '../../src/domain/enums/ProductStatus';
 import { ProductRepository } from '../../src/infrastructure/database/repositories/ProductRepository';
@@ -13,6 +14,8 @@ describeWithMongo('Product stock in MongoDB', () => {
     await mongoose.connect(mongoUri!, {
       dbName: `shopnex_stock_test_${randomUUID().replace(/-/g, '')}`,
       serverSelectionTimeoutMS: 5_000,
+      // Supply the OS module directly so Jest's VM can build MongoDB handshake metadata.
+      runtimeAdapters: { os },
     });
   });
 
