@@ -20,7 +20,9 @@ const envSchema = z.object({
   MONGODB_URI: z.string().url().default('mongodb://localhost:27017/shopnex'),
 
   // JWT
-  JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
+  // HS256 needs at least 32 bytes of random key material. Generate one with
+  // `openssl rand -base64 48`.
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_ACCESS_EXPIRY: z.string().default('15m'),
   JWT_REFRESH_EXPIRY: z.string().default('7d'),
 
@@ -28,6 +30,11 @@ const envSchema = z.object({
   REDIS_HOST: z.string().default('localhost'),
   REDIS_PORT: z.coerce.number().default(6379),
   REDIS_PASSWORD: z.string().optional().default(''),
+  // Managed Redis endpoints require TLS; leave false for a local container.
+  REDIS_TLS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
 
   // Stripe
   STRIPE_SECRET_KEY: z.string().default(''),

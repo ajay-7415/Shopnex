@@ -6,9 +6,37 @@ import { env } from '../../config/env';
  * Outputs JSON in production, pretty-printed in development.
  * All log entries include timestamp, level, and service name.
  */
+/**
+ * Paths that must never reach log output, even if a whole request, user or
+ * payment object is logged by mistake.
+ */
+export const REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'headers.authorization',
+  'headers.cookie',
+  'res.headers["set-cookie"]',
+  'password',
+  '*.password',
+  '*.currentPassword',
+  '*.newPassword',
+  'token',
+  '*.token',
+  'accessToken',
+  '*.accessToken',
+  'refreshToken',
+  '*.refreshToken',
+  '*.passwordResetToken',
+  '*.emailVerificationToken',
+  '*.card',
+  '*.cvc',
+  '*.cardNumber',
+];
+
 export const logger = pino({
   name: env.APP_NAME,
   level: env.LOG_LEVEL,
+  redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
   timestamp: pino.stdTimeFunctions.isoTime,
   formatters: {
     level: (label) => ({ level: label }),

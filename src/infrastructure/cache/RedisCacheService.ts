@@ -17,6 +17,7 @@ export class RedisCacheService implements ICacheService {
     const host = process.env.REDIS_HOST;
     const port = parseInt(process.env.REDIS_PORT || '6379', 10);
     const password = process.env.REDIS_PASSWORD || undefined;
+    const useTls = process.env.REDIS_TLS === 'true';
 
     if (host && host !== 'localhost' && host !== '127.0.0.1') {
       try {
@@ -24,6 +25,7 @@ export class RedisCacheService implements ICacheService {
           host,
           port,
           password,
+          ...(useTls && { tls: { servername: host } }),
           lazyConnect: true,
           enableOfflineQueue: false,
           maxRetriesPerRequest: 1,

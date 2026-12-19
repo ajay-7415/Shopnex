@@ -7,6 +7,7 @@ import { env, setupSwagger } from './config';
 import { CONSTANTS } from './config/constants';
 import { errorHandler } from './shared/errors';
 import { requestBodyErrorHandler } from './shared/errors/errorHandler';
+import { buildCorsOptions } from './presentation/middleware/cors.middleware';
 import { requestIdMiddleware } from './presentation/middleware/requestId.middleware';
 import { sanitizeMiddleware } from './presentation/middleware/sanitize.middleware';
 import { apiRateLimiter } from './presentation/middleware/rateLimiter.middleware';
@@ -53,26 +54,7 @@ export function createApp(): express.Application {
     }),
   );
 
-  const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim());
-  if (env.FRONTEND_URL && !allowedOrigins.includes(env.FRONTEND_URL)) {
-    allowedOrigins.push(env.FRONTEND_URL);
-  }
-
-  app.use(
-    cors({
-      origin: (origin, callback) => {
-        // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
-        if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
-          callback(null, true);
-        } else {
-          callback(new Error('Origin not allowed by CORS policy'));
-        }
-      },
-      credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'Idempotency-Key'],
-    }),
-  );
+  app.use(cors(buildCorsOptions(env.CORS_ORIGIN, env.FRONTEND_URL)));
 
   // ─── 3. Body parsing & NoSQL sanitization ──────────────────────────────────
   app.use(

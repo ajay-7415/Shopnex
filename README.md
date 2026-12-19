@@ -184,7 +184,7 @@ npm run audit:deps
 
 ## 🐳 Docker & One-Command Local Setup
 
-Install Docker with Compose v2, copy `.env.example` to `.env`, and set `JWT_SECRET` to a unique random value of at least 16 characters. Start the local stack with:
+Install Docker with Compose v2, copy `.env.example` to `.env`, and set `JWT_SECRET` to a unique random value of at least 32 characters (for example `openssl rand -base64 48`). Start the local stack with:
 
 ```bash
 docker compose up --build
