@@ -220,6 +220,16 @@ Customers can look up their own order's shipping status, tracking number, and st
 
 Customers and admins can open a printable receipt for a paid order at `GET /api/v1/orders/:id/receipt`. The response is HTML and can be saved as PDF from the browser print dialog.
 
+## Signed-in devices
+
+Every sign-in creates a device session. Access and refresh tokens carry the session id, and each refresh token works once: refreshing swaps it for a new one. If an already-used refresh token comes back, it was copied, so every session of that account is signed out.
+
+- `GET /api/v1/auth/sessions` lists the account's devices (browser, IP, last used) and marks the current one.
+- `DELETE /api/v1/auth/sessions/:id` signs one device out. `POST /api/v1/auth/logout` signs out the current device; `POST /api/v1/auth/logout-all` signs out all of them.
+- Changing the password signs out every other device; a password reset signs out all of them.
+- Access tokens stay valid until they expire (`JWT_ACCESS_EXPIRY`, 15 minutes by default), so keep that window short.
+- Refresh tokens issued before this change are accepted once and moved onto a session, so nobody is signed out by the upgrade.
+
 ## Email verification
 
 New accounts get a confirmation link by email. The link holds a random token that is valid for 24 hours; only its SHA-256 hash is stored. The welcome email goes out once the address is confirmed.
@@ -310,7 +320,7 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 
 ### Core Routes:
 
-- **Authentication**: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `GET /api/v1/auth/me`, `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-verification`
+- **Authentication**: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `GET /api/v1/auth/me`, `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-verification`, `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/:id`, `POST /api/v1/auth/logout-all`
 - **Users**: `GET /api/v1/users`, `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id`, `DELETE /api/v1/users/:id`
 - **Products**: `GET /api/v1/products`, `POST /api/v1/products`, `GET /api/v1/products/:id`, `PATCH /api/v1/products/:id`, `DELETE /api/v1/products/:id`
 - **Categories**: `GET /api/v1/categories`, `POST /api/v1/categories`, `GET /api/v1/categories/:id`, `GET /api/v1/categories/tree`

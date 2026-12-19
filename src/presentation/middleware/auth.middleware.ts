@@ -23,6 +23,7 @@ export async function authenticate(
   const token = authHeader.split(' ')[1];
 
   let userId: string;
+  let sessionId: string | undefined;
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
     if (
@@ -35,6 +36,7 @@ export async function authenticate(
       return next(new AuthenticationError('Invalid access token'));
     }
     userId = decoded.id;
+    sessionId = typeof decoded.sid === 'string' ? decoded.sid : undefined;
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
       return next(new AuthenticationError('Access token has expired. Please refresh your token.'));
@@ -52,6 +54,7 @@ export async function authenticate(
     email: user.email,
     role: user.role,
     isEmailVerified: user.isEmailVerified === true,
+    ...(sessionId && { sessionId }),
   };
   next();
 }

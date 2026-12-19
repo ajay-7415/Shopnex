@@ -3,6 +3,9 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { AuthService } from '../../../src/application/services/AuthService';
+import { SessionService } from '../../../src/application/services/SessionService';
+import { EmailVerificationService } from '../../../src/application/services/EmailVerificationService';
+import { InMemorySessionRepository } from '../../../src/infrastructure/sessions/InMemorySessionRepository';
 import { IUserRepository } from '../../../src/application/interfaces/IUserRepository';
 import { UserRole } from '../../../src/domain/enums/UserRole';
 import {
@@ -20,6 +23,9 @@ describe('AuthService (Unit Tests)', () => {
   let passwordReset: jest.Mock;
   let welcome: jest.Mock;
   let verifyEmail: jest.Mock;
+  let sessionRepo: InMemorySessionRepository;
+  let sessions: SessionService;
+  let emailVerification: EmailVerificationService;
   let mockUserRepo: jest.Mocked<IUserRepository>;
 
   const mockUser: IUser = {
@@ -56,7 +62,10 @@ describe('AuthService (Unit Tests)', () => {
     passwordReset = jest.fn().mockResolvedValue(undefined);
     welcome = jest.fn().mockResolvedValue(undefined);
     verifyEmail = jest.fn().mockResolvedValue(undefined);
-    authService = new AuthService(mockUserRepo, { passwordReset, welcome, verifyEmail });
+    sessionRepo = new InMemorySessionRepository();
+    sessions = new SessionService(sessionRepo);
+    emailVerification = new EmailVerificationService(mockUserRepo, { welcome, verifyEmail });
+    authService = new AuthService(mockUserRepo, { passwordReset }, emailVerification, sessions);
   });
 
   describe('register', () => {
@@ -211,7 +220,9 @@ describe('AuthService (Unit Tests)', () => {
 
       expect(tokens.accessToken).toBeDefined();
       expect(tokens.refreshToken).toBeDefined();
-      expect(mockUserRepo.update).toHaveBeenCalled();
+      // A pre-session token is accepted once and the device moves onto a session.
+      expect(mockUserRepo.update).toHaveBeenCalledWith('user-123', { refreshToken: null });
+      expect((jwt.decode(tokens.refreshToken) as jwt.JwtPayload).sid).toEqual(expect.any(String));
     });
 
     it('should reject if refresh token is mismatched or invalid', async () => {
@@ -223,8 +234,122 @@ describe('AuthService (Unit Tests)', () => {
     });
   });
 
+  describe('device sessions', () => {
+    const decode = (token: string) => jwt.decode(token) as jwt.JwtPayload;
+
+    async function signIn(userAgent = 'Phone') {
+      const hashedPassword = await bcrypt.hash('Password123!', 4);
+      const activeUser = { ...mockUser, password: hashedPassword };
+      mockUserRepo.findByEmail.mockResolvedValue(activeUser);
+      mockUserRepo.findById.mockResolvedValue(activeUser);
+      const { tokens } = await authService.login(
+        { email: mockUser.email, password: 'Password123!' },
+        { userAgent, ip: '10.0.0.1' },
+      );
+      return tokens;
+    }
+
+    it('gives each sign-in its own session, carried in both tokens', async () => {
+      const phone = await signIn('Phone');
+      const laptop = await signIn('Laptop');
+
+      expect(decode(phone.accessToken).sid).toBe(decode(phone.refreshToken).sid);
+      expect(decode(phone.refreshToken).sid).not.toBe(decode(laptop.refreshToken).sid);
+      const listed = await sessions.list(mockUser.id, decode(phone.accessToken).sid);
+      expect(listed.map((s) => s.userAgent).sort()).toEqual(['Laptop', 'Phone']);
+      expect(listed.find((s) => s.current)?.userAgent).toBe('Phone');
+    });
+
+    it('rotates the refresh token, and the old one stops working', async () => {
+      const first = await signIn();
+      const second = await authService.refreshToken({ refreshToken: first.refreshToken });
+
+      expect(second.refreshToken).not.toBe(first.refreshToken);
+      expect(decode(second.refreshToken).sid).toBe(decode(first.refreshToken).sid);
+      await expect(
+        authService.refreshToken({ refreshToken: second.refreshToken }),
+      ).resolves.toBeDefined();
+    });
+
+    it('revokes every session when a used refresh token comes back', async () => {
+      const stolen = await signIn('Phone');
+      await signIn('Laptop');
+      await authService.refreshToken({ refreshToken: stolen.refreshToken });
+
+      await expect(authService.refreshToken({ refreshToken: stolen.refreshToken })).rejects.toThrow(
+        AuthenticationError,
+      );
+      expect(await sessions.list(mockUser.id)).toHaveLength(0);
+    });
+
+    it('signs out only the current device on logout', async () => {
+      const phone = await signIn('Phone');
+      await signIn('Laptop');
+
+      await authService.logout(mockUser.id, decode(phone.accessToken).sid);
+
+      const left = await sessions.list(mockUser.id);
+      expect(left.map((s) => s.userAgent)).toEqual(['Laptop']);
+      await expect(authService.refreshToken({ refreshToken: phone.refreshToken })).rejects.toThrow(
+        AuthenticationError,
+      );
+    });
+
+    it('signs out every device on logout-all', async () => {
+      await signIn('Phone');
+      await signIn('Laptop');
+      expect(await authService.logoutAll(mockUser.id)).toBe(2);
+      expect(await sessions.list(mockUser.id)).toHaveLength(0);
+    });
+
+    it('keeps the current device signed in after a password change', async () => {
+      const phone = await signIn('Phone');
+      await signIn('Laptop');
+      const currentHashed = await bcrypt.hash('OldPassword123!', 1);
+      mockUserRepo.findById.mockResolvedValue({ ...mockUser, password: currentHashed });
+
+      await authService.changePassword(
+        mockUser.id,
+        { currentPassword: 'OldPassword123!', newPassword: 'NewPassword123!' },
+        decode(phone.accessToken).sid,
+      );
+
+      expect((await sessions.list(mockUser.id)).map((s) => s.userAgent)).toEqual(['Phone']);
+    });
+
+    it('signs every device out after a password reset', async () => {
+      await signIn('Phone');
+      mockUserRepo.findByResetToken.mockResolvedValue(mockUser);
+      await authService.resetPassword({ token: 'x', password: 'NewPassword123!' });
+      expect(await sessions.list(mockUser.id)).toHaveLength(0);
+    });
+
+    it('lets a user sign out one of their own devices, but not someone else’s', async () => {
+      const phone = await signIn('Phone');
+      const sid = decode(phone.accessToken).sid;
+      await expect(sessions.revokeOwn('someone-else', sid)).rejects.toThrow('not found');
+      await sessions.revokeOwn(mockUser.id, sid);
+      expect(await sessions.list(mockUser.id)).toHaveLength(0);
+    });
+
+    it('rejects a refresh token for a deactivated account', async () => {
+      const tokens = await signIn();
+      mockUserRepo.findById.mockResolvedValue({ ...mockUser, isActive: false });
+      await expect(authService.refreshToken({ refreshToken: tokens.refreshToken })).rejects.toThrow(
+        /deactivated/,
+      );
+    });
+
+    it('refuses an access token used as a refresh token', async () => {
+      const tokens = await signIn();
+      await expect(authService.refreshToken({ refreshToken: tokens.accessToken })).rejects.toThrow(
+        AuthenticationError,
+      );
+    });
+  });
+
   describe('logout', () => {
-    it('should clear stored refresh token on logout', async () => {
+    it('signs out every device and clears the legacy token when no session is known', async () => {
       await authService.logout('user-123');
       expect(mockUserRepo.update).toHaveBeenCalledWith('user-123', { refreshToken: null });
     });
@@ -324,7 +449,7 @@ describe('AuthService (Unit Tests)', () => {
     it('marks the address verified, clears the token and queues the welcome email', async () => {
       mockUserRepo.findByEmailVerificationToken.mockResolvedValue(mockUser);
 
-      const result = await authService.verifyEmail({ token });
+      const result = await emailVerification.verify({ token });
 
       expect(mockUserRepo.findByEmailVerificationToken).toHaveBeenCalledWith(
         crypto.createHash('sha256').update(token).digest('hex'),
@@ -340,7 +465,7 @@ describe('AuthService (Unit Tests)', () => {
 
     it('rejects an unknown or expired link', async () => {
       mockUserRepo.findByEmailVerificationToken.mockResolvedValue(null);
-      await expect(authService.verifyEmail({ token })).rejects.toThrow(
+      await expect(emailVerification.verify({ token })).rejects.toThrow(
         'Email verification link is invalid or has expired',
       );
       expect(welcome).not.toHaveBeenCalled();
@@ -350,7 +475,7 @@ describe('AuthService (Unit Tests)', () => {
   describe('resendEmailVerification', () => {
     it('issues a new link for an unverified account', async () => {
       mockUserRepo.findById.mockResolvedValue({ ...mockUser, isEmailVerified: false });
-      await authService.resendEmailVerification(mockUser.id);
+      await emailVerification.resend(mockUser.id);
       expect(verifyEmail).toHaveBeenCalledWith(
         mockUser.id,
         expect.stringMatching(/^[a-f0-9]{64}$/),
@@ -359,7 +484,7 @@ describe('AuthService (Unit Tests)', () => {
 
     it('refuses when the address is already verified', async () => {
       mockUserRepo.findById.mockResolvedValue({ ...mockUser, isEmailVerified: true });
-      await expect(authService.resendEmailVerification(mockUser.id)).rejects.toThrow(
+      await expect(emailVerification.resend(mockUser.id)).rejects.toThrow(
         'Email address is already verified',
       );
       expect(verifyEmail).not.toHaveBeenCalled();
@@ -367,7 +492,7 @@ describe('AuthService (Unit Tests)', () => {
 
     it('fails for a missing user', async () => {
       mockUserRepo.findById.mockResolvedValue(null);
-      await expect(authService.resendEmailVerification('missing')).rejects.toThrow('not found');
+      await expect(emailVerification.resend('missing')).rejects.toThrow('not found');
     });
   });
 });

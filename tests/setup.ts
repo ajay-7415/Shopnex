@@ -7,6 +7,7 @@ import 'reflect-metadata';
 import { container } from '../src/container';
 import { UserRole } from '../src/domain/enums/UserRole';
 import { InMemoryJobStore } from '../src/infrastructure/jobs/InMemoryJobStore';
+import { InMemorySessionRepository } from '../src/infrastructure/sessions/InMemorySessionRepository';
 
 container.registerInstance('AccessUserRepository', {
   findById: async (id: string) => {
@@ -23,5 +24,6 @@ container.registerInstance('AccessUserRepository', {
 // Background jobs run against an in-memory queue in tests, so no suite needs MongoDB
 // just because a service queues an email.
 container.registerInstance('IJobStore', new InMemoryJobStore());
+container.registerInstance('ISessionRepository', new InMemorySessionRepository());
 
 jest.setTimeout(60000);

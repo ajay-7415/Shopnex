@@ -32,6 +32,9 @@ import { InventoryService } from './application/services/InventoryService';
 import { MongoJobStore } from './infrastructure/jobs/MongoJobStore';
 import { NotificationService } from './application/services/NotificationService';
 import { EmailJobHandlers } from './application/jobs/EmailJobHandlers';
+import { MongoSessionRepository } from './infrastructure/sessions/MongoSessionRepository';
+import { SessionService } from './application/services/SessionService';
+import { EmailVerificationService } from './application/services/EmailVerificationService';
 
 // ─── Register Repositories ───────────────────────────────────────────────────
 container.register('IUserRepository', { useClass: UserRepository });
@@ -60,6 +63,9 @@ container.register('AnalyticsRepository', { useClass: AnalyticsRepository });
 container.register('IStorageProvider', { useClass: CloudinaryProvider });
 container.register(CloudinaryProvider, { useClass: CloudinaryProvider });
 container.register(StripeProvider, { useClass: StripeProvider });
+container.register('ISessionRepository', { useClass: MongoSessionRepository });
+container.register(SessionService, { useClass: SessionService });
+container.register(EmailVerificationService, { useClass: EmailVerificationService });
 container.register(AuthService, { useClass: AuthService });
 container.register(UserService, { useClass: UserService });
 container.register(CategoryService, { useClass: CategoryService });

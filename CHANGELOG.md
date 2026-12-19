@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Device sessions with single-use refresh tokens: list and sign out devices, sign out everywhere, and automatic sign-out of all devices when a used refresh token is replayed. Password changes and resets revoke other sessions.
 - Email verification: sign-up sends a 24-hour confirmation link (only its hash is stored), with verify and resend endpoints. `REQUIRE_VERIFIED_EMAIL=true` blocks checkout for unconfirmed accounts.
 - Background job queue backed by MongoDB with retries, exponential backoff, dead jobs and admin endpoints (`/api/v1/jobs`). Welcome, order confirmation, order status and password reset emails are now queued in the same transaction as the change and sent by a worker.
 - Cash-on-delivery checkout, customer order tracking, and printable receipts for paid orders.

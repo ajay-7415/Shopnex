@@ -12,6 +12,8 @@ declare namespace Express {
       role: string;
       /** Set by `authenticate` from the stored account. */
       isEmailVerified?: boolean;
+      /** Device session the access token belongs to (absent on older tokens). */
+      sessionId?: string;
     };
   }
 }

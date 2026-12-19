@@ -12,6 +12,7 @@ import {
   resetPasswordSchema,
   changePasswordSchema,
   verifyEmailSchema,
+  sessionIdSchema,
 } from '../../validators/auth.validator';
 import { asyncHandler } from '../../../shared/utils';
 
@@ -88,6 +89,25 @@ authRouter.post(
   authenticate,
   accountRateLimiter,
   asyncHandler((req, res) => getController().resendEmailVerification(req, res)),
+);
+
+authRouter.post(
+  '/logout-all',
+  authenticate,
+  asyncHandler((req, res) => getController().logoutAll(req, res)),
+);
+
+authRouter.get(
+  '/sessions',
+  authenticate,
+  asyncHandler((req, res) => getController().listSessions(req, res)),
+);
+
+authRouter.delete(
+  '/sessions/:id',
+  authenticate,
+  validate(sessionIdSchema),
+  asyncHandler((req, res) => getController().revokeSession(req, res)),
 );
 
 export { authRouter };

@@ -1,6 +1,6 @@
 import { injectable, inject } from 'tsyringe';
-import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { IUserRepository } from '../interfaces/IUserRepository';
 import {
@@ -10,7 +10,6 @@ import {
   ForgotPasswordDTO,
   ResetPasswordDTO,
   ChangePasswordDTO,
-  VerifyEmailDTO,
   AuthResponse,
   AuthTokens,
 } from '../dtos/auth.dto';
@@ -24,65 +23,24 @@ import { env } from '../../config/env';
 import { IUser } from '../../domain/entities/User';
 import { UserRole } from '../../domain/enums/UserRole';
 import { NotificationService } from './NotificationService';
+import { SessionService } from './SessionService';
+import { EmailVerificationService } from './EmailVerificationService';
+import { SessionContext } from '../../domain/entities/Session';
 
 @injectable()
 export class AuthService {
   constructor(
     @inject('UserRepository') private readonly userRepository: IUserRepository,
     @inject(NotificationService)
-    private readonly notifications: Pick<
-      NotificationService,
-      'passwordReset' | 'welcome' | 'verifyEmail'
+    private readonly notifications: Pick<NotificationService, 'passwordReset'>,
+    @inject(EmailVerificationService)
+    private readonly emailVerification: Pick<EmailVerificationService, 'issue'>,
+    @inject(SessionService)
+    private readonly sessions: Pick<
+      SessionService,
+      'start' | 'decodeRefresh' | 'rotate' | 'end' | 'endAll'
     >,
   ) {}
-
-  /** How long an email verification link stays valid. */
-  static readonly EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
-
-  private static hashToken(token: string): string {
-    return crypto.createHash('sha256').update(token).digest('hex');
-  }
-
-  /**
-   * Creates a fresh verification token, stores only its hash, and queues the
-   * email that carries the plain token. Any earlier link stops working.
-   */
-  private async issueEmailVerification(userId: string): Promise<void> {
-    const token = crypto.randomBytes(32).toString('hex');
-    await this.userRepository.update(userId, {
-      emailVerificationToken: AuthService.hashToken(token),
-      emailVerificationExpires: new Date(Date.now() + AuthService.EMAIL_VERIFICATION_TTL_MS),
-    });
-    await this.notifications.verifyEmail(userId, token);
-  }
-
-  /**
-   * Generates Access Token and Refresh Token for a user.
-   */
-  private generateTokens(user: IUser): AuthTokens {
-    const payload = {
-      id: user.id,
-      email: user.email,
-      role: user.role,
-    };
-
-    const accessToken = jwt.sign({ ...payload, tokenUse: 'access' }, env.JWT_SECRET, {
-      algorithm: 'HS256',
-      expiresIn: env.JWT_ACCESS_EXPIRY as jwt.SignOptions['expiresIn'],
-    });
-
-    const refreshToken = jwt.sign({ id: user.id, tokenUse: 'refresh' }, env.JWT_SECRET, {
-      algorithm: 'HS256',
-      jwtid: crypto.randomUUID(),
-      expiresIn: env.JWT_REFRESH_EXPIRY as jwt.SignOptions['expiresIn'],
-    });
-
-    return {
-      accessToken,
-      refreshToken,
-      expiresIn: env.JWT_ACCESS_EXPIRY,
-    };
-  }
 
   /**
    * Formats standard auth response payload.
@@ -104,7 +62,7 @@ export class AuthService {
   /**
    * Register a new user account.
    */
-  async register(dto: RegisterDTO): Promise<AuthResponse> {
+  async register(dto: RegisterDTO, context: SessionContext = {}): Promise<AuthResponse> {
     const existing = await this.userRepository.findByEmail(dto.email);
     if (existing) {
       throw new ConflictError('A user with this email already exists');
@@ -118,12 +76,9 @@ export class AuthService {
       role: UserRole.CUSTOMER,
     });
 
-    const tokens = this.generateTokens(user);
-
-    // Save refresh token
-    await this.userRepository.update(user.id, { refreshToken: tokens.refreshToken });
+    const tokens = await this.sessions.start(user, context);
     // The welcome email follows once the address is confirmed.
-    await this.issueEmailVerification(user.id);
+    await this.emailVerification.issue(user.id);
 
     return this.formatAuthResponse(user, tokens);
   }
@@ -132,7 +87,7 @@ export class AuthService {
    * Login user with email & password.
    * Enforces 5 failed attempts lockout.
    */
-  async login(dto: LoginDTO): Promise<AuthResponse> {
+  async login(dto: LoginDTO, context: SessionContext = {}): Promise<AuthResponse> {
     const user = await this.userRepository.findByEmail(dto.email);
     if (!user) {
       throw new AuthenticationError('Invalid email or password');
@@ -166,56 +121,62 @@ export class AuthService {
       await this.userRepository.resetLoginAttempts(user.id);
     }
 
-    const tokens = this.generateTokens(user);
-
-    // Rotate refresh token
-    await this.userRepository.update(user.id, { refreshToken: tokens.refreshToken });
+    const tokens = await this.sessions.start(user, context);
 
     return this.formatAuthResponse(user, tokens);
   }
 
   /**
-   * Refresh JWT access token with token rotation.
+   * Exchanges a refresh token for a new pair. Each refresh token works once.
    */
-  async refreshToken(dto: RefreshTokenDTO): Promise<AuthTokens> {
-    try {
-      const decoded = jwt.verify(dto.refreshToken, env.JWT_SECRET, { algorithms: ['HS256'] });
-      if (
-        typeof decoded === 'string' ||
-        typeof decoded.id !== 'string' ||
-        (decoded.tokenUse === undefined
-          ? decoded.role !== undefined || decoded.email !== undefined
-          : decoded.tokenUse !== 'refresh')
-      ) {
-        throw new AuthenticationError('Invalid or expired refresh token');
-      }
-      const user = await this.userRepository.findById(decoded.id, 'refreshToken');
-
-      if (!user || user.refreshToken !== dto.refreshToken) {
-        throw new AuthenticationError('Invalid or expired refresh token');
-      }
-
-      if (!user.isActive) {
-        throw new AuthenticationError('Account is deactivated');
-      }
-
-      // Generate new token pair
-      const tokens = this.generateTokens(user);
-
-      // Rotate token in database
-      await this.userRepository.update(user.id, { refreshToken: tokens.refreshToken });
-
-      return tokens;
-    } catch {
+  async refreshToken(dto: RefreshTokenDTO, context: SessionContext = {}): Promise<AuthTokens> {
+    const claims = this.sessions.decodeRefresh(dto.refreshToken);
+    const userId = claims?.id ?? this.legacyUserId(dto.refreshToken);
+    const user = await this.userRepository.findById(userId, 'refreshToken');
+    if (!user) {
       throw new AuthenticationError('Invalid or expired refresh token');
     }
+    if (!user.isActive) {
+      throw new AuthenticationError('Account is deactivated');
+    }
+
+    if (claims) {
+      return this.sessions.rotate(claims, dto.refreshToken, user, context);
+    }
+
+    // Tokens issued before device sessions existed: accept the one stored on
+    // the user once, then move the device onto a session.
+    if (!user.refreshToken || user.refreshToken !== dto.refreshToken) {
+      throw new AuthenticationError('Invalid or expired refresh token');
+    }
+    await this.userRepository.update(user.id, { refreshToken: null });
+    return this.sessions.start(user, context);
+  }
+
+  private legacyUserId(refreshToken: string): string {
+    const decoded = jwt.decode(refreshToken);
+    if (!decoded || typeof decoded === 'string' || typeof decoded.id !== 'string') {
+      throw new AuthenticationError('Invalid or expired refresh token');
+    }
+    return decoded.id;
   }
 
   /**
-   * Logout user by clearing stored refresh token.
+   * Signs out the current device, or every device when no session is known.
    */
-  async logout(userId: string): Promise<void> {
+  async logout(userId: string, sessionId?: string): Promise<void> {
+    if (sessionId) {
+      await this.sessions.end(sessionId, 'logout');
+    } else {
+      await this.sessions.endAll(userId, 'logout_all');
+    }
     await this.userRepository.update(userId, { refreshToken: null });
+  }
+
+  /** Signs out every device of the user. */
+  async logoutAll(userId: string): Promise<number> {
+    await this.userRepository.update(userId, { refreshToken: null });
+    return this.sessions.endAll(userId, 'logout_all');
   }
 
   /**
@@ -256,48 +217,20 @@ export class AuthService {
       password: dto.password,
       passwordResetToken: null,
       passwordResetExpires: null,
-      refreshToken: null, // Revoke active sessions
+      refreshToken: null,
     });
-  }
-
-  /**
-   * Confirms the email address behind a verification link.
-   */
-  async verifyEmail(dto: VerifyEmailDTO): Promise<{ email: string }> {
-    const user = await this.userRepository.findByEmailVerificationToken(
-      AuthService.hashToken(dto.token),
-    );
-    if (!user) {
-      throw new ValidationError('Email verification link is invalid or has expired');
-    }
-
-    await this.userRepository.update(user.id, {
-      isEmailVerified: true,
-      emailVerificationToken: null,
-      emailVerificationExpires: null,
-    });
-    await this.notifications.welcome(user.id);
-    return { email: user.email };
-  }
-
-  /**
-   * Sends a new verification link to a signed-in user who has not confirmed yet.
-   */
-  async resendEmailVerification(userId: string): Promise<void> {
-    const user = await this.userRepository.findById(userId);
-    if (!user) {
-      throw new NotFoundError('User');
-    }
-    if (user.isEmailVerified) {
-      throw new ValidationError('Email address is already verified');
-    }
-    await this.issueEmailVerification(user.id);
+    // A reset means the password may have leaked: sign every device out.
+    await this.sessions.endAll(user.id, 'password_changed');
   }
 
   /**
    * Change password for logged-in user.
    */
-  async changePassword(userId: string, dto: ChangePasswordDTO): Promise<void> {
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDTO,
+    currentSessionId?: string,
+  ): Promise<void> {
     const user = await this.userRepository.findById(userId, 'password');
     if (!user) {
       throw new NotFoundError('User');
@@ -313,7 +246,9 @@ export class AuthService {
 
     await this.userRepository.update(userId, {
       password: dto.newPassword,
-      refreshToken: null, // Revoke old sessions
+      refreshToken: null,
     });
+    // Keep the device that made the change signed in; sign out the rest.
+    await this.sessions.endAll(userId, 'password_changed', currentSessionId);
   }
 }

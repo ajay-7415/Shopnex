@@ -81,3 +81,9 @@ export const verifyEmailSchema = z.object({
       .regex(/^[a-f0-9]{64}$/i, 'Verification token is invalid'),
   }),
 });
+
+export const sessionIdSchema = z.object({
+  params: z.object({
+    id: z.string().uuid('Session ID is invalid'),
+  }),
+});
