@@ -54,7 +54,11 @@ describe('Upload Endpoints (Integration Tests)', () => {
       const response = await request(app)
         .post('/api/v1/uploads/image')
         .set('Authorization', `Bearer ${customerToken}`)
-        .attach('image', Buffer.from('fake-image-data'), 'test-image.jpg');
+        .attach(
+          'image',
+          Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]),
+          'test-image.jpg',
+        );
 
       expect(response.status).toBe(201);
       expect(response.body.success).toBe(true);
@@ -65,7 +69,11 @@ describe('Upload Endpoints (Integration Tests)', () => {
     it('should reject unauthenticated upload (401)', async () => {
       const response = await request(app)
         .post('/api/v1/uploads/image')
-        .attach('image', Buffer.from('fake-image-data'), 'test-image.jpg');
+        .attach(
+          'image',
+          Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]),
+          'test-image.jpg',
+        );
 
       expect(response.status).toBe(401);
     });
@@ -79,6 +87,19 @@ describe('Upload Endpoints (Integration Tests)', () => {
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
     });
+
+    it('rejects a script sent with an image Content-Type (400)', async () => {
+      const response = await request(app)
+        .post('/api/v1/uploads/image')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .attach('image', Buffer.from('<html><script>alert(1)</script></html>'), {
+          filename: 'evil.png',
+          contentType: 'image/png',
+        });
+
+      expect(response.status).toBe(400);
+      expect(mockStorageProvider.upload).not.toHaveBeenCalled();
+    });
   });
 
   describe('POST /api/v1/uploads/images', () => {
@@ -86,8 +107,16 @@ describe('Upload Endpoints (Integration Tests)', () => {
       const response = await request(app)
         .post('/api/v1/uploads/images')
         .set('Authorization', `Bearer ${customerToken}`)
-        .attach('images', Buffer.from('image-1'), 'image1.png')
-        .attach('images', Buffer.from('image-2'), 'image2.png');
+        .attach(
+          'images',
+          Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]),
+          'image1.png',
+        )
+        .attach(
+          'images',
+          Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]),
+          'image2.png',
+        );
 
       expect(response.status).toBe(201);
       expect(response.body.success).toBe(true);
