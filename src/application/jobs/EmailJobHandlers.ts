@@ -2,6 +2,7 @@ import { inject, injectable } from 'tsyringe';
 import { IEmailService, OrderEmailData } from '../interfaces/IEmailService';
 import { IUserRepository } from '../interfaces/IUserRepository';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
+import { IReturnRepository } from '../interfaces/IReturnRepository';
 import { IOrder } from '../../domain/entities/Order';
 import { IUser } from '../../domain/entities/User';
 import { JOB_TYPES, JobPayloads, PermanentJobError } from './jobTypes';
@@ -18,6 +19,7 @@ export class EmailJobHandlers {
     @inject('IEmailService') private readonly email: IEmailService,
     @inject('IUserRepository') private readonly users: Pick<IUserRepository, 'findById'>,
     @inject('IOrderRepository') private readonly orders: Pick<IOrderRepository, 'findById'>,
+    @inject('IReturnRepository') private readonly returns: Pick<IReturnRepository, 'findById'>,
   ) {}
 
   registerOn(worker: JobWorker): JobWorker {
@@ -26,7 +28,8 @@ export class EmailJobHandlers {
       .register(JOB_TYPES.ORDER_CONFIRMATION_EMAIL, (payload) => this.orderConfirmation(payload))
       .register(JOB_TYPES.ORDER_STATUS_EMAIL, (payload) => this.orderStatus(payload))
       .register(JOB_TYPES.PASSWORD_RESET_EMAIL, (payload) => this.passwordReset(payload))
-      .register(JOB_TYPES.EMAIL_VERIFICATION_EMAIL, (payload) => this.emailVerification(payload));
+      .register(JOB_TYPES.EMAIL_VERIFICATION_EMAIL, (payload) => this.emailVerification(payload))
+      .register(JOB_TYPES.RETURN_STATUS_EMAIL, (payload) => this.returnStatus(payload));
   }
 
   async welcome({ userId }: JobPayloads[typeof JOB_TYPES.WELCOME_EMAIL]): Promise<void> {
@@ -74,6 +77,27 @@ export class EmailJobHandlers {
     if (user.isEmailVerified) return;
     this.assertSent(
       await this.email.sendEmailVerification(user.email, this.fullName(user), verificationToken),
+    );
+  }
+
+  async returnStatus({
+    returnId,
+    status,
+  }: JobPayloads[typeof JOB_TYPES.RETURN_STATUS_EMAIL]): Promise<void> {
+    const request = await this.returns.findById(returnId);
+    if (!request) throw new PermanentJobError(`Return ${returnId} no longer exists`);
+    const user = await this.requireUser(request.userId);
+    const change = [...request.statusHistory].reverse().find((entry) => entry.status === status);
+    this.assertSent(
+      await this.email.sendReturnStatusUpdate({
+        customerEmail: user.email,
+        customerName: this.fullName(user),
+        returnNumber: request.returnNumber,
+        orderNumber: request.orderNumber,
+        status,
+        refundAmount: request.refundAmount,
+        note: change?.note ?? null,
+      }),
     );
   }
 

@@ -28,6 +28,7 @@ const tags: Record<string, string> = {
   '/cache': 'Cache',
   '/inventory': 'Inventory',
   '/jobs': 'Jobs',
+  '/returns': 'Returns',
 };
 
 const created = new Set([
@@ -41,6 +42,7 @@ const created = new Set([
   '/reviews/products/{productId}',
   '/uploads/image',
   '/uploads/images',
+  '/returns/orders/{orderId}',
 ]);
 const noContent = new Set(['/users/{id}', '/coupons/{id}']);
 

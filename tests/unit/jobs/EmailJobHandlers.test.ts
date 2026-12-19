@@ -38,6 +38,7 @@ describe('EmailJobHandlers', () => {
   let email: Record<string, jest.Mock>;
   let users: { findById: jest.Mock };
   let orders: { findById: jest.Mock };
+  let returns: { findById: jest.Mock };
   let handlers: EmailJobHandlers;
 
   beforeEach(() => {
@@ -48,10 +49,12 @@ describe('EmailJobHandlers', () => {
       sendOrderStatusUpdate: jest.fn().mockResolvedValue(true),
       sendPasswordReset: jest.fn().mockResolvedValue(true),
       sendEmailVerification: jest.fn().mockResolvedValue(true),
+      sendReturnStatusUpdate: jest.fn().mockResolvedValue(true),
     };
     users = { findById: jest.fn().mockResolvedValue(user) };
     orders = { findById: jest.fn().mockResolvedValue(order) };
-    handlers = new EmailJobHandlers(email as never, users, orders);
+    returns = { findById: jest.fn() };
+    handlers = new EmailJobHandlers(email as never, users, orders, returns);
   });
 
   it('sends the welcome email with the full name', async () => {
@@ -98,6 +101,39 @@ describe('EmailJobHandlers', () => {
     users.findById.mockResolvedValue({ ...(user as object), isEmailVerified: true });
     await handlers.emailVerification({ userId: 'u1', verificationToken: 'tok' });
     expect(email.sendEmailVerification).not.toHaveBeenCalled();
+  });
+
+  it('emails the return status with the note for that step', async () => {
+    returns.findById.mockResolvedValue({
+      id: 'r1',
+      userId: 'u1',
+      returnNumber: 'RMA-1',
+      orderNumber: 'ORD-1',
+      refundAmount: 18,
+      statusHistory: [
+        { status: 'REQUESTED', note: null },
+        { status: 'REJECTED', note: 'Outside the return window' },
+      ],
+    });
+
+    await handlers.returnStatus({ returnId: 'r1', status: 'REJECTED' });
+
+    expect(email.sendReturnStatusUpdate).toHaveBeenCalledWith({
+      customerEmail: 'asha@example.com',
+      customerName: 'Asha Rao',
+      returnNumber: 'RMA-1',
+      orderNumber: 'ORD-1',
+      status: 'REJECTED',
+      refundAmount: 18,
+      note: 'Outside the return window',
+    });
+  });
+
+  it('fails permanently when the return is gone', async () => {
+    returns.findById.mockResolvedValue(null);
+    await expect(
+      handlers.returnStatus({ returnId: 'x', status: 'APPROVED' }),
+    ).rejects.toBeInstanceOf(PermanentJobError);
   });
 
   it('fails permanently when the order is gone', async () => {

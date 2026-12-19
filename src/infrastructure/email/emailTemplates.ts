@@ -176,3 +176,37 @@ export const renderEmailVerificationTemplate = (name: string, verifyUrl: string)
   `,
   );
 };
+
+const RETURN_STATUS_MESSAGES: Record<string, string> = {
+  REQUESTED: 'We have your return request and will review it shortly.',
+  APPROVED: 'Your return is approved. Please send the items back to us.',
+  REJECTED: 'We could not accept this return.',
+  RECEIVED: 'The returned items have arrived and are being checked.',
+  REFUNDED: 'Your refund has been issued.',
+  CANCELLED: 'Your return request was cancelled.',
+};
+
+export const renderReturnStatusTemplate = (data: {
+  customerName: string;
+  returnNumber: string;
+  orderNumber: string;
+  status: string;
+  refundAmount: number;
+  note: string | null;
+}): string => {
+  const message = RETURN_STATUS_MESSAGES[data.status] ?? `Your return is now ${data.status}.`;
+  const note = data.note
+    ? `<p><strong>Note from our team:</strong> ${escapeHtml(data.note)}</p>`
+    : '';
+  return emailWrapper(
+    `Return ${data.returnNumber}`,
+    `
+    <h2>Hi ${escapeHtml(data.customerName)},</h2>
+    <p>${escapeHtml(message)}</p>
+    <p><strong>Return:</strong> ${escapeHtml(data.returnNumber)}<br/>
+    <strong>Order:</strong> ${escapeHtml(data.orderNumber)}<br/>
+    <strong>Refund amount:</strong> USD ${escapeHtml(data.refundAmount.toFixed(2))}</p>
+    ${note}
+  `,
+  );
+};

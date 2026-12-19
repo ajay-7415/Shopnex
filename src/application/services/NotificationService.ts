@@ -46,6 +46,14 @@ export class NotificationService {
     );
   }
 
+  async returnStatusChanged(returnId: string, status: string): Promise<void> {
+    await this.queue.enqueue(
+      JOB_TYPES.RETURN_STATUS_EMAIL,
+      { returnId, status },
+      { dedupeKey: `return-status:${returnId}:${status}` },
+    );
+  }
+
   async passwordReset(email: string, resetToken: string): Promise<void> {
     // Reset links expire, so give up sooner than for other mail.
     await this.queue.enqueue(

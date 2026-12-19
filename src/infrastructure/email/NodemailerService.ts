@@ -5,6 +5,7 @@ import {
   IEmailService,
   SendEmailOptions,
   OrderEmailData,
+  ReturnEmailData,
 } from '../../application/interfaces/IEmailService';
 import {
   renderWelcomeTemplate,
@@ -12,6 +13,7 @@ import {
   renderOrderStatusTemplate,
   renderPasswordResetTemplate,
   renderEmailVerificationTemplate,
+  renderReturnStatusTemplate,
 } from './emailTemplates';
 import { logger } from '../../shared/logger/Logger';
 
@@ -116,6 +118,14 @@ export class NodemailerService implements IEmailService {
       to: email,
       subject: 'Confirm your email - Shopnex',
       html: renderEmailVerificationTemplate(name, verifyUrl),
+    });
+  }
+
+  async sendReturnStatusUpdate(data: ReturnEmailData): Promise<boolean> {
+    return this.sendEmail({
+      to: data.customerEmail,
+      subject: `Return ${data.returnNumber}: ${data.status.toLowerCase()} - Shopnex`,
+      html: renderReturnStatusTemplate(data),
     });
   }
 }

@@ -104,4 +104,25 @@ describe('NodemailerService (Unit Tests)', () => {
       expect(options.html).not.toContain('Alice <b>');
     });
   });
+
+  describe('sendReturnStatusUpdate', () => {
+    it('renders the status message, amounts and an escaped note', async () => {
+      const send = jest.spyOn(emailService, 'sendEmail');
+      await emailService.sendReturnStatusUpdate({
+        customerEmail: 'alice@example.com',
+        customerName: 'Alice',
+        returnNumber: 'RMA-9',
+        orderNumber: 'ORD-9',
+        status: 'APPROVED',
+        refundAmount: 12.5,
+        note: '<script>x</script>',
+      });
+
+      const [options] = send.mock.calls[0];
+      expect(options.subject).toContain('RMA-9');
+      expect(options.html).toContain('Your return is approved');
+      expect(options.html).toContain('12.50');
+      expect(options.html).not.toContain('<script>');
+    });
+  });
 });

@@ -31,6 +31,16 @@ export interface OrderEmailData {
   };
 }
 
+export interface ReturnEmailData {
+  customerEmail: string;
+  customerName: string;
+  returnNumber: string;
+  orderNumber: string;
+  status: string;
+  refundAmount: number;
+  note: string | null;
+}
+
 export interface IEmailService {
   sendEmail(options: SendEmailOptions): Promise<boolean>;
   sendWelcomeEmail(email: string, name: string): Promise<boolean>;
@@ -43,4 +53,5 @@ export interface IEmailService {
   ): Promise<boolean>;
   sendPasswordReset(email: string, resetToken: string): Promise<boolean>;
   sendEmailVerification(email: string, name: string, verificationToken: string): Promise<boolean>;
+  sendReturnStatusUpdate(data: ReturnEmailData): Promise<boolean>;
 }

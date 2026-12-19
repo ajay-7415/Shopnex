@@ -220,6 +220,17 @@ Customers can look up their own order's shipping status, tracking number, and st
 
 Customers and admins can open a printable receipt for a paid order at `GET /api/v1/orders/:id/receipt`. The response is HTML and can be saved as PDF from the browser print dialog.
 
+## Returns and refunds
+
+Customers can return items from a delivered order within 30 days. Each line's refund is its price times the quantity, minus its share of any order discount, so a return never refunds more than was paid.
+
+1. The customer sends `POST /api/v1/returns/orders/:orderId` with the items, a reason (`DAMAGED`, `WRONG_ITEM`, `NOT_AS_DESCRIBED`, `NO_LONGER_NEEDED`, `OTHER`) and an optional note. They can follow it at `GET /api/v1/returns` and cancel it while it is still requested.
+2. An admin approves (`POST /api/v1/returns/:id/approve`) or rejects it with a reason (`/reject`).
+3. When the parcel arrives, the admin records it with `/receive`. `restock` (default `true`) puts the items back in stock.
+4. `/refund` pays the customer back. Card orders are refunded through Stripe with an idempotency key, so a retry never refunds twice. Cash-on-delivery refunds need a `reference` for the cash paid out.
+
+Every step emails the customer. Admins list all returns at `GET /api/v1/returns/admin/all?status=...`.
+
 ## Signed-in devices
 
 Every sign-in creates a device session. Access and refresh tokens carry the session id, and each refresh token works once: refreshing swaps it for a new one. If an already-used refresh token comes back, it was copied, so every session of that account is signed out.
@@ -335,6 +346,7 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 - **File Uploads**: `POST /api/v1/uploads/image`
 - **Email Notifications**: `POST /api/v1/emails/send`
 - **Cache Management**: `GET /api/v1/cache/stats`, `DELETE /api/v1/cache/flush`
+- **Returns**: `POST /api/v1/returns/orders/:orderId`, `GET /api/v1/returns`, `GET /api/v1/returns/:id`, `POST /api/v1/returns/:id/cancel`, admin `approve`, `reject`, `receive`, `refund`, `GET /api/v1/returns/admin/all`
 - **Background Jobs (admin)**: `GET /api/v1/jobs/stats`, `GET /api/v1/jobs/dead`, `POST /api/v1/jobs/:id/retry`
 - **Health**: `GET /api/v1/health`, `GET /ready`
 
