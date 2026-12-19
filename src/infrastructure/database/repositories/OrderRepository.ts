@@ -155,6 +155,18 @@ export class OrderRepository implements IOrderRepository {
     });
   }
 
+  async hasDeliveredProduct(userId: string, productId: string): Promise<boolean> {
+    if (!mongoose.Types.ObjectId.isValid(userId) || !mongoose.Types.ObjectId.isValid(productId)) {
+      return false;
+    }
+    const match = await OrderModel.exists({
+      userId: new mongoose.Types.ObjectId(userId),
+      orderStatus: OrderStatus.DELIVERED,
+      'items.productId': new mongoose.Types.ObjectId(productId),
+    });
+    return match !== null;
+  }
+
   async countByUserId(userId: string): Promise<number> {
     if (!mongoose.Types.ObjectId.isValid(userId)) {
       return 0;

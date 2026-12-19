@@ -60,6 +60,7 @@ describe('Coupon Endpoints (Integration Tests)', () => {
     container.registerInstance('ICouponRepository', mockCouponRepo);
     container.registerInstance('IOrderRepository', {
       countCouponRedemptions: jest.fn().mockResolvedValue(0),
+      hasDeliveredProduct: jest.fn().mockResolvedValue(false),
     });
     app = createApp();
   });

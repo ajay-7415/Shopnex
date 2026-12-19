@@ -12,6 +12,7 @@ describe('ReviewService (Unit Tests)', () => {
   let reviewService: ReviewService;
   let mockReviewRepo: jest.Mocked<IReviewRepository>;
   let mockProductRepo: jest.Mocked<IProductRepository>;
+  let mockOrderRepo: { hasDeliveredProduct: jest.Mock };
 
   const userId = 'user-123';
   const otherUserId = 'user-456';
@@ -78,7 +79,8 @@ describe('ReviewService (Unit Tests)', () => {
       existsBySku: jest.fn(),
     };
 
-    reviewService = new ReviewService(mockReviewRepo, mockProductRepo);
+    mockOrderRepo = { hasDeliveredProduct: jest.fn().mockResolvedValue(true) };
+    reviewService = new ReviewService(mockReviewRepo, mockProductRepo, mockOrderRepo);
   });
 
   describe('createReview', () => {
@@ -110,6 +112,50 @@ describe('ReviewService (Unit Tests)', () => {
         averageRating: 5.0,
         reviewCount: 2,
       });
+    });
+
+    it('holds reviews from customers without a delivered order for moderation', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockReviewRepo.findByProductAndUser.mockResolvedValue(null);
+      mockReviewRepo.create.mockResolvedValue({
+        ...mockReview,
+        status: ReviewStatus.PENDING,
+        isVerifiedPurchase: false,
+      });
+      mockOrderRepo.hasDeliveredProduct.mockResolvedValue(false);
+
+      await reviewService.createReview(productId, userId, 'John Doe', {
+        rating: 1,
+        title: 'Never bought it',
+        comment: 'Posting without a purchase.',
+      });
+
+      expect(mockOrderRepo.hasDeliveredProduct).toHaveBeenCalledWith(userId, productId);
+      expect(mockReviewRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ status: ReviewStatus.PENDING, isVerifiedPurchase: false }),
+      );
+      expect(mockReviewRepo.calculateProductRatingStats).not.toHaveBeenCalled();
+      expect(mockProductRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('marks reviews from delivered orders as verified', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockReviewRepo.findByProductAndUser.mockResolvedValue(null);
+      mockReviewRepo.create.mockResolvedValue(mockReview);
+      mockReviewRepo.calculateProductRatingStats.mockResolvedValue({
+        averageRating: 4,
+        reviewCount: 1,
+      });
+
+      await reviewService.createReview(productId, userId, 'John Doe', {
+        rating: 4,
+        title: 'Good buy',
+        comment: 'Arrived on time and works well.',
+      });
+
+      expect(mockReviewRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ status: ReviewStatus.APPROVED, isVerifiedPurchase: true }),
+      );
     });
 
     it('should throw NotFoundError if product does not exist', async () => {

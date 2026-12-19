@@ -11,5 +11,7 @@ export interface IOrderRepository {
   countByUserId(userId: string): Promise<number>;
   /** Orders by this user that used the coupon code and were not cancelled. */
   countCouponRedemptions(userId: string, couponCode: string): Promise<number>;
+  /** True when the user has a delivered order that contains the product. */
+  hasDeliveredProduct(userId: string, productId: string): Promise<boolean>;
   countAll(): Promise<number>;
 }

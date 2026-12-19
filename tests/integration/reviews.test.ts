@@ -116,6 +116,9 @@ describe('Review Endpoints (Integration Tests)', () => {
 
     container.registerInstance('IReviewRepository', mockReviewRepo);
     container.registerInstance('IProductRepository', mockProductRepo);
+    container.registerInstance('IOrderRepository', {
+      hasDeliveredProduct: jest.fn().mockResolvedValue(true),
+    });
 
     app = createApp();
   });
