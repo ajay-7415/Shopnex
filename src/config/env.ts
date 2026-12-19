@@ -66,6 +66,14 @@ const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
 
+  // Background jobs
+  JOB_WORKER_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  JOB_POLL_INTERVAL_MS: z.coerce.number().int().min(100).default(1000),
+  JOB_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(4),
+
   // Logging
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 

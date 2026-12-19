@@ -15,6 +15,7 @@ import { IOrder } from '../../../src/domain/entities/Order';
 
 describe('OrderService (Unit Tests)', () => {
   let orderService: OrderService;
+  let mockNotifications: { orderPlaced: jest.Mock; orderStatusChanged: jest.Mock };
   let mockOrderRepo: jest.Mocked<IOrderRepository>;
   const findPaymentForOrder = jest.fn();
   const expireCheckoutSession = jest.fn();
@@ -158,6 +159,10 @@ describe('OrderService (Unit Tests)', () => {
       incrementUsedCount: jest.fn(),
     };
 
+    mockNotifications = {
+      orderPlaced: jest.fn().mockResolvedValue(undefined),
+      orderStatusChanged: jest.fn().mockResolvedValue(undefined),
+    };
     orderService = new OrderService(
       mockOrderRepo,
       mockProductRepo,
@@ -166,10 +171,34 @@ describe('OrderService (Unit Tests)', () => {
       { run: (operation) => operation() },
       { findByOrderId: findPaymentForOrder.mockResolvedValue(null) },
       { expireCheckoutSession: expireCheckoutSession.mockResolvedValue(undefined) },
+      mockNotifications,
     );
   });
 
   describe('createOrder', () => {
+    it('queues an order confirmation email for the new order', async () => {
+      const order = await orderService.createOrder(userId, {
+        shippingAddress: mockShippingAddress,
+        paymentMethod: 'stripe',
+        items: [{ productId: 'prod-1', quantity: 1 }],
+      });
+
+      expect(mockNotifications.orderPlaced).toHaveBeenCalledWith(order.id);
+    });
+
+    it('does not queue an email when the order fails', async () => {
+      mockProductRepo.findById.mockResolvedValue(null);
+
+      await expect(
+        orderService.createOrder(userId, {
+          shippingAddress: mockShippingAddress,
+          paymentMethod: 'stripe',
+          items: [{ productId: 'missing', quantity: 1 }],
+        }),
+      ).rejects.toThrow();
+      expect(mockNotifications.orderPlaced).not.toHaveBeenCalled();
+    });
+
     it('should create order from user cart, decrement stock, and clear cart', async () => {
       const order = await orderService.createOrder(userId, {
         shippingAddress: mockShippingAddress,
@@ -468,6 +497,10 @@ describe('OrderService (Unit Tests)', () => {
 
       expect(result.orderStatus).toBe(OrderStatus.CANCELLED);
       expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 12, undefined);
+      expect(mockNotifications.orderStatusChanged).toHaveBeenCalledWith(
+        'order-1',
+        OrderStatus.CANCELLED,
+      );
     });
 
     it('should throw ValidationError when attempting to cancel shipped order', async () => {
@@ -499,6 +532,10 @@ describe('OrderService (Unit Tests)', () => {
       });
 
       expect(result.orderStatus).toBe(OrderStatus.SHIPPED);
+      expect(mockNotifications.orderStatusChanged).toHaveBeenCalledWith(
+        'order-1',
+        OrderStatus.SHIPPED,
+      );
     });
 
     it('rejects shipment for an unpaid online order', async () => {

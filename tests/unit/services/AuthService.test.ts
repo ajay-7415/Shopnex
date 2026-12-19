@@ -16,7 +16,8 @@ jest.setTimeout(30000);
 
 describe('AuthService (Unit Tests)', () => {
   let authService: AuthService;
-  let sendPasswordReset: jest.Mock;
+  let passwordReset: jest.Mock;
+  let welcome: jest.Mock;
   let mockUserRepo: jest.Mocked<IUserRepository>;
 
   const mockUser: IUser = {
@@ -49,8 +50,9 @@ describe('AuthService (Unit Tests)', () => {
       resetLoginAttempts: jest.fn(),
     };
 
-    sendPasswordReset = jest.fn().mockResolvedValue(true);
-    authService = new AuthService(mockUserRepo, { sendPasswordReset });
+    passwordReset = jest.fn().mockResolvedValue(undefined);
+    welcome = jest.fn().mockResolvedValue(undefined);
+    authService = new AuthService(mockUserRepo, { passwordReset, welcome });
   });
 
   describe('register', () => {
@@ -202,7 +204,7 @@ describe('AuthService (Unit Tests)', () => {
 
       const result = await authService.forgotPassword({ email: 'test@example.com' });
       expect(result).not.toHaveProperty('resetToken');
-      expect(sendPasswordReset).toHaveBeenCalledWith(mockUser.email, expect.any(String));
+      expect(passwordReset).toHaveBeenCalledWith(mockUser.email, expect.any(String));
       expect(mockUserRepo.update).toHaveBeenCalled();
     });
 

@@ -29,6 +29,9 @@ import { AnalyticsRepository } from './infrastructure/database/repositories/Anal
 import { AnalyticsService } from './application/services/AnalyticsService';
 import { RedisCacheService } from './infrastructure/cache/RedisCacheService';
 import { InventoryService } from './application/services/InventoryService';
+import { MongoJobStore } from './infrastructure/jobs/MongoJobStore';
+import { NotificationService } from './application/services/NotificationService';
+import { EmailJobHandlers } from './application/jobs/EmailJobHandlers';
 
 // ─── Register Repositories ───────────────────────────────────────────────────
 container.register('IUserRepository', { useClass: UserRepository });
@@ -76,5 +79,12 @@ container.register(AnalyticsService, { useClass: AnalyticsService });
 container.registerSingleton(RedisCacheService);
 container.register('ICacheService', { useToken: RedisCacheService });
 container.register(InventoryService, { useClass: InventoryService });
+
+// ─── Background Jobs ─────────────────────────────────────────────────────────
+container.registerSingleton(MongoJobStore);
+container.register('IJobStore', { useToken: MongoJobStore });
+container.register('IJobQueue', { useToken: 'IJobStore' });
+container.register(NotificationService, { useClass: NotificationService });
+container.register(EmailJobHandlers, { useClass: EmailJobHandlers });
 
 export { container };

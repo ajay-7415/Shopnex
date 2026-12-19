@@ -11,12 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Background job queue backed by MongoDB with retries, exponential backoff, dead jobs and admin endpoints (`/api/v1/jobs`). Welcome, order confirmation, order status and password reset emails are now queued in the same transaction as the change and sent by a worker.
 - Cash-on-delivery checkout, customer order tracking, and printable receipts for paid orders.
 - Admin CSV export for product catalog pages and a Postman checkout walkthrough.
 - Compose CI checks for repeatable demo seeding and concurrent orders competing for the same stock.
 
 ### Fixed
 
+- Rate limits now cover change-password, checkout sessions, the Stripe webhook and uploads, keyed per account where the user is signed in.
+- One-per-customer coupons are enforced at checkout and in coupon validation.
+- Reviews are verified against delivered orders; other reviews wait for moderation.
+- Uploads are checked by their real bytes and stored under random server-side names.
+- CORS rejects wildcard credentials and answers blocked origins with 403. `JWT_SECRET` must be 32+ characters. Logs redact secrets. Redis supports TLS.
 - Order creation, inventory updates, coupon redemption, and cart clearing use a MongoDB transaction.
 - Stripe webhooks verify signatures and process each event once. Checkout reuses open Stripe sessions, and refunds reconcile against Stripe's cumulative total.
 - Public registration assigns the customer role. Profile updates only accept editable fields. Password resets use email, and access and refresh tokens have distinct purposes.

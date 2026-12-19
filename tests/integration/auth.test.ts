@@ -69,7 +69,10 @@ describe('Auth Endpoints (Integration Tests)', () => {
       Object.assign(doc, updates);
       return mockUser;
     });
-    const auth = new AuthService(users, { sendPasswordReset: async () => true });
+    const auth = new AuthService(users, {
+      passwordReset: async () => undefined,
+      welcome: async () => undefined,
+    });
 
     const { tokens } = await auth.login({ email: mockUser.email, password });
     const renewed = await auth.refreshToken({ refreshToken: tokens.refreshToken });

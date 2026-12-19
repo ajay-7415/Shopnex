@@ -194,7 +194,7 @@ Services exposed:
 
 - **API Server**: `http://localhost:3000`
 - **Swagger Docs**: `http://localhost:3000/api/docs`
-MongoDB and Redis are reachable within the Compose network.
+  MongoDB and Redis are reachable within the Compose network.
 
 Run `docker compose down` to stop the stack and preserve local data.
 
@@ -220,6 +220,14 @@ Customers can look up their own order's shipping status, tracking number, and st
 
 Customers and admins can open a printable receipt for a paid order at `GET /api/v1/orders/:id/receipt`. The response is HTML and can be saved as PDF from the browser print dialog.
 
+## Background jobs and email delivery
+
+Welcome, order confirmation, order status and password reset emails are not sent inside the request. The API saves a job in MongoDB in the same transaction as the change, and a worker sends it. A failed send is retried with exponential backoff (5 attempts, 3 for password resets). A job that keeps failing is marked dead and kept for inspection.
+
+- Every API instance runs a worker unless `JOB_WORKER_ENABLED=false`. Several workers can run at once; each job is claimed by one of them.
+- Admins can see queue counts at `GET /api/v1/jobs/stats`, list dead jobs at `GET /api/v1/jobs/dead`, and run a dead job again with `POST /api/v1/jobs/:id/retry`.
+- Completed jobs have their payload cleared at once and are deleted after 7 days.
+
 ## Try the API in Postman
 
 To load sample products into your local Compose database, run:
@@ -241,6 +249,7 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `REDIS_HOST`              | Hostname of the Redis caching instance                              | `localhost`                         |   Yes    |
 | `REDIS_PORT`              | Port of the Redis caching instance                                  | `6379`                              |   Yes    |
 | `REDIS_PASSWORD`          | Password for Redis authentication (optional)                        | `""`                                |    No    |
+| `REDIS_TLS`               | Connect to Redis over TLS (managed Redis endpoints)                 | `false`                             |    No    |
 | `JWT_SECRET`              | Secret key used for signing HS256 authentication tokens             | `secret-key-32chars`                |   Yes    |
 | `JWT_ACCESS_EXPIRY`       | Lifetime of short-lived access JWT tokens                           | `15m`                               |   Yes    |
 | `JWT_REFRESH_EXPIRY`      | Lifetime of long-lived refresh JWT tokens                           | `7d`                                |   Yes    |
@@ -259,7 +268,10 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `CORS_ORIGIN`             | Allowed CORS origin headers                                         | `http://localhost:3000`             |    No    |
 | `RATE_LIMIT_WINDOW_MS`    | Sliding rate limit window duration in milliseconds                  | `900000`                            |    No    |
 | `RATE_LIMIT_MAX_REQUESTS` | Maximum requests per window duration per IP                         | `100`                               |    No    |
-| `LOG_LEVEL`               | Pino structured logger verbosity (`debug`, `info`, `warn`, `error`) | `debug`                             |    No    |
+| `LOG_LEVEL`               | Pino structured logger verbosity (`debug`, `info`, `warn`, `error`) | `info`                              |    No    |
+| `JOB_WORKER_ENABLED`      | Run the background job worker in this instance                      | `true`                              |    No    |
+| `JOB_POLL_INTERVAL_MS`    | How often an idle worker checks for due jobs                        | `1000`                              |    No    |
+| `JOB_CONCURRENCY`         | Jobs one worker runs in parallel                                    | `4`                                 |    No    |
 
 ---
 
@@ -304,6 +316,7 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 - **File Uploads**: `POST /api/v1/uploads/image`
 - **Email Notifications**: `POST /api/v1/emails/send`
 - **Cache Management**: `GET /api/v1/cache/stats`, `DELETE /api/v1/cache/flush`
+- **Background Jobs (admin)**: `GET /api/v1/jobs/stats`, `GET /api/v1/jobs/dead`, `POST /api/v1/jobs/:id/retry`
 - **Health**: `GET /api/v1/health`, `GET /ready`
 
 ---

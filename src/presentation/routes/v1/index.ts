@@ -14,6 +14,7 @@ import { emailRouter } from './email.routes';
 import { analyticsRouter } from './analytics.routes';
 import { cacheRouter } from './cache.routes';
 import { inventoryRouter } from './inventory.routes';
+import { jobRouter } from './job.routes';
 
 const v1Router = Router();
 
@@ -33,6 +34,7 @@ export const v1Routes = [
   ['/analytics', analyticsRouter],
   ['/cache', cacheRouter],
   ['/inventory', inventoryRouter],
+  ['/jobs', jobRouter],
 ] as const;
 
 for (const [prefix, router] of v1Routes) v1Router.use(prefix, router);

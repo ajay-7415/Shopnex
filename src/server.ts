@@ -7,9 +7,15 @@ async function bootstrap(): Promise<void> {
   const { connectDatabase, disconnectDatabase } = await import('./config/database');
   const { container } = await import('./container');
   const { createApp } = await import('./app');
+  const { JobWorker } = await import('./application/jobs/JobWorker');
+  const { EmailJobHandlers } = await import('./application/jobs/EmailJobHandlers');
+
+  let worker: InstanceType<typeof JobWorker> | null = null;
 
   const closeDependencies = async () => {
     try {
+      // Let in-flight jobs finish before the database goes away.
+      await worker?.stop();
       await container.dispose();
     } finally {
       await disconnectDatabase();
@@ -18,6 +24,17 @@ async function bootstrap(): Promise<void> {
 
   try {
     await connectDatabase();
+
+    if (env.JOB_WORKER_ENABLED) {
+      worker = container.resolve(EmailJobHandlers).registerOn(
+        new JobWorker(container.resolve('IJobStore'), {
+          pollIntervalMs: env.JOB_POLL_INTERVAL_MS,
+          concurrency: env.JOB_CONCURRENCY,
+        }),
+      );
+      worker.start();
+    }
+
     const server = createApp().listen(env.PORT, env.HOST);
     await once(server, 'listening');
 

@@ -2,7 +2,6 @@ import { injectable, inject } from 'tsyringe';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
-import { IEmailService } from '../interfaces/IEmailService';
 import { IUserRepository } from '../interfaces/IUserRepository';
 import {
   RegisterDTO,
@@ -23,13 +22,14 @@ import {
 import { env } from '../../config/env';
 import { IUser } from '../../domain/entities/User';
 import { UserRole } from '../../domain/enums/UserRole';
+import { NotificationService } from './NotificationService';
 
 @injectable()
 export class AuthService {
   constructor(
     @inject('UserRepository') private readonly userRepository: IUserRepository,
-    @inject('IEmailService')
-    private readonly emailService: Pick<IEmailService, 'sendPasswordReset'>,
+    @inject(NotificationService)
+    private readonly notifications: Pick<NotificationService, 'passwordReset' | 'welcome'>,
   ) {}
 
   /**
@@ -98,6 +98,7 @@ export class AuthService {
 
     // Save refresh token
     await this.userRepository.update(user.id, { refreshToken: tokens.refreshToken });
+    await this.notifications.welcome(user.id);
 
     return this.formatAuthResponse(user, tokens);
   }
@@ -211,7 +212,7 @@ export class AuthService {
       passwordResetExpires: expires,
     });
 
-    await this.emailService.sendPasswordReset(user.email, resetToken);
+    await this.notifications.passwordReset(user.email, resetToken);
     return { message: 'If that email is registered, a password reset link has been sent.' };
   }
 

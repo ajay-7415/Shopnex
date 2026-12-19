@@ -19,6 +19,7 @@ import {
 } from '../dtos/order.dto';
 import { NotFoundError, ValidationError, AuthorizationError } from '../../shared/errors/AppError';
 import { OrderPricingCalculator } from '../../domain/services/OrderPricingCalculator';
+import { NotificationService } from './NotificationService';
 
 @injectable()
 export class OrderService {
@@ -37,6 +38,8 @@ export class OrderService {
     private readonly paymentRepository: Pick<IPaymentRepository, 'findByOrderId'>,
     @inject(StripeProvider)
     private readonly stripeProvider: Pick<StripeProvider, 'expireCheckoutSession'>,
+    @inject(NotificationService)
+    private readonly notifications: Pick<NotificationService, 'orderPlaced' | 'orderStatusChanged'>,
   ) {}
 
   async createOrder(userId: string, dto: CreateOrderDto): Promise<IOrder> {
@@ -150,6 +153,8 @@ export class OrderService {
       if (fromCart) {
         await this.cartRepository.clear(userId);
       }
+      // Queued in the same transaction, so the email exists only if the order does.
+      await this.notifications.orderPlaced(order.id);
       return order;
     });
   }
@@ -220,6 +225,7 @@ export class OrderService {
 
       await this.closeCheckout(order);
       await this.restoreStock(order.items);
+      await this.notifications.orderStatusChanged(orderId, OrderStatus.CANCELLED);
       return updated!;
     });
   }
@@ -305,6 +311,9 @@ export class OrderService {
       if (dto.status === OrderStatus.CANCELLED) {
         await this.closeCheckout(order);
         await this.restoreStock(order.items);
+      }
+      if (dto.status !== order.orderStatus) {
+        await this.notifications.orderStatusChanged(orderId, dto.status);
       }
       return updated!;
     });
