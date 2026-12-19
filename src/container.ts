@@ -37,6 +37,8 @@ import { SessionService } from './application/services/SessionService';
 import { EmailVerificationService } from './application/services/EmailVerificationService';
 import { ReturnRepository } from './infrastructure/database/repositories/ReturnRepository';
 import { ReturnService } from './application/services/ReturnService';
+import { MongoAuditLogRepository } from './infrastructure/audit/MongoAuditLogRepository';
+import { AuditService } from './application/services/AuditService';
 
 // ─── Register Repositories ───────────────────────────────────────────────────
 container.register('IUserRepository', { useClass: UserRepository });
@@ -60,6 +62,7 @@ container.register('IWishlistRepository', { useClass: WishlistRepository });
 container.register('WishlistRepository', { useClass: WishlistRepository });
 container.register('IAnalyticsRepository', { useClass: AnalyticsRepository });
 container.register('IReturnRepository', { useClass: ReturnRepository });
+container.register('IAuditLogRepository', { useClass: MongoAuditLogRepository });
 container.register('AnalyticsRepository', { useClass: AnalyticsRepository });
 
 // ─── Register Providers & Services ──────────────────────────────────────────
@@ -89,6 +92,7 @@ container.registerSingleton(RedisCacheService);
 container.register('ICacheService', { useToken: RedisCacheService });
 container.register(InventoryService, { useClass: InventoryService });
 container.register(ReturnService, { useClass: ReturnService });
+container.register(AuditService, { useClass: AuditService });
 
 // ─── Background Jobs ─────────────────────────────────────────────────────────
 container.registerSingleton(MongoJobStore);

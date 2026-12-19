@@ -29,6 +29,7 @@ const tags: Record<string, string> = {
   '/inventory': 'Inventory',
   '/jobs': 'Jobs',
   '/returns': 'Returns',
+  '/audit-logs': 'Audit',
 };
 
 const created = new Set([

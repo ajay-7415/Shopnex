@@ -220,6 +220,12 @@ Customers can look up their own order's shipping status, tracking number, and st
 
 Customers and admins can open a printable receipt for a paid order at `GET /api/v1/orders/:id/receipt`. The response is HTML and can be saved as PDF from the browser print dialog.
 
+## Staff audit trail
+
+Every successful change an admin makes (any POST, PUT, PATCH or DELETE that returns below 400) is written to an append-only audit log: who did it, the route pattern, the record id, the status code, the request id, IP, browser, and the request body with passwords, tokens and card fields removed. Entries cannot be edited and are deleted after `AUDIT_RETENTION_DAYS` (365 by default).
+
+Admins search the trail at `GET /api/v1/audit-logs`, filtering by `actorId`, `resourceType`, `resourceId`, `action`, `from` and `to`.
+
 ## Returns and refunds
 
 Customers can return items from a delivered order within 30 days. Each line's refund is its price times the quantity, minus its share of any order discount, so a return never refunds more than was paid.
@@ -299,6 +305,7 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `RATE_LIMIT_MAX_REQUESTS` | Maximum requests per window duration per IP                         | `100`                               |    No    |
 | `LOG_LEVEL`               | Pino structured logger verbosity (`debug`, `info`, `warn`, `error`) | `info`                              |    No    |
 | `REQUIRE_VERIFIED_EMAIL`  | Block checkout until the customer confirms their email              | `false`                             |    No    |
+| `AUDIT_RETENTION_DAYS`    | Days to keep staff audit log entries                                | `365`                               |    No    |
 | `JOB_WORKER_ENABLED`      | Run the background job worker in this instance                      | `true`                              |    No    |
 | `JOB_POLL_INTERVAL_MS`    | How often an idle worker checks for due jobs                        | `1000`                              |    No    |
 | `JOB_CONCURRENCY`         | Jobs one worker runs in parallel                                    | `4`                                 |    No    |
@@ -347,6 +354,7 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 - **Email Notifications**: `POST /api/v1/emails/send`
 - **Cache Management**: `GET /api/v1/cache/stats`, `DELETE /api/v1/cache/flush`
 - **Returns**: `POST /api/v1/returns/orders/:orderId`, `GET /api/v1/returns`, `GET /api/v1/returns/:id`, `POST /api/v1/returns/:id/cancel`, admin `approve`, `reject`, `receive`, `refund`, `GET /api/v1/returns/admin/all`
+- **Audit Log (admin)**: `GET /api/v1/audit-logs`
 - **Background Jobs (admin)**: `GET /api/v1/jobs/stats`, `GET /api/v1/jobs/dead`, `POST /api/v1/jobs/:id/retry`
 - **Health**: `GET /api/v1/health`, `GET /ready`
 

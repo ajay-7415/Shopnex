@@ -46,6 +46,7 @@ const options: swaggerJSDoc.Options = {
       { name: 'Cache', description: 'Redis caching operations & key management' },
       { name: 'Jobs', description: 'Background job queue: stats, dead jobs and replays (admin)' },
       { name: 'Returns', description: 'Customer returns, admin review, restock and refunds' },
+      { name: 'Audit', description: 'Append-only record of changes made by staff (admin)' },
       {
         name: 'Inventory',
         description: 'Stock control, low-stock threshold alerts & bulk SKU adjustments',

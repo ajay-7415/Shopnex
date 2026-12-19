@@ -72,6 +72,9 @@ const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
 
+  // Staff audit trail retention, in days
+  AUDIT_RETENTION_DAYS: z.coerce.number().int().min(30).max(3650).default(365),
+
   // Background jobs
   JOB_WORKER_ENABLED: z
     .enum(['true', 'false'])
