@@ -3,7 +3,7 @@ import { container } from 'tsyringe';
 import { AuthController } from '../../controllers/AuthController';
 import { validate } from '../../middleware/validate.middleware';
 import { authenticate } from '../../middleware/auth.middleware';
-import { authRateLimiter } from '../../middleware/rateLimiter.middleware';
+import { accountRateLimiter, authRateLimiter } from '../../middleware/rateLimiter.middleware';
 import {
   registerSchema,
   loginSchema,
@@ -70,6 +70,7 @@ authRouter.post(
 authRouter.post(
   '/change-password',
   authenticate,
+  accountRateLimiter,
   validate(changePasswordSchema),
   asyncHandler((req, res) => getController().changePassword(req, res)),
 );
