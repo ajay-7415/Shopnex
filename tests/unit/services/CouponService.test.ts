@@ -122,6 +122,29 @@ describe('CouponService (Unit Tests)', () => {
   });
 
   describe('validateCoupon', () => {
+    it('checks the signed-in customer against the per-customer limit', async () => {
+      const orderRepo = { countCouponRedemptions: jest.fn().mockResolvedValue(1) };
+      const service = new CouponService(mockCouponRepo, orderRepo);
+      mockCouponRepo.findByCode.mockResolvedValue(samplePercentageCoupon);
+
+      await expect(
+        service.validateCoupon({ code: 'save20', cartSubtotal: 200 }, 'user-1'),
+      ).rejects.toThrow('You have already used this coupon');
+      expect(orderRepo.countCouponRedemptions).toHaveBeenCalledWith(
+        'user-1',
+        samplePercentageCoupon.code,
+      );
+    });
+
+    it('skips the per-customer lookup when no user is given', async () => {
+      const orderRepo = { countCouponRedemptions: jest.fn() };
+      const service = new CouponService(mockCouponRepo, orderRepo);
+      mockCouponRepo.findByCode.mockResolvedValue(samplePercentageCoupon);
+
+      await service.validateCoupon({ code: 'SAVE20', cartSubtotal: 200 });
+      expect(orderRepo.countCouponRedemptions).not.toHaveBeenCalled();
+    });
+
     it('should calculate percentage discount correctly with cap', async () => {
       mockCouponRepo.findByCode.mockResolvedValue(samplePercentageCoupon);
 

@@ -4,6 +4,7 @@ import { IOrderRepository } from '../../../application/interfaces/IOrderReposito
 import { IOrder, IOrderItem } from '../../../domain/entities/Order';
 import { OrderModel, IOrderDocument } from '../models/OrderModel';
 import { OrderQueryDto } from '../../../application/dtos/order.dto';
+import { OrderStatus } from '../../../domain/enums/OrderStatus';
 
 @injectable()
 export class OrderRepository implements IOrderRepository {
@@ -141,6 +142,17 @@ export class OrderRepository implements IOrderRepository {
     const updated = await OrderModel.findByIdAndUpdate(id, { $set: data }, { new: true });
 
     return updated ? this.toEntity(updated) : null;
+  }
+
+  async countCouponRedemptions(userId: string, couponCode: string): Promise<number> {
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return 0;
+    }
+    return OrderModel.countDocuments({
+      userId: new mongoose.Types.ObjectId(userId),
+      couponCode: couponCode.toUpperCase().trim(),
+      orderStatus: { $ne: OrderStatus.CANCELLED },
+    });
   }
 
   async countByUserId(userId: string): Promise<number> {

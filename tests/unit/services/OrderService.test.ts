@@ -122,6 +122,7 @@ describe('OrderService (Unit Tests)', () => {
         .fn()
         .mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
       countByUserId: jest.fn().mockResolvedValue(1),
+      countCouponRedemptions: jest.fn().mockResolvedValue(0),
       countAll: jest.fn().mockResolvedValue(1),
     };
 
@@ -305,6 +306,66 @@ describe('OrderService (Unit Tests)', () => {
 
       expect(order.discount).toBe(10);
       expect(mockCouponRepo.incrementUsedCount).toHaveBeenCalledWith('coup-1');
+    });
+
+    it('rejects a one-per-customer coupon the customer already redeemed', async () => {
+      const oncePerCustomer: ICoupon = {
+        id: 'coup-2',
+        code: 'WELCOME',
+        discountType: 'fixed',
+        discountAmount: 10,
+        minOrderAmount: 0,
+        startDate: new Date(Date.now() - 86400000),
+        expiryDate: new Date(Date.now() + 86400000),
+        usageLimit: 100,
+        usedCount: 1,
+        perUserLimit: 1,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      mockCouponRepo.findByCode.mockResolvedValue(oncePerCustomer);
+      mockOrderRepo.countCouponRedemptions.mockResolvedValue(1);
+
+      await expect(
+        orderService.createOrder(userId, {
+          shippingAddress: mockShippingAddress,
+          paymentMethod: 'stripe',
+          couponCode: 'welcome',
+          items: [{ productId: 'prod-1', quantity: 1 }],
+        }),
+      ).rejects.toThrow('You have already used this coupon');
+      expect(mockOrderRepo.countCouponRedemptions).toHaveBeenCalledWith(userId, 'WELCOME');
+      expect(mockCouponRepo.incrementUsedCount).not.toHaveBeenCalled();
+    });
+
+    it('stores the canonical coupon code on the order', async () => {
+      mockCouponRepo.findByCode.mockResolvedValue({
+        id: 'coup-3',
+        code: 'SPRING',
+        discountType: 'fixed',
+        discountAmount: 5,
+        minOrderAmount: 0,
+        startDate: new Date(Date.now() - 86400000),
+        expiryDate: new Date(Date.now() + 86400000),
+        usageLimit: 100,
+        usedCount: 0,
+        perUserLimit: 2,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as ICoupon);
+      mockOrderRepo.countCouponRedemptions.mockResolvedValue(1);
+
+      const order = await orderService.createOrder(userId, {
+        shippingAddress: mockShippingAddress,
+        paymentMethod: 'stripe',
+        couponCode: ' spring ',
+        items: [{ productId: 'prod-1', quantity: 1 }],
+      });
+
+      expect(order.couponCode).toBe('SPRING');
+      expect(order.discount).toBe(5);
     });
 
     it('should throw ValidationError if coupon is expired', async () => {

@@ -113,6 +113,7 @@ describe('Order Endpoints (Integration Tests)', () => {
         .fn()
         .mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
       countByUserId: jest.fn().mockResolvedValue(1),
+      countCouponRedemptions: jest.fn().mockResolvedValue(0),
       countAll: jest.fn().mockResolvedValue(1),
     };
 

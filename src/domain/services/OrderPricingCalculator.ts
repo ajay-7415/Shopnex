@@ -18,12 +18,14 @@ export class OrderPricingCalculator {
 
   /**
    * Validate coupon active status, start/expiry dates, min order amount, and usage limits.
+   * `userRedemptions` is how many live orders this customer already placed with the coupon.
    */
   public static validateCoupon(
     coupon: ICoupon | null,
     subtotal: number,
     categoryIds: readonly string[] = [],
     productIds: readonly string[] = [],
+    userRedemptions = 0,
   ): asserts coupon is ICoupon {
     if (!coupon || !coupon.isActive) {
       throw new ValidationError('Invalid or inactive coupon code');
@@ -46,6 +48,14 @@ export class OrderPricingCalculator {
 
     if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
       throw new ValidationError('Coupon usage limit reached');
+    }
+
+    if (coupon.perUserLimit && userRedemptions >= coupon.perUserLimit) {
+      throw new ValidationError(
+        coupon.perUserLimit === 1
+          ? 'You have already used this coupon'
+          : `You can use this coupon at most ${coupon.perUserLimit} times`,
+      );
     }
 
     if (
