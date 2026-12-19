@@ -47,6 +47,7 @@ describe('EmailJobHandlers', () => {
       sendOrderConfirmation: jest.fn().mockResolvedValue(true),
       sendOrderStatusUpdate: jest.fn().mockResolvedValue(true),
       sendPasswordReset: jest.fn().mockResolvedValue(true),
+      sendEmailVerification: jest.fn().mockResolvedValue(true),
     };
     users = { findById: jest.fn().mockResolvedValue(user) };
     orders = { findById: jest.fn().mockResolvedValue(order) };
@@ -86,6 +87,17 @@ describe('EmailJobHandlers', () => {
   it('sends the password reset link', async () => {
     await handlers.passwordReset({ email: 'a@b.c', resetToken: 't' });
     expect(email.sendPasswordReset).toHaveBeenCalledWith('a@b.c', 't');
+  });
+
+  it('sends the verification link to an unverified customer', async () => {
+    await handlers.emailVerification({ userId: 'u1', verificationToken: 'tok' });
+    expect(email.sendEmailVerification).toHaveBeenCalledWith('asha@example.com', 'Asha Rao', 'tok');
+  });
+
+  it('skips the verification email once the customer is verified', async () => {
+    users.findById.mockResolvedValue({ ...(user as object), isEmailVerified: true });
+    await handlers.emailVerification({ userId: 'u1', verificationToken: 'tok' });
+    expect(email.sendEmailVerification).not.toHaveBeenCalled();
   });
 
   it('fails permanently when the order is gone', async () => {

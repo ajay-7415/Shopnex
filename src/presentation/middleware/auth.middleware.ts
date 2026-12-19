@@ -47,6 +47,11 @@ export async function authenticate(
   if (!user?.isActive) {
     return next(new AuthenticationError('Account is unavailable'));
   }
-  req.user = { id: user.id, email: user.email, role: user.role };
+  req.user = {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    isEmailVerified: user.isEmailVerified === true,
+  };
   next();
 }

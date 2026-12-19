@@ -11,6 +11,7 @@ import {
   renderOrderConfirmationTemplate,
   renderOrderStatusTemplate,
   renderPasswordResetTemplate,
+  renderEmailVerificationTemplate,
 } from './emailTemplates';
 import { logger } from '../../shared/logger/Logger';
 
@@ -101,6 +102,20 @@ export class NodemailerService implements IEmailService {
       to: email,
       subject: 'Password Reset Request - Shopnex',
       html,
+    });
+  }
+
+  async sendEmailVerification(
+    email: string,
+    name: string,
+    verificationToken: string,
+  ): Promise<boolean> {
+    const frontendUrl = env.FRONTEND_URL ?? env.APP_URL;
+    const verifyUrl = `${frontendUrl}/verify-email?token=${encodeURIComponent(verificationToken)}`;
+    return this.sendEmail({
+      to: email,
+      subject: 'Confirm your email - Shopnex',
+      html: renderEmailVerificationTemplate(name, verifyUrl),
     });
   }
 }

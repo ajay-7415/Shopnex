@@ -37,6 +37,7 @@ describe('UserService (Unit Tests)', () => {
       findById: jest.fn(),
       findByEmail: jest.fn(),
       findByResetToken: jest.fn(),
+      findByEmailVerificationToken: jest.fn(),
       findWithPagination: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),

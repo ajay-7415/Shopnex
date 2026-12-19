@@ -48,6 +48,19 @@ export class AuthController {
     sendSuccess(res, null, 'Password has been reset successfully');
   };
 
+  verifyEmail = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.authService.verifyEmail(req.body);
+    sendSuccess(res, result, 'Email address verified');
+  };
+
+  resendEmailVerification = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new AuthenticationError();
+    }
+    await this.authService.resendEmailVerification(req.user.id);
+    sendSuccess(res, null, 'A new verification email is on its way');
+  };
+
   changePassword = async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {
       throw new AuthenticationError();

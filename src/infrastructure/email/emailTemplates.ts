@@ -164,3 +164,15 @@ export const renderPasswordResetTemplate = (resetUrl: string): string => {
   `,
   );
 };
+
+export const renderEmailVerificationTemplate = (name: string, verifyUrl: string): string => {
+  return emailWrapper(
+    'Confirm your email address',
+    `
+    <h2>Confirm your email, ${escapeHtml(name)}</h2>
+    <p>Please confirm that this is your email address so we can send you order updates and keep your account secure.</p>
+    <p><a href="${escapeHtml(verifyUrl)}" class="button">Confirm email</a></p>
+    <p style="font-size:13px;color:#6b778c;margin-top:20px;">This link expires in 24 hours. If you did not create a Shopnex account, you can ignore this email.</p>
+  `,
+  );
+};

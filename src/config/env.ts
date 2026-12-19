@@ -66,6 +66,12 @@ const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
 
+  // Require a confirmed email address before checkout.
+  REQUIRE_VERIFIED_EMAIL: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+
   // Background jobs
   JOB_WORKER_ENABLED: z
     .enum(['true', 'false'])

@@ -42,4 +42,5 @@ export interface IEmailService {
     newStatus: string,
   ): Promise<boolean>;
   sendPasswordReset(email: string, resetToken: string): Promise<boolean>;
+  sendEmailVerification(email: string, name: string, verificationToken: string): Promise<boolean>;
 }

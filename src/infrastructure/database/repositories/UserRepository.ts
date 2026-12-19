@@ -47,6 +47,14 @@ export class UserRepository implements IUserRepository {
     return user ? { ...this.toEntity(user), password: user.password } : null;
   }
 
+  async findByEmailVerificationToken(token: string): Promise<IUser | null> {
+    const user = await UserModel.findOne({
+      emailVerificationToken: token,
+      emailVerificationExpires: { $gt: new Date() },
+    });
+    return user ? this.toEntity(user) : null;
+  }
+
   async findByResetToken(token: string): Promise<IUser | null> {
     const user = await UserModel.findOne({
       passwordResetToken: token,

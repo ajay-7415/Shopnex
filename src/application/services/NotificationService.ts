@@ -38,6 +38,14 @@ export class NotificationService {
     );
   }
 
+  async verifyEmail(userId: string, verificationToken: string): Promise<void> {
+    await this.queue.enqueue(
+      JOB_TYPES.EMAIL_VERIFICATION_EMAIL,
+      { userId, verificationToken },
+      { maxAttempts: 3 },
+    );
+  }
+
   async passwordReset(email: string, resetToken: string): Promise<void> {
     // Reset links expire, so give up sooner than for other mail.
     await this.queue.enqueue(

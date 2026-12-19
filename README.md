@@ -220,6 +220,14 @@ Customers can look up their own order's shipping status, tracking number, and st
 
 Customers and admins can open a printable receipt for a paid order at `GET /api/v1/orders/:id/receipt`. The response is HTML and can be saved as PDF from the browser print dialog.
 
+## Email verification
+
+New accounts get a confirmation link by email. The link holds a random token that is valid for 24 hours; only its SHA-256 hash is stored. The welcome email goes out once the address is confirmed.
+
+- `POST /api/v1/auth/verify-email` with `{ "token": "..." }` confirms the address.
+- `POST /api/v1/auth/resend-verification` (signed in) sends a new link and cancels the old one.
+- Set `REQUIRE_VERIFIED_EMAIL=true` to block orders and checkout sessions from unconfirmed accounts with `403 EMAIL_NOT_VERIFIED`. It is off by default so existing accounts keep working.
+
 ## Background jobs and email delivery
 
 Welcome, order confirmation, order status and password reset emails are not sent inside the request. The API saves a job in MongoDB in the same transaction as the change, and a worker sends it. A failed send is retried with exponential backoff (5 attempts, 3 for password resets). A job that keeps failing is marked dead and kept for inspection.
@@ -269,6 +277,7 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `RATE_LIMIT_WINDOW_MS`    | Sliding rate limit window duration in milliseconds                  | `900000`                            |    No    |
 | `RATE_LIMIT_MAX_REQUESTS` | Maximum requests per window duration per IP                         | `100`                               |    No    |
 | `LOG_LEVEL`               | Pino structured logger verbosity (`debug`, `info`, `warn`, `error`) | `info`                              |    No    |
+| `REQUIRE_VERIFIED_EMAIL`  | Block checkout until the customer confirms their email              | `false`                             |    No    |
 | `JOB_WORKER_ENABLED`      | Run the background job worker in this instance                      | `true`                              |    No    |
 | `JOB_POLL_INTERVAL_MS`    | How often an idle worker checks for due jobs                        | `1000`                              |    No    |
 | `JOB_CONCURRENCY`         | Jobs one worker runs in parallel                                    | `4`                                 |    No    |
@@ -301,7 +310,7 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 
 ### Core Routes:
 
-- **Authentication**: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `GET /api/v1/auth/me`
+- **Authentication**: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `GET /api/v1/auth/me`, `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-verification`
 - **Users**: `GET /api/v1/users`, `GET /api/v1/users/:id`, `PATCH /api/v1/users/:id`, `DELETE /api/v1/users/:id`
 - **Products**: `GET /api/v1/products`, `POST /api/v1/products`, `GET /api/v1/products/:id`, `PATCH /api/v1/products/:id`, `DELETE /api/v1/products/:id`
 - **Categories**: `GET /api/v1/categories`, `POST /api/v1/categories`, `GET /api/v1/categories/:id`, `GET /api/v1/categories/tree`

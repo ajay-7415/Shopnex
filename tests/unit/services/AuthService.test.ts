@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { AuthService } from '../../../src/application/services/AuthService';
@@ -18,6 +19,7 @@ describe('AuthService (Unit Tests)', () => {
   let authService: AuthService;
   let passwordReset: jest.Mock;
   let welcome: jest.Mock;
+  let verifyEmail: jest.Mock;
   let mockUserRepo: jest.Mocked<IUserRepository>;
 
   const mockUser: IUser = {
@@ -38,6 +40,7 @@ describe('AuthService (Unit Tests)', () => {
       findById: jest.fn(),
       findByEmail: jest.fn(),
       findByResetToken: jest.fn(),
+      findByEmailVerificationToken: jest.fn(),
       findWithPagination: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -52,7 +55,8 @@ describe('AuthService (Unit Tests)', () => {
 
     passwordReset = jest.fn().mockResolvedValue(undefined);
     welcome = jest.fn().mockResolvedValue(undefined);
-    authService = new AuthService(mockUserRepo, { passwordReset, welcome });
+    verifyEmail = jest.fn().mockResolvedValue(undefined);
+    authService = new AuthService(mockUserRepo, { passwordReset, welcome, verifyEmail });
   });
 
   describe('register', () => {
@@ -73,6 +77,34 @@ describe('AuthService (Unit Tests)', () => {
       expect(result.tokens.refreshToken).toBeDefined();
       expect(mockUserRepo.create).toHaveBeenCalled();
       expect(mockUserRepo.update).toHaveBeenCalled();
+    });
+
+    it('stores only a hash of the verification token and emails the plain token', async () => {
+      mockUserRepo.findByEmail.mockResolvedValue(null);
+      mockUserRepo.create.mockResolvedValue(mockUser);
+      mockUserRepo.update.mockResolvedValue(mockUser);
+
+      await authService.register({
+        email: 'test@example.com',
+        password: 'Password123!',
+        firstName: 'John',
+        lastName: 'Doe',
+      });
+
+      const [userId, plainToken] = verifyEmail.mock.calls[0];
+      expect(userId).toBe(mockUser.id);
+      expect(plainToken).toMatch(/^[a-f0-9]{64}$/);
+
+      const stored = mockUserRepo.update.mock.calls
+        .map(([, data]) => data)
+        .find((data) => data.emailVerificationToken)!;
+      expect(stored.emailVerificationToken).toBe(
+        crypto.createHash('sha256').update(plainToken).digest('hex'),
+      );
+      expect(stored.emailVerificationExpires!.getTime()).toBeGreaterThan(
+        Date.now() + 23 * 60 * 60 * 1000,
+      );
+      expect(welcome).not.toHaveBeenCalled();
     });
 
     it('should throw ConflictError if email already exists', async () => {
@@ -283,6 +315,59 @@ describe('AuthService (Unit Tests)', () => {
           newPassword: 'NewPassword123!',
         }),
       ).rejects.toThrow(NotFoundError);
+    });
+  });
+
+  describe('verifyEmail', () => {
+    const token = 'a'.repeat(64);
+
+    it('marks the address verified, clears the token and queues the welcome email', async () => {
+      mockUserRepo.findByEmailVerificationToken.mockResolvedValue(mockUser);
+
+      const result = await authService.verifyEmail({ token });
+
+      expect(mockUserRepo.findByEmailVerificationToken).toHaveBeenCalledWith(
+        crypto.createHash('sha256').update(token).digest('hex'),
+      );
+      expect(mockUserRepo.update).toHaveBeenCalledWith(mockUser.id, {
+        isEmailVerified: true,
+        emailVerificationToken: null,
+        emailVerificationExpires: null,
+      });
+      expect(welcome).toHaveBeenCalledWith(mockUser.id);
+      expect(result).toEqual({ email: mockUser.email });
+    });
+
+    it('rejects an unknown or expired link', async () => {
+      mockUserRepo.findByEmailVerificationToken.mockResolvedValue(null);
+      await expect(authService.verifyEmail({ token })).rejects.toThrow(
+        'Email verification link is invalid or has expired',
+      );
+      expect(welcome).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('resendEmailVerification', () => {
+    it('issues a new link for an unverified account', async () => {
+      mockUserRepo.findById.mockResolvedValue({ ...mockUser, isEmailVerified: false });
+      await authService.resendEmailVerification(mockUser.id);
+      expect(verifyEmail).toHaveBeenCalledWith(
+        mockUser.id,
+        expect.stringMatching(/^[a-f0-9]{64}$/),
+      );
+    });
+
+    it('refuses when the address is already verified', async () => {
+      mockUserRepo.findById.mockResolvedValue({ ...mockUser, isEmailVerified: true });
+      await expect(authService.resendEmailVerification(mockUser.id)).rejects.toThrow(
+        'Email address is already verified',
+      );
+      expect(verifyEmail).not.toHaveBeenCalled();
+    });
+
+    it('fails for a missing user', async () => {
+      mockUserRepo.findById.mockResolvedValue(null);
+      await expect(authService.resendEmailVerification('missing')).rejects.toThrow('not found');
     });
   });
 });

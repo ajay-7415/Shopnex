@@ -12,6 +12,7 @@ import {
   getPaymentByOrderSchema,
 } from '../../validators/payment.validator';
 import { paymentRateLimiter, webhookRateLimiter } from '../../middleware/rateLimiter.middleware';
+import { requireVerifiedEmail } from '../../middleware/verifiedEmail.middleware';
 import { asyncHandler } from '../../../shared/utils';
 
 const paymentRouter = Router();
@@ -29,6 +30,7 @@ paymentRouter.post(
   '/checkout-session',
   authenticate,
   paymentRateLimiter,
+  requireVerifiedEmail(),
   validate(createCheckoutSessionSchema),
   asyncHandler((req, res) => getController().createCheckoutSession(req, res)),
 );

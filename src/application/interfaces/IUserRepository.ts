@@ -21,6 +21,8 @@ export interface UpdateUserData {
   refreshToken?: string | null;
   passwordResetToken?: string | null;
   passwordResetExpires?: Date | null;
+  emailVerificationToken?: string | null;
+  emailVerificationExpires?: Date | null;
   loginAttempts?: number;
   lockUntil?: Date | null;
 }
@@ -40,6 +42,8 @@ export interface IUserRepository {
   findById(id: string, credential?: 'password' | 'refreshToken'): Promise<IUser | null>;
   findByEmail(email: string): Promise<IUser | null>;
   findByResetToken(token: string): Promise<IUser | null>;
+  /** Finds the user holding this (hashed) verification token while it is still valid. */
+  findByEmailVerificationToken(token: string): Promise<IUser | null>;
   findWithPagination(
     filters: UserQueryFilters,
     pagination: PaginationQuery,

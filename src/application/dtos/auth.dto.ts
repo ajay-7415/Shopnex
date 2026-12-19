@@ -26,6 +26,10 @@ export interface ResetPasswordDTO {
   password: string;
 }
 
+export interface VerifyEmailDTO {
+  token: string;
+}
+
 export interface ChangePasswordDTO {
   currentPassword: string;
   newPassword: string;

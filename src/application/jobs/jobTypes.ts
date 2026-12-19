@@ -8,6 +8,7 @@ export const JOB_TYPES = {
   ORDER_CONFIRMATION_EMAIL: 'email.order-confirmation',
   ORDER_STATUS_EMAIL: 'email.order-status',
   PASSWORD_RESET_EMAIL: 'email.password-reset',
+  EMAIL_VERIFICATION_EMAIL: 'email.verification',
 } as const;
 
 export type JobType = (typeof JOB_TYPES)[keyof typeof JOB_TYPES];
@@ -17,6 +18,7 @@ export interface JobPayloads {
   [JOB_TYPES.ORDER_CONFIRMATION_EMAIL]: { orderId: string };
   [JOB_TYPES.ORDER_STATUS_EMAIL]: { orderId: string; status: string };
   [JOB_TYPES.PASSWORD_RESET_EMAIL]: { email: string; resetToken: string };
+  [JOB_TYPES.EMAIL_VERIFICATION_EMAIL]: { userId: string; verificationToken: string };
 }
 
 export type JobHandler<T extends JobType = JobType> = (payload: JobPayloads[T]) => Promise<void>;

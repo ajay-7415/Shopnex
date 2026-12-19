@@ -25,7 +25,8 @@ export class EmailJobHandlers {
       .register(JOB_TYPES.WELCOME_EMAIL, (payload) => this.welcome(payload))
       .register(JOB_TYPES.ORDER_CONFIRMATION_EMAIL, (payload) => this.orderConfirmation(payload))
       .register(JOB_TYPES.ORDER_STATUS_EMAIL, (payload) => this.orderStatus(payload))
-      .register(JOB_TYPES.PASSWORD_RESET_EMAIL, (payload) => this.passwordReset(payload));
+      .register(JOB_TYPES.PASSWORD_RESET_EMAIL, (payload) => this.passwordReset(payload))
+      .register(JOB_TYPES.EMAIL_VERIFICATION_EMAIL, (payload) => this.emailVerification(payload));
   }
 
   async welcome({ userId }: JobPayloads[typeof JOB_TYPES.WELCOME_EMAIL]): Promise<void> {
@@ -62,6 +63,18 @@ export class EmailJobHandlers {
     resetToken,
   }: JobPayloads[typeof JOB_TYPES.PASSWORD_RESET_EMAIL]): Promise<void> {
     this.assertSent(await this.email.sendPasswordReset(email, resetToken));
+  }
+
+  async emailVerification({
+    userId,
+    verificationToken,
+  }: JobPayloads[typeof JOB_TYPES.EMAIL_VERIFICATION_EMAIL]): Promise<void> {
+    const user = await this.requireUser(userId);
+    // Nothing to do if the customer verified through an earlier email.
+    if (user.isEmailVerified) return;
+    this.assertSent(
+      await this.email.sendEmailVerification(user.email, this.fullName(user), verificationToken),
+    );
   }
 
   private async requireUser(userId: string): Promise<IUser> {

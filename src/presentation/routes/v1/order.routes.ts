@@ -12,6 +12,7 @@ import {
   orderQuerySchema,
   orderIdParamSchema,
 } from '../../validators/order.validator';
+import { requireVerifiedEmail } from '../../middleware/verifiedEmail.middleware';
 import { asyncHandler } from '../../../shared/utils';
 
 const orderRouter = Router();
@@ -23,6 +24,7 @@ orderRouter.use(authenticate);
 // Customer routes
 orderRouter.post(
   '/',
+  requireVerifiedEmail(),
   validate(createOrderSchema),
   asyncHandler((req, res) => getController().createOrder(req, res)),
 );

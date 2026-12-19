@@ -10,6 +10,7 @@ import {
   ForgotPasswordDTO,
   ResetPasswordDTO,
   ChangePasswordDTO,
+  VerifyEmailDTO,
   AuthResponse,
   AuthTokens,
 } from '../dtos/auth.dto';
@@ -29,8 +30,31 @@ export class AuthService {
   constructor(
     @inject('UserRepository') private readonly userRepository: IUserRepository,
     @inject(NotificationService)
-    private readonly notifications: Pick<NotificationService, 'passwordReset' | 'welcome'>,
+    private readonly notifications: Pick<
+      NotificationService,
+      'passwordReset' | 'welcome' | 'verifyEmail'
+    >,
   ) {}
+
+  /** How long an email verification link stays valid. */
+  static readonly EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+
+  private static hashToken(token: string): string {
+    return crypto.createHash('sha256').update(token).digest('hex');
+  }
+
+  /**
+   * Creates a fresh verification token, stores only its hash, and queues the
+   * email that carries the plain token. Any earlier link stops working.
+   */
+  private async issueEmailVerification(userId: string): Promise<void> {
+    const token = crypto.randomBytes(32).toString('hex');
+    await this.userRepository.update(userId, {
+      emailVerificationToken: AuthService.hashToken(token),
+      emailVerificationExpires: new Date(Date.now() + AuthService.EMAIL_VERIFICATION_TTL_MS),
+    });
+    await this.notifications.verifyEmail(userId, token);
+  }
 
   /**
    * Generates Access Token and Refresh Token for a user.
@@ -98,7 +122,8 @@ export class AuthService {
 
     // Save refresh token
     await this.userRepository.update(user.id, { refreshToken: tokens.refreshToken });
-    await this.notifications.welcome(user.id);
+    // The welcome email follows once the address is confirmed.
+    await this.issueEmailVerification(user.id);
 
     return this.formatAuthResponse(user, tokens);
   }
@@ -233,6 +258,40 @@ export class AuthService {
       passwordResetExpires: null,
       refreshToken: null, // Revoke active sessions
     });
+  }
+
+  /**
+   * Confirms the email address behind a verification link.
+   */
+  async verifyEmail(dto: VerifyEmailDTO): Promise<{ email: string }> {
+    const user = await this.userRepository.findByEmailVerificationToken(
+      AuthService.hashToken(dto.token),
+    );
+    if (!user) {
+      throw new ValidationError('Email verification link is invalid or has expired');
+    }
+
+    await this.userRepository.update(user.id, {
+      isEmailVerified: true,
+      emailVerificationToken: null,
+      emailVerificationExpires: null,
+    });
+    await this.notifications.welcome(user.id);
+    return { email: user.email };
+  }
+
+  /**
+   * Sends a new verification link to a signed-in user who has not confirmed yet.
+   */
+  async resendEmailVerification(userId: string): Promise<void> {
+    const user = await this.userRepository.findById(userId);
+    if (!user) {
+      throw new NotFoundError('User');
+    }
+    if (user.isEmailVerified) {
+      throw new ValidationError('Email address is already verified');
+    }
+    await this.issueEmailVerification(user.id);
   }
 
   /**

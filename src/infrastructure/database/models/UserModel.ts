@@ -22,6 +22,8 @@ export interface IUserDocument extends Document {
   refreshToken?: string | null;
   passwordResetToken?: string | null;
   passwordResetExpires?: Date | null;
+  emailVerificationToken?: string | null;
+  emailVerificationExpires?: Date | null;
   loginAttempts: number;
   lockUntil?: Date | null;
   createdAt: Date;
@@ -102,6 +104,16 @@ const UserSchema = new Schema<IUserDocument>(
       type: Date,
       select: false,
     },
+    // SHA-256 hash of the link token; the plain token only ever lives in the email.
+    emailVerificationToken: {
+      type: String,
+      select: false,
+      index: { sparse: true },
+    },
+    emailVerificationExpires: {
+      type: Date,
+      select: false,
+    },
     loginAttempts: {
       type: Number,
       default: 0,
@@ -123,6 +135,8 @@ const UserSchema = new Schema<IUserDocument>(
         delete ret.refreshToken;
         delete ret.passwordResetToken;
         delete ret.passwordResetExpires;
+        delete ret.emailVerificationToken;
+        delete ret.emailVerificationExpires;
         return ret;
       },
     },

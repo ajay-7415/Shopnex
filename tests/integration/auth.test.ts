@@ -33,6 +33,7 @@ describe('Auth Endpoints (Integration Tests)', () => {
       findById: jest.fn(),
       findByEmail: jest.fn(),
       findByResetToken: jest.fn(),
+      findByEmailVerificationToken: jest.fn(),
       findWithPagination: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -72,6 +73,7 @@ describe('Auth Endpoints (Integration Tests)', () => {
     const auth = new AuthService(users, {
       passwordReset: async () => undefined,
       welcome: async () => undefined,
+      verifyEmail: async () => undefined,
     });
 
     const { tokens } = await auth.login({ email: mockUser.email, password });

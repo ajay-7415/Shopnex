@@ -86,4 +86,22 @@ describe('NodemailerService (Unit Tests)', () => {
       expect(result).toBe(true);
     });
   });
+
+  describe('sendEmailVerification', () => {
+    it('sends the confirmation link with the escaped name', async () => {
+      const send = jest.spyOn(emailService, 'sendEmail');
+      const result = await emailService.sendEmailVerification(
+        'alice@example.com',
+        'Alice <b>',
+        'abc123',
+      );
+
+      expect(result).toBe(true);
+      const [options] = send.mock.calls[0];
+      expect(options.to).toBe('alice@example.com');
+      expect(options.html).toContain('/verify-email?token=abc123');
+      expect(options.html).toContain('Alice &lt;b&gt;');
+      expect(options.html).not.toContain('Alice <b>');
+    });
+  });
 });

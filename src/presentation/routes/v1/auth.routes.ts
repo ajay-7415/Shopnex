@@ -11,6 +11,7 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   changePasswordSchema,
+  verifyEmailSchema,
 } from '../../validators/auth.validator';
 import { asyncHandler } from '../../../shared/utils';
 
@@ -54,6 +55,13 @@ authRouter.post(
   asyncHandler((req, res) => getController().resetPassword(req, res)),
 );
 
+authRouter.post(
+  '/verify-email',
+  authRateLimiter,
+  validate(verifyEmailSchema),
+  asyncHandler((req, res) => getController().verifyEmail(req, res)),
+);
+
 // Protected routes
 authRouter.get(
   '/me',
@@ -73,6 +81,13 @@ authRouter.post(
   accountRateLimiter,
   validate(changePasswordSchema),
   asyncHandler((req, res) => getController().changePassword(req, res)),
+);
+
+authRouter.post(
+  '/resend-verification',
+  authenticate,
+  accountRateLimiter,
+  asyncHandler((req, res) => getController().resendEmailVerification(req, res)),
 );
 
 export { authRouter };

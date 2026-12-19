@@ -33,6 +33,7 @@ describe('Email Endpoints (Integration Tests)', () => {
       sendOrderConfirmation: jest.fn().mockResolvedValue(true),
       sendOrderStatusUpdate: jest.fn().mockResolvedValue(true),
       sendPasswordReset: jest.fn().mockResolvedValue(true),
+      sendEmailVerification: jest.fn().mockResolvedValue(true),
     };
 
     container.registerInstance('IEmailService', mockEmailService);
