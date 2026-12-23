@@ -1,0 +1,162 @@
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import * as os from 'node:os';
+import mongoose from 'mongoose';
+import { CartService } from '../../src/application/services/CartService';
+import { OrderCancellationService } from '../../src/application/services/OrderCancellationService';
+import { OrderService } from '../../src/application/services/OrderService';
+import { OrderStatus } from '../../src/domain/enums/OrderStatus';
+import { PaymentStatus } from '../../src/domain/enums/PaymentStatus';
+import { ProductStatus } from '../../src/domain/enums/ProductStatus';
+import { MongoTransactionRunner } from '../../src/infrastructure/database/MongoTransactionRunner';
+import { CartModel } from '../../src/infrastructure/database/models/CartModel';
+import { CouponModel } from '../../src/infrastructure/database/models/CouponModel';
+import { OrderModel } from '../../src/infrastructure/database/models/OrderModel';
+import { CartRepository } from '../../src/infrastructure/database/repositories/CartRepository';
+import { CouponRepository } from '../../src/infrastructure/database/repositories/CouponRepository';
+import { OrderRepository } from '../../src/infrastructure/database/repositories/OrderRepository';
+import { ProductRepository } from '../../src/infrastructure/database/repositories/ProductRepository';
+
+// These need transactions, so the server must be a replica set.
+const mongoUri = process.env.SHOPNEX_TEST_MONGODB_URI;
+const describeWithReplicaSet = mongoUri?.includes('replicaSet=') ? describe : describe.skip;
+
+describeWithReplicaSet('Carts and orders in MongoDB', () => {
+  const userId = '507f1f77bcf86cd799439011';
+  const products = new ProductRepository();
+  const orders = new OrderRepository();
+  const coupons = new CouponRepository();
+  const carts = new CartRepository();
+  const transactions = new MongoTransactionRunner();
+  const cartService = new CartService(carts, products, transactions);
+  const orderService = new OrderService(
+    orders,
+    products,
+    carts,
+    coupons,
+    transactions,
+    new OrderCancellationService(
+      orders,
+      products,
+      coupons,
+      { findByOrderId: async () => null },
+      { expireCheckoutSession: async () => undefined },
+    ),
+  );
+
+  const createProduct = (sku: string, stock = 10) =>
+    products.create({
+      name: sku,
+      slug: sku.toLowerCase(),
+      sku,
+      price: 100,
+      stock,
+      status: ProductStatus.PUBLISHED,
+      isActive: true,
+    });
+
+  const placeOrder = (productId: string, couponCode?: string) =>
+    orderService.createOrder(userId, {
+      shippingAddress: {
+        fullName: 'Test Customer',
+        phone: '5551234567',
+        addressLine1: '1 Test Street',
+        city: 'Testville',
+        state: 'TS',
+        postalCode: '12345',
+        country: 'US',
+      },
+      paymentMethod: 'stripe',
+      items: [{ productId, quantity: 1 }],
+      couponCode,
+    });
+
+  beforeAll(async () => {
+    mongoose.set('transactionAsyncLocalStorage', true);
+    await mongoose.connect(mongoUri!, {
+      dbName: `shopnex_orders_test_${randomUUID().replace(/-/g, '')}`,
+      serverSelectionTimeoutMS: 5_000,
+      // Supply the OS module directly so Jest's VM can build MongoDB handshake metadata.
+      runtimeAdapters: { os },
+    });
+    await Promise.all([CartModel.init(), CouponModel.init(), OrderModel.init()]);
+  }, 30_000);
+
+  afterAll(async () => {
+    try {
+      if (mongoose.connection.readyState === 1) await mongoose.connection.dropDatabase();
+    } finally {
+      await mongoose.disconnect();
+    }
+  });
+
+  it('keeps every item added to a cart at the same time', async () => {
+    const added = await Promise.all(
+      ['CART-A', 'CART-B', 'CART-C'].map((sku) => createProduct(sku)),
+    );
+
+    await Promise.all(
+      added.map(({ id }) => cartService.addItem(userId, { productId: id, quantity: 1 })),
+    );
+
+    await expect(carts.findByUserId(userId)).resolves.toMatchObject({
+      itemCount: 3,
+      subtotal: 300,
+    });
+  });
+
+  it('never sells more than the stock', async () => {
+    const product = await createProduct('LAST-ONE', 1);
+
+    const results = await Promise.allSettled([placeOrder(product.id), placeOrder(product.id)]);
+
+    expect(results.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    await expect(products.findById(product.id)).resolves.toMatchObject({ stock: 0 });
+  });
+
+  it('applies a one-per-customer coupon once, and again after cancelling', async () => {
+    const product = await createProduct('COUPON-ITEM');
+    await coupons.create({
+      code: 'ONCE',
+      discountType: 'percentage',
+      discountAmount: 10,
+      expiryDate: new Date(Date.now() + 86_400_000),
+      perUserLimit: 1,
+      isActive: true,
+    });
+    const usedCount = async () => (await coupons.findByCode('ONCE'))?.usedCount;
+
+    const results = await Promise.allSettled([
+      placeOrder(product.id, 'once'),
+      placeOrder(product.id, 'ONCE'),
+    ]);
+    const placed = results.flatMap((result) =>
+      result.status === 'fulfilled' ? [result.value] : [],
+    );
+    expect(placed).toHaveLength(1);
+    expect(await usedCount()).toBe(1);
+
+    await orderService.cancelOrder(userId, placed[0].id, {});
+    expect(await usedCount()).toBe(0);
+    await expect(products.findById(product.id)).resolves.toMatchObject({ stock: 10 });
+    await expect(placeOrder(product.id, 'ONCE')).resolves.toMatchObject({ couponCode: 'ONCE' });
+  });
+
+  it('finds unpaid online orders and verified purchases', async () => {
+    const product = await createProduct('LOOKUP-ITEM');
+    const { id } = await placeOrder(product.id);
+    const later = new Date(Date.now() + 60_000);
+
+    expect(await orders.findUnpaidOnlineIds(later, 100)).toContain(id);
+    expect(await orders.findUnpaidOnlineIds(later, 100, id)).not.toContain(id);
+    expect(await orders.findUnpaidOnlineIds(new Date(0), 100)).toEqual([]);
+    await expect(orders.hasPurchased(userId, product.id)).resolves.toBe(false);
+
+    await orders.update(id, {
+      paymentStatus: PaymentStatus.PAID,
+      orderStatus: OrderStatus.PROCESSING,
+    });
+    expect(await orders.findUnpaidOnlineIds(later, 100)).not.toContain(id);
+    await expect(orders.hasPurchased(userId, product.id)).resolves.toBe(true);
+  });
+});

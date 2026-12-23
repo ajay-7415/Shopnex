@@ -76,7 +76,9 @@ describe('CartService (Unit Tests)', () => {
       existsBySku: jest.fn(),
     };
 
-    cartService = new CartService(mockCartRepo, mockProductRepo);
+    cartService = new CartService(mockCartRepo, mockProductRepo, {
+      run: (operation) => operation(),
+    });
   });
 
   describe('getCart', () => {

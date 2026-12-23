@@ -3,6 +3,7 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../../src/app';
 import { container } from '../../src/container';
+import { ITransactionRunner } from '../../src/application/interfaces/ITransactionRunner';
 import { ICartRepository } from '../../src/application/interfaces/ICartRepository';
 import { IProductRepository } from '../../src/application/interfaces/IProductRepository';
 import { UserRole } from '../../src/domain/enums/UserRole';
@@ -90,6 +91,9 @@ describe('Cart Endpoints (Integration Tests)', () => {
 
     container.registerInstance('ICartRepository', mockCartRepo);
     container.registerInstance('IProductRepository', mockProductRepo);
+    container.registerInstance<ITransactionRunner>('ITransactionRunner', {
+      run: (operation) => operation(),
+    });
     app = createApp();
   });
 

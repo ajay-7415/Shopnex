@@ -1,6 +1,7 @@
 import { inject, injectable } from 'tsyringe';
 import { ICartRepository } from '../interfaces/ICartRepository';
 import { IProductRepository } from '../interfaces/IProductRepository';
+import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { ICart, ICartItem } from '../../domain/entities/Cart';
 import { AddToCartDto, UpdateCartItemQuantityDto } from '../dtos/cart.dto';
 import { NotFoundError, ValidationError } from '../../shared/errors';
@@ -11,6 +12,7 @@ export class CartService {
   constructor(
     @inject('ICartRepository') private cartRepository: ICartRepository,
     @inject('IProductRepository') private productRepository: IProductRepository,
+    @inject('ITransactionRunner') private transactions: ITransactionRunner,
   ) {}
 
   private recalculateCart(cart: Partial<ICart> & { items: ICartItem[] }): void {
@@ -28,19 +30,30 @@ export class CartService {
       return existing;
     }
 
-    return this.cartRepository.save({
-      userId,
-      items: [],
-      itemCount: 0,
-      totalQuantity: 0,
-      subtotal: 0,
-      discount: 0,
-      total: 0,
-      couponCode: null,
-    });
+    // Look again inside the transaction: another request may have just filled the cart.
+    return this.transactions.run(
+      async () =>
+        (await this.cartRepository.findByUserId(userId)) ??
+        this.cartRepository.save({
+          userId,
+          items: [],
+          itemCount: 0,
+          totalQuantity: 0,
+          subtotal: 0,
+          discount: 0,
+          total: 0,
+          couponCode: null,
+        }),
+    );
   }
 
+  // Each change reads the cart and writes it back whole. The transaction retries
+  // when another request changed it in between, so neither change is lost.
   async addItem(userId: string, dto: AddToCartDto): Promise<ICart> {
+    return this.transactions.run(() => this.addItemOnce(userId, dto));
+  }
+
+  private async addItemOnce(userId: string, dto: AddToCartDto): Promise<ICart> {
     if (dto.quantity < 1) {
       throw new ValidationError('Quantity must be at least 1');
     }
@@ -133,6 +146,14 @@ export class CartService {
     productId: string,
     dto: UpdateCartItemQuantityDto,
   ): Promise<ICart> {
+    return this.transactions.run(() => this.updateItemQuantityOnce(userId, productId, dto));
+  }
+
+  private async updateItemQuantityOnce(
+    userId: string,
+    productId: string,
+    dto: UpdateCartItemQuantityDto,
+  ): Promise<ICart> {
     const cart = await this.cartRepository.findByUserId(userId);
     if (!cart || cart.items.length === 0) {
       throw new NotFoundError('Cart is empty');
@@ -187,6 +208,14 @@ export class CartService {
   }
 
   async removeItem(userId: string, productId: string, variantId?: string): Promise<ICart> {
+    return this.transactions.run(() => this.removeItemOnce(userId, productId, variantId));
+  }
+
+  private async removeItemOnce(
+    userId: string,
+    productId: string,
+    variantId?: string,
+  ): Promise<ICart> {
     const cart = await this.cartRepository.findByUserId(userId);
     if (!cart) {
       throw new NotFoundError('Cart is empty');
