@@ -44,7 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `JWT_SECRET` must have at least 32 characters when `NODE_ENV` is `production` or `staging`.
 - Orders only move forward in status. `REFUNDED` is set by a refund, not by a status update.
-- Responses are compressed. Public product and category responses may be cached for 30 seconds, and the category tree is cached for up to a minute.
+- Responses are compressed. Public product and category responses may be cached for 30 seconds, the category tree is cached for up to a minute, and product counts can lag by up to two.
 - Adding a product with variants to the cart requires a `variantId`, as checkout does.
 - Stock updates that set only the total of a product with variants are refused.
 - Reusing a refresh token more than ten seconds after it was replaced ends the session, and changing a password invalidates existing access tokens.
