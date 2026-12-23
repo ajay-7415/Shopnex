@@ -10,6 +10,7 @@ import { NotFoundError, AuthorizationError, AppError } from '../../../src/shared
 
 describe('ReviewService (Unit Tests)', () => {
   let reviewService: ReviewService;
+  const hasPurchased = jest.fn();
   let mockReviewRepo: jest.Mocked<IReviewRepository>;
   let mockProductRepo: jest.Mocked<IProductRepository>;
 
@@ -78,7 +79,9 @@ describe('ReviewService (Unit Tests)', () => {
       existsBySku: jest.fn(),
     };
 
-    reviewService = new ReviewService(mockReviewRepo, mockProductRepo);
+    reviewService = new ReviewService(mockReviewRepo, mockProductRepo, {
+      hasPurchased: hasPurchased.mockResolvedValue(false),
+    });
   });
 
   describe('createReview', () => {
@@ -110,6 +113,24 @@ describe('ReviewService (Unit Tests)', () => {
         averageRating: 5.0,
         reviewCount: 2,
       });
+    });
+
+    it.each([true, false])('marks the purchase as verified only if it is: %s', async (paid) => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockReviewRepo.findByProductAndUser.mockResolvedValue(null);
+      mockReviewRepo.create.mockResolvedValue(mockReview);
+      hasPurchased.mockResolvedValue(paid);
+
+      await reviewService.createReview(productId, userId, 'John Doe', {
+        rating: 5,
+        title: 'Great',
+        comment: 'Very good product',
+      });
+
+      expect(hasPurchased).toHaveBeenCalledWith(userId, productId);
+      expect(mockReviewRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ isVerifiedPurchase: paid }),
+      );
     });
 
     it('should throw NotFoundError if product does not exist', async () => {

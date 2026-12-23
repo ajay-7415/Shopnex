@@ -116,6 +116,7 @@ describe('Order Endpoints (Integration Tests)', () => {
       countAll: jest.fn().mockResolvedValue(1),
       countCouponRedemptions: jest.fn().mockResolvedValue(0),
       findUnpaidOnlineIds: jest.fn(),
+      hasPurchased: jest.fn(),
     };
 
     mockProductRepo = {

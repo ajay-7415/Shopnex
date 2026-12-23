@@ -1,5 +1,6 @@
 import { injectable, inject } from 'tsyringe';
 import { IReviewRepository } from '../interfaces/IReviewRepository';
+import { IOrderRepository } from '../interfaces/IOrderRepository';
 import { IProductRepository } from '../interfaces/IProductRepository';
 import {
   CreateReviewDto,
@@ -10,6 +11,7 @@ import {
 import { isAdminRole } from '../../domain/enums/UserRole';
 import { ReviewStatus } from '../../domain/enums/ReviewStatus';
 import { NotFoundError, AuthorizationError, AppError } from '../../shared/errors';
+import { parsePagination } from '../../shared/utils/pagination';
 import { logger } from '../../shared/logger/Logger';
 
 @injectable()
@@ -17,6 +19,8 @@ export class ReviewService {
   constructor(
     @inject('IReviewRepository') private readonly reviewRepository: IReviewRepository,
     @inject('IProductRepository') private readonly productRepository: IProductRepository,
+    @inject('IOrderRepository')
+    private readonly orderRepository: Pick<IOrderRepository, 'hasPurchased'>,
   ) {}
 
   private async syncProductRating(productId: string): Promise<void> {
@@ -55,7 +59,7 @@ export class ReviewService {
       title: dto.title,
       comment: dto.comment,
       status: ReviewStatus.APPROVED,
-      isVerifiedPurchase: true,
+      isVerifiedPurchase: await this.orderRepository.hasPurchased(userId, productId),
     });
 
     await this.syncProductRating(productId);
@@ -66,9 +70,10 @@ export class ReviewService {
 
   async getProductReviews(
     productId: string,
-    page: number = 1,
-    limit: number = 10,
+    requestedPage: number = 1,
+    requestedLimit: number = 10,
   ): Promise<{ reviews: ReviewResponseDto[]; total: number }> {
+    const { page, limit } = parsePagination({ page: requestedPage, limit: requestedLimit });
     const product = await this.productRepository.findById(productId);
     if (!product) {
       throw new NotFoundError('Product');
@@ -84,7 +89,12 @@ export class ReviewService {
   async getAllReviewsAdmin(
     query: ReviewQueryDto,
   ): Promise<{ reviews: ReviewResponseDto[]; total: number }> {
-    const result = await this.reviewRepository.findAll(query);
+    const { page, limit } = parsePagination({ page: query.page, limit: query.limit });
+    const result = await this.reviewRepository.findAll({
+      ...query,
+      page,
+      limit,
+    });
     return {
       reviews: result.reviews as ReviewResponseDto[],
       total: result.total,

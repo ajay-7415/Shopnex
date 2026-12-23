@@ -13,5 +13,7 @@ export interface IOrderRepository {
   countCouponRedemptions(userId: string, couponCode: string): Promise<number>;
   /** Ids, in ascending order, of pending online orders that are still unpaid. */
   findUnpaidOnlineIds(placedBefore: Date, limit: number, afterId?: string): Promise<string[]>;
+  /** Whether the user has a paid order containing the product. */
+  hasPurchased(userId: string, productId: string): Promise<boolean>;
   countAll(): Promise<number>;
 }

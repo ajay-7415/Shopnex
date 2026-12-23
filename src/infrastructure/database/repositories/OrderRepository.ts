@@ -180,6 +180,15 @@ export class OrderRepository implements IOrderRepository {
     return orders.map(({ _id }) => _id.toString());
   }
 
+  async hasPurchased(userId: string, productId: string): Promise<boolean> {
+    const order = await OrderModel.exists({
+      userId: new mongoose.Types.ObjectId(userId),
+      'items.productId': new mongoose.Types.ObjectId(productId),
+      paymentStatus: PaymentStatus.PAID,
+    });
+    return order !== null;
+  }
+
   async countAll(): Promise<number> {
     return OrderModel.countDocuments();
   }

@@ -116,6 +116,7 @@ describe('Review Endpoints (Integration Tests)', () => {
 
     container.registerInstance('IReviewRepository', mockReviewRepo);
     container.registerInstance('IProductRepository', mockProductRepo);
+    container.registerInstance('IOrderRepository', { hasPurchased: async () => false });
 
     app = createApp();
   });
@@ -181,6 +182,15 @@ describe('Review Endpoints (Integration Tests)', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data.reviews).toHaveLength(1);
     });
+
+    it('caps the page size anonymous callers can request', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockReviewRepo.findByProductId.mockResolvedValue({ reviews: [], total: 0 });
+
+      await request(app).get(`/api/v1/reviews/products/${productId}?limit=1000000`);
+
+      expect(mockReviewRepo.findByProductId).toHaveBeenCalledWith(productId, 1, 100);
+    });
   });
 
   describe('GET /api/v1/reviews/admin', () => {
@@ -192,6 +202,19 @@ describe('Review Endpoints (Integration Tests)', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(response.body.data.reviews).toHaveLength(1);
+    });
+
+    it('falls back to defaults for malformed page numbers', async () => {
+      mockReviewRepo.findAll.mockResolvedValue({ reviews: [], total: 0 });
+
+      await request(app)
+        .get('/api/v1/reviews/admin?page=abc&limit=-3')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(mockReviewRepo.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, limit: 1 }),
+      );
     });
 
     it('should forbid customer from accessing admin reviews (403)', async () => {

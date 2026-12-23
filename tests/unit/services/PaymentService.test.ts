@@ -101,6 +101,7 @@ describe('PaymentService (Unit Tests)', () => {
       countAll: jest.fn(),
       countCouponRedemptions: jest.fn(),
       findUnpaidOnlineIds: jest.fn(),
+      hasPurchased: jest.fn(),
     };
 
     mockStripeProvider = {

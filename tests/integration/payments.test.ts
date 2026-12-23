@@ -116,6 +116,7 @@ describe('Payment Endpoints (Integration Tests)', () => {
       countAll: jest.fn(),
       countCouponRedemptions: jest.fn(),
       findUnpaidOnlineIds: jest.fn(),
+      hasPurchased: jest.fn(),
     };
 
     mockStripeProvider = {
