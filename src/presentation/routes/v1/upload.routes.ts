@@ -5,17 +5,21 @@ import { authenticate } from '../../middleware/auth.middleware';
 import { authorize } from '../../middleware/rbac.middleware';
 import { UserRole } from '../../../domain/enums/UserRole';
 import { uploadSingle, uploadMultiple } from '../../middleware/upload.middleware';
+import { validate } from '../../middleware/validate.middleware';
+import { uploadImageSchema } from '../../validators/upload.validator';
 import { uploadRateLimiter } from '../../middleware/rateLimiter.middleware';
 import { asyncHandler } from '../../../shared/utils';
 
 const uploadRouter = Router();
 const getController = () => container.resolve(UploadController);
 
-// Authenticated users can upload images
+// Only products and categories have images, and only admins edit those.
 uploadRouter.post(
   '/image',
   authenticate,
+  authorize(UserRole.ADMIN),
   uploadRateLimiter,
+  validate(uploadImageSchema),
   uploadSingle,
   asyncHandler((req, res) => getController().uploadSingle(req, res)),
 );
@@ -23,7 +27,9 @@ uploadRouter.post(
 uploadRouter.post(
   '/images',
   authenticate,
+  authorize(UserRole.ADMIN),
   uploadRateLimiter,
+  validate(uploadImageSchema),
   uploadMultiple,
   asyncHandler((req, res) => getController().uploadMultiple(req, res)),
 );

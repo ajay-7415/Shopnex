@@ -3100,6 +3100,9 @@ paths:
           required: false
           schema:
             type: string
+            enum:
+              - products
+              - categories
       requestBody:
         required: true
         content:
@@ -3132,6 +3135,9 @@ paths:
           required: false
           schema:
             type: string
+            enum:
+              - products
+              - categories
       requestBody:
         required: true
         content:

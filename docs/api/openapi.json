@@ -4765,7 +4765,11 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "products",
+                "categories"
+              ]
             }
           }
         ],
@@ -4818,7 +4822,11 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "products",
+                "categories"
+              ]
             }
           }
         ],

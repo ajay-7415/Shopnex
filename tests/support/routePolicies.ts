@@ -109,8 +109,8 @@ export const ROUTE_POLICIES: Record<string, RoutePolicy> = {
   'DELETE /wishlist/products/:productId': CUSTOMER,
   'POST /wishlist/products/:productId/move-to-cart': CUSTOMER,
 
-  'POST /uploads/image': CUSTOMER,
-  'POST /uploads/images': CUSTOMER,
+  'POST /uploads/image': STAFF,
+  'POST /uploads/images': STAFF,
   'DELETE /uploads/:publicId': STAFF,
 
   'POST /returns/orders/:orderId': OWNER,
