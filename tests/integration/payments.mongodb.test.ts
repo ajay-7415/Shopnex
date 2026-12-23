@@ -203,6 +203,30 @@ describeWithReplicaSet('Payments, refunds and returns in MongoDB', () => {
     await expect(deliverAll()).resolves.toBeUndefined();
   });
 
+  it('changes a return only together with the email about it', async () => {
+    const orderId = await createDeliveredOrder();
+    const { id } = await requestReturn(orderId, 1);
+    const queue = jest.spyOn(NotificationService.prototype, 'returnStatusChanged');
+    queue.mockRejectedValue(new Error('Database went away'));
+    await expect(returnService.cancel(userId, id)).rejects.toThrow('Database went away');
+    await expect(returnService.reject(id, 'Worn')).rejects.toThrow('Database went away');
+    await expect(returnService.approve(id)).rejects.toThrow('Database went away');
+    await expect(returns.findById(id)).resolves.toMatchObject({ status: ReturnStatus.REQUESTED });
+    queue.mockRestore();
+
+    await returnService.approve(id);
+    await returnService.receive(id, false);
+    jest
+      .spyOn(NotificationService.prototype, 'returnStatusChanged')
+      .mockRejectedValueOnce(new Error('Database went away'));
+    await expect(returnService.refund(id)).rejects.toThrow('Database went away');
+    await expect(returns.findById(id)).resolves.toMatchObject({ status: ReturnStatus.RECEIVED });
+    await expect(returnService.refund(id)).resolves.toMatchObject({
+      status: ReturnStatus.REFUNDED,
+    });
+    expect(stripe.refunds).toHaveLength(1);
+  });
+
   describe('when a refund is repeated with the same key', () => {
     const refund = (orderId: string, amount?: number) =>
       paymentService.processRefund(orderId, { amount }, 'refund-1');

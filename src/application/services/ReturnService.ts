@@ -102,16 +102,22 @@ export class ReturnService {
   }
 
   async cancel(userId: string, returnId: string): Promise<IReturnRequest> {
-    const current = await this.getForUser(userId, returnId);
-    return this.move(current, ReturnStatus.CANCELLED, 'Cancelled by customer');
+    return this.transactions.run(async () => {
+      const current = await this.getForUser(userId, returnId);
+      return this.move(current, ReturnStatus.CANCELLED, 'Cancelled by customer');
+    });
   }
 
   async approve(returnId: string, note?: string): Promise<IReturnRequest> {
-    return this.move(await this.load(returnId), ReturnStatus.APPROVED, note ?? null);
+    return this.transactions.run(async () =>
+      this.move(await this.load(returnId), ReturnStatus.APPROVED, note ?? null),
+    );
   }
 
   async reject(returnId: string, note: string): Promise<IReturnRequest> {
-    return this.move(await this.load(returnId), ReturnStatus.REJECTED, note);
+    return this.transactions.run(async () =>
+      this.move(await this.load(returnId), ReturnStatus.REJECTED, note),
+    );
   }
 
   /** Records that the goods arrived; optionally puts them back on sale. */
@@ -141,10 +147,7 @@ export class ReturnService {
       if (!reference) {
         throw new ValidationError('Add a reference for the cash refund you paid out');
       }
-      return this.move(current, ReturnStatus.REFUNDED, null, {
-        refundMethod: 'manual',
-        refundReference: reference,
-      });
+      return this.markRefunded(current, 'manual', reference);
     }
 
     const payment = await this.payments.findByOrderId(order.id);
@@ -154,10 +157,17 @@ export class ReturnService {
       { amount: current.refundAmount, reason: `Return ${current.returnNumber}` },
       `return_${current.id}`,
     );
-    return this.move(current, ReturnStatus.REFUNDED, null, {
-      refundMethod: 'stripe',
-      refundReference: refunded.refundId ?? null,
-    });
+    return this.markRefunded(current, 'stripe', refunded.refundId ?? null);
+  }
+
+  private markRefunded(
+    current: IReturnRequest,
+    refundMethod: IReturnRequest['refundMethod'],
+    refundReference: string | null,
+  ): Promise<IReturnRequest> {
+    return this.transactions.run(() =>
+      this.move(current, ReturnStatus.REFUNDED, null, { refundMethod, refundReference }),
+    );
   }
 
   private async load(returnId: string): Promise<IReturnRequest> {
@@ -166,6 +176,7 @@ export class ReturnService {
     return found;
   }
 
+  /** Call inside a transaction, so that the customer's email is queued with the change. */
   private async move(
     current: IReturnRequest,
     next: ReturnStatus,
