@@ -285,7 +285,7 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `PORT`                     | HTTP port on which the server binds                                 | `3000`                              |   Yes    |
 | `HOST`                     | Interface IP binding                                                | `0.0.0.0`                           |    No    |
 | `MONGODB_URI`              | Connection URI for MongoDB cluster or replica set                   | `mongodb://localhost:27017/shopnex` |   Yes    |
-| `REDIS_HOST`               | Hostname of the Redis caching instance                              | `localhost`                         |   Yes    |
+| `REDIS_HOST`               | Redis host for the cache and shared rate limits. `localhost` = none | `localhost`                         |   Yes    |
 | `REDIS_PORT`               | Port of the Redis caching instance                                  | `6379`                              |   Yes    |
 | `REDIS_PASSWORD`           | Password for Redis authentication (optional)                        | `""`                                |    No    |
 | `REDIS_TLS`                | Connect to Redis over TLS (managed Redis endpoints)                 | `false`                             |    No    |
@@ -355,7 +355,7 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 - **Wishlist**: `GET /api/v1/wishlist`, `POST /api/v1/wishlist/items`, `DELETE /api/v1/wishlist/items/:id`
 - **Inventory**: `GET /api/v1/inventory`, `GET /api/v1/inventory/low-stock`, `PATCH /api/v1/inventory/:id`, `POST /api/v1/inventory/bulk-update`
 - **Analytics**: `GET /api/v1/analytics/dashboard`, `GET /api/v1/analytics/revenue`, `GET /api/v1/analytics/orders`
-- **File Uploads**: `POST /api/v1/uploads/image`
+- **File Uploads** (admins): `POST /api/v1/uploads/image?folder=products` (or `categories`)
 - **Email Notifications**: `POST /api/v1/emails/send`
 - **Cache Management**: `GET /api/v1/cache/stats`, `DELETE /api/v1/cache/flush`
 - **Returns**: `POST /api/v1/returns/orders/:orderId`, `GET /api/v1/returns`, `GET /api/v1/returns/:id`, `POST /api/v1/returns/:id/cancel`, admin `approve`, `reject`, `receive`, `refund`, `GET /api/v1/returns/admin/all`

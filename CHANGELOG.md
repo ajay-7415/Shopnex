@@ -67,11 +67,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every route has a declared access policy, and tests check it against six kinds of callers. Super admins can open any customer's return.
 - Signing a device out stops its access token at once. Older refresh tokens are accepted once even when sent in parallel.
 - Email links are created while the email is sent, so the job queue holds no tokens. Changing the password cancels an open reset link.
-- A locked account gets the same answer as a wrong password. New passwords can have at most 72 bytes, which is all bcrypt reads.
+- A paused sign-in gets the same answer as a wrong password. New passwords can have at most 72 bytes, which is all bcrypt reads.
 - `successUrl` and `cancelUrl` must lead to `FRONTEND_URL`, `APP_URL` or an origin in `CORS_ORIGIN`.
 - Staff changes are recorded even if the client disconnects before the answer.
 - Deeply nested bodies get 400, inline scripts are blocked, unpublished products cannot be added to a wishlist, and the user list sorts only by fields it shows. A cart holds 100 different items and an address book 20 addresses.
-- CI runs actions pinned to commits.
+- Failed sign-ins pause only the network they come from. The whole account pauses after 50 failures from all networks. Users no longer show `loginAttempts` and `lockUntil`.
+- Rate limits are shared between API processes through Redis, and counted per process while it is unavailable.
+- Only admins can upload images, into the `products` or `categories` folder.
+- CI runs actions pinned to commits. The container's files are read-only for the API.
 - Refresh tokens are stored as hashes. Login lockout counts parallel attempts, and a failed login or password reset no longer reveals whether the email is registered. A locked account still says so.
 - Credentials are redacted from logs, and unexpected errors hide their details outside development and test.
 
