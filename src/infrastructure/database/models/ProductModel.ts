@@ -122,13 +122,11 @@ const ProductSchema = new Schema<IProductDocument>(
       type: String,
       enum: Object.values(ProductStatus),
       default: ProductStatus.DRAFT,
-      index: true,
     },
     categoryId: {
       type: Schema.Types.ObjectId,
       ref: 'Category',
       default: null,
-      index: true,
     },
     tags: {
       type: [String],
@@ -162,12 +160,10 @@ const ProductSchema = new Schema<IProductDocument>(
     isFeatured: {
       type: Boolean,
       default: false,
-      index: true,
     },
     isActive: {
       type: Boolean,
       default: true,
-      index: true,
     },
   },
   {
@@ -189,9 +185,13 @@ const ProductSchema = new Schema<IProductDocument>(
   },
 );
 
+// The storefront filters by status and isActive. The last field gives the sort order,
+// so a page is read directly instead of sorting every matching product.
+ProductSchema.index({ status: 1, isActive: 1, createdAt: -1 });
 ProductSchema.index({ status: 1, isActive: 1, price: 1 });
-ProductSchema.index({ categoryId: 1, status: 1, isActive: 1 });
-ProductSchema.index({ isFeatured: 1, status: 1, isActive: 1 });
+ProductSchema.index({ status: 1, isActive: 1, averageRating: -1 });
+ProductSchema.index({ categoryId: 1, status: 1, isActive: 1, createdAt: -1 });
+ProductSchema.index({ isFeatured: 1, status: 1, isActive: 1, createdAt: -1 });
 ProductSchema.index({ name: 'text', description: 'text', tags: 'text' });
 
 export const ProductModel = mongoose.model<IProductDocument>('Product', ProductSchema);

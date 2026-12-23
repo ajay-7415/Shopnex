@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import * as os from 'node:os';
 import mongoose from 'mongoose';
 import { WishlistService } from '../../src/application/services/WishlistService';
-import { ProductStatus } from '../../src/domain/enums/ProductStatus';
+import { ProductStatus, STOREFRONT_PRODUCT_STATUSES } from '../../src/domain/enums/ProductStatus';
+import { ProductModel } from '../../src/infrastructure/database/models/ProductModel';
 import { CategoryRepository } from '../../src/infrastructure/database/repositories/CategoryRepository';
 import { ProductRepository } from '../../src/infrastructure/database/repositories/ProductRepository';
 import { WishlistRepository } from '../../src/infrastructure/database/repositories/WishlistRepository';
@@ -56,6 +57,28 @@ describeWithMongo('Catalog in MongoDB', () => {
 
     expect([...(await categories.countProducts([lamps.id]))]).toEqual([[lamps.id, 2]]);
     expect((await categories.countProducts()).get(chairs.id)).toBe(1);
+  });
+
+  it.each([
+    ['newest', {}, { createdAt: -1 }],
+    ['top rated', {}, { averageRating: -1 }],
+    ['cheapest', {}, { price: 1 }],
+    ['newest in a category', { categoryId: new mongoose.Types.ObjectId() }, { createdAt: -1 }],
+    ['featured', { isFeatured: true }, { createdAt: -1 }],
+  ] as const)('lists %s products without sorting in memory', async (_name, filter, sort) => {
+    await ProductModel.init();
+    const plan = await ProductModel.find({
+      ...filter,
+      status: { $in: STOREFRONT_PRODUCT_STATUSES },
+      isActive: true,
+    })
+      .sort(sort)
+      .limit(20)
+      .explain('queryPlanner');
+
+    const { winningPlan } = (plan as any).queryPlanner;
+    expect(JSON.stringify(winningPlan)).toContain('"SORT_MERGE"');
+    expect(JSON.stringify(winningPlan)).not.toMatch(/"(SORT|COLLSCAN)"/);
   });
 
   it('keeps the id of a deleted product in a wishlist, so it can be removed', async () => {
