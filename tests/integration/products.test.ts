@@ -98,6 +98,21 @@ describe('Product Endpoints (Integration Tests)', () => {
   });
 
   describe('Public Endpoints', () => {
+    it('compresses large responses for clients that accept it', async () => {
+      const products = Array.from({ length: 20 }, () => mockProduct);
+      mockProductRepo.findAll.mockResolvedValue({ products, total: 20 });
+
+      const get = (encoding: string) =>
+        request(app).get('/api/v1/products').set('Accept-Encoding', encoding).expect(200);
+      const plain = await get('identity');
+      const gzipped = await get('gzip');
+
+      expect(plain.headers['content-encoding']).toBeUndefined();
+      expect(gzipped.headers['content-encoding']).toBe('gzip');
+      expect(gzipped.headers.vary).toContain('Accept-Encoding');
+      expect(gzipped.body).toEqual(plain.body);
+    });
+
     it('GET /api/v1/products should return paginated list of products', async () => {
       mockProductRepo.findAll.mockResolvedValue({
         products: [mockProduct],

@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import './container';
 import express from 'express';
+import compression from 'compression';
 import helmet from 'helmet';
 import cors from 'cors';
 import { env, setupSwagger } from './config';
@@ -52,6 +53,8 @@ export function createApp(): express.Application {
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     }),
   );
+
+  app.use(compression());
 
   const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim());
   if (env.FRONTEND_URL && !allowedOrigins.includes(env.FRONTEND_URL)) {
