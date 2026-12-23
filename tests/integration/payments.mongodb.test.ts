@@ -250,6 +250,15 @@ describeWithReplicaSet('Payments, refunds and returns in MongoDB', () => {
     expect(stripe.refunds).toHaveLength(1);
   });
 
+  it('keeps the reason of a refund for staff only', async () => {
+    const id = await createPaidOrder();
+    await paymentService.processRefund(id, { amount: 10, reason: 'Arrived scratched' });
+
+    const seenBy = (role: string) => paymentService.getPaymentByOrderId(id, userId, role);
+    await expect(seenBy('admin')).resolves.toMatchObject({ refundReason: 'Arrived scratched' });
+    expect((await seenBy('customer')).refundReason).toBeUndefined();
+  });
+
   describe('when a refund is repeated with the same key', () => {
     const refund = (orderId: string, amount?: number) =>
       paymentService.processRefund(orderId, { amount }, 'refund-1');

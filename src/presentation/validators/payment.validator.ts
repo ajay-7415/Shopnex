@@ -14,7 +14,7 @@ export const refundPaymentSchema = z.object({
   }),
   body: z.object({
     amount: z.number().positive('Refund amount must be greater than 0').optional(),
-    reason: z.string().trim().optional(),
+    reason: z.string().trim().max(500, 'Reason cannot exceed 500 characters').optional(),
   }),
 });
 

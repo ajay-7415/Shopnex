@@ -267,6 +267,7 @@ describe('Payment Endpoints (Integration Tests)', () => {
         status: PaymentStatus.PAID,
         refundAmount: 50,
         refundId: 're_test_refund_123',
+        refundReason: null,
       });
       expect(mockOrderRepo.update).not.toHaveBeenCalled();
     });

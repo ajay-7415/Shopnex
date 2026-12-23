@@ -24,6 +24,7 @@ export interface PaymentResponseDto {
   stripePaymentIntentId?: string | null;
   refundId?: string | null;
   refundAmount?: number | null;
+  refundReason?: string | null;
   metadata?: Record<string, any>;
   createdAt: Date;
   updatedAt: Date;

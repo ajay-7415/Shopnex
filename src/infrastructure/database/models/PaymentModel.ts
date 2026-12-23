@@ -13,6 +13,7 @@ export interface IPaymentDocument extends Document {
   stripePaymentIntentId?: string | null;
   refundId?: string | null;
   refundAmount?: number | null;
+  refundReason?: string | null;
   metadata?: Record<string, any>;
   createdAt: Date;
   updatedAt: Date;
@@ -75,6 +76,10 @@ const PaymentSchema: Schema<IPaymentDocument> = new Schema(
     },
     refundAmount: {
       type: Number,
+      default: null,
+    },
+    refundReason: {
+      type: String,
       default: null,
     },
     metadata: {

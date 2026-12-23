@@ -256,13 +256,10 @@ export class PaymentService {
         latest.refundAmount ?? 0,
         refundResult.totalRefunded ?? (payment.refundAmount ?? 0) + refundResult.amount,
       );
-      return this.recordRefund(
-        payment.id,
-        payment.orderId,
-        payment.amount,
-        totalRefunded,
-        refundResult.refundId,
-      );
+      return this.recordRefund(payment.id, payment.orderId, payment.amount, totalRefunded, {
+        refundId: refundResult.refundId,
+        refundReason: dto.reason || null,
+      });
     });
   }
 
@@ -350,13 +347,13 @@ export class PaymentService {
     orderId: string,
     originalAmount: number,
     refundAmount: number,
-    refundId?: string,
+    details: Pick<IPayment, 'refundId' | 'refundReason'> = {},
   ): Promise<PaymentResponseDto> {
     const isFullRefund = refundAmount >= originalAmount;
     const updated = await this.paymentRepository.update(paymentId, {
       status: isFullRefund ? PaymentStatus.REFUNDED : PaymentStatus.PAID,
       refundAmount,
-      ...(refundId ? { refundId } : {}),
+      ...details,
     });
     if (!updated) throw new NotFoundError('Payment');
     if (isFullRefund) {
@@ -385,7 +382,7 @@ export class PaymentService {
       throw new AuthorizationError('You do not have access to this payment record');
     }
 
-    return payment as PaymentResponseDto;
+    return this.visibleTo(role, payment);
   }
 
   async getPaymentByOrderId(
@@ -402,6 +399,10 @@ export class PaymentService {
       throw new AuthorizationError('You do not have access to this payment record');
     }
 
-    return payment as PaymentResponseDto;
+    return this.visibleTo(role, payment);
+  }
+
+  private visibleTo(role: string, payment: IPayment): PaymentResponseDto {
+    return isAdminRole(role) ? payment : { ...payment, refundReason: undefined };
   }
 }
