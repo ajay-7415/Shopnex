@@ -2,11 +2,13 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import * as os from 'node:os';
 import mongoose from 'mongoose';
+import { ReviewService } from '../../src/application/services/ReviewService';
 import { WishlistService } from '../../src/application/services/WishlistService';
 import { ProductStatus, STOREFRONT_PRODUCT_STATUSES } from '../../src/domain/enums/ProductStatus';
 import { ProductModel } from '../../src/infrastructure/database/models/ProductModel';
 import { CategoryRepository } from '../../src/infrastructure/database/repositories/CategoryRepository';
 import { ProductRepository } from '../../src/infrastructure/database/repositories/ProductRepository';
+import { ReviewRepository } from '../../src/infrastructure/database/repositories/ReviewRepository';
 import { WishlistRepository } from '../../src/infrastructure/database/repositories/WishlistRepository';
 
 const mongoUri = process.env.SHOPNEX_TEST_MONGODB_URI;
@@ -100,6 +102,22 @@ describeWithMongo('Catalog in MongoDB', () => {
       lowStockThreshold: 2,
       price: 10,
       isActive: true,
+    });
+  });
+
+  it('updates the rating of a product when it is reviewed', async () => {
+    const reviews = new ReviewService(new ReviewRepository(), products, {
+      hasPurchased: async () => true,
+    });
+    const { id } = await createProduct('RATED');
+    const review = (rating: number) => ({ rating, title: 'Title', comment: 'A long comment' });
+
+    await reviews.createReview(id, userId, 'Casey', review(5));
+    await reviews.createReview(id, '507f1f77bcf86cd799439012', 'Avery', review(4));
+
+    await expect(products.findById(id)).resolves.toMatchObject({
+      averageRating: 4.5,
+      reviewCount: 2,
     });
   });
 

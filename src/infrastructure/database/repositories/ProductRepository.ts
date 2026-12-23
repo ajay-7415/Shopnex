@@ -28,6 +28,8 @@ const PLAIN_FIELDS = [
   'attributes',
   'isFeatured',
   'isActive',
+  'averageRating',
+  'reviewCount',
 ] as const;
 
 const LOW_STOCK_FILTER = {
