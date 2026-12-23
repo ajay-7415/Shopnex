@@ -1,9 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
+import { MulterError } from 'multer';
 import { AppError, ConflictError, ValidationError } from './AppError';
 import { logger } from '../logger/Logger';
 import { env } from '../../config/env';
 
-type DatabaseError = Error & { code?: number; name?: string };
+type DatabaseError = Error & { code?: number | string; name?: string };
 
 /**
  * Translates common MongoDB/Mongoose errors into operational AppErrors so
@@ -20,6 +21,22 @@ export function normalizeDatabaseError(error: DatabaseError): Error {
     return new ValidationError('Invalid data provided');
   }
   return error;
+}
+
+/** Turns a rejected upload into a client error. Multer reports limits through error codes. */
+function normalizeUploadError(error: Error): Error {
+  if (!(error instanceof MulterError)) return error;
+  return error.code === 'LIMIT_FILE_SIZE'
+    ? new AppError('File is too large', 413, 'PAYLOAD_TOO_LARGE')
+    : new ValidationError(error.message);
+}
+
+/** Express reports malformed URLs as errors that carry a 4xx status. */
+function normalizeRequestError(error: Error & { status?: number }): Error {
+  const { status } = error;
+  return !(error instanceof AppError) && status !== undefined && status >= 400 && status < 500
+    ? new AppError('Invalid request', status, 'INVALID_REQUEST')
+    : error;
 }
 
 const bodyErrors = new Map([
@@ -50,7 +67,7 @@ export function requestBodyErrorHandler(
  * Never exposes stack traces or internal errors to the client.
  */
 export function errorHandler(error: Error, req: Request, res: Response, _next: NextFunction): void {
-  error = normalizeDatabaseError(error);
+  error = normalizeRequestError(normalizeUploadError(normalizeDatabaseError(error)));
   const requestId = req.headers['x-request-id'] as string | undefined;
 
   // Log the error with context
@@ -107,9 +124,9 @@ export function errorHandler(error: Error, req: Request, res: Response, _next: N
   // Handle unknown/unexpected errors — never expose internals
   const statusCode = 500;
   const message =
-    env.NODE_ENV === 'production'
-      ? 'An unexpected error occurred'
-      : error.message || 'Internal server error';
+    env.NODE_ENV === 'development' || env.NODE_ENV === 'test'
+      ? error.message || 'Internal server error'
+      : 'An unexpected error occurred';
 
   res.status(statusCode).json({
     success: false,

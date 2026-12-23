@@ -15,7 +15,9 @@ export const apiRateLimiter = rateLimit({
   handler: (_req, _res, next) => {
     next(new RateLimitError('Too many requests from this IP. Please try again later.'));
   },
-  skip: () => process.env.NODE_ENV === 'test', // Skip in automated tests
+  // Stripe sends every event from a few addresses, and each one must carry a valid
+  // signature. Limiting them would leave paid orders unconfirmed on a busy day.
+  skip: (req) => process.env.NODE_ENV === 'test' || req.path === '/payments/webhook',
 });
 
 /**
@@ -33,6 +35,18 @@ export const authRateLimiter = rateLimit({
         'Too many authentication attempts from this IP. Please try again in 15 minutes.',
       ),
     );
+  },
+  skip: () => process.env.NODE_ENV === 'test', // Skip in automated tests
+});
+
+/** Limits image uploads, which cost storage and hold files in memory. */
+export const uploadRateLimiter = rateLimit({
+  windowMs: CONSTANTS.RATE_LIMITS.UPLOAD.windowMs,
+  max: CONSTANTS.RATE_LIMITS.UPLOAD.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, _res, next) => {
+    next(new RateLimitError('Too many uploads from this IP. Please try again in 15 minutes.'));
   },
   skip: () => process.env.NODE_ENV === 'test', // Skip in automated tests
 });

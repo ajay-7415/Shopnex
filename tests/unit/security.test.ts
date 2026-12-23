@@ -3,6 +3,9 @@ import fs from 'fs';
 import path from 'path';
 import { createApp } from '../../src/app';
 import express from 'express';
+import { env } from '../../src/config/env';
+import { apiRateLimiter } from '../../src/presentation/middleware/rateLimiter.middleware';
+import { errorHandler } from '../../src/shared/errors';
 
 describe('Security Hardening & Secret Hygiene (Unit Tests)', () => {
   let app: express.Application;
@@ -70,7 +73,55 @@ describe('Security Hardening & Secret Hygiene (Unit Tests)', () => {
         .set('Origin', 'https://malicious-attacker-domain.xyz');
 
       // Unlisted origin triggers CORS error handled by error middleware
-      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(response.status).toBe(403);
+    });
+  });
+
+  describe('Request handling', () => {
+    it('keeps a well-formed request id and replaces any other', async () => {
+      const kept = await request(app).get('/health').set('X-Request-Id', 'trace-1.2:3_4');
+      expect(kept.headers['x-request-id']).toBe('trace-1.2:3_4');
+
+      for (const id of ['a b', 'x'.repeat(129), '{"level":50}']) {
+        const replaced = await request(app).get('/health').set('X-Request-Id', id);
+        expect(replaced.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+      }
+    });
+
+    it('answers a malformed URL with 400', async () => {
+      const response = await request(app).get('/api/v1/products/%E0%A4%A');
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('Invalid request');
+    });
+
+    it('rejects JSON bodies over 1 MB', async () => {
+      const response = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: 'x'.repeat(1024 * 1024) });
+      expect(response.status).toBe(413);
+    });
+
+    it('limits API calls but never Stripe webhooks', async () => {
+      const limited = express();
+      limited.use('/api/v1', apiRateLimiter, (_req, res) => {
+        res.sendStatus(204);
+      });
+      limited.use(errorHandler);
+      const send = async (url: string) => {
+        const statuses = new Set<number>();
+        for (let i = 0; i <= env.RATE_LIMIT_MAX_REQUESTS; i++) {
+          statuses.add((await request(limited).post(url)).status);
+        }
+        return [...statuses];
+      };
+
+      process.env.NODE_ENV = 'development';
+      try {
+        await expect(send('/api/v1/payments/webhook')).resolves.toEqual([204]);
+        await expect(send('/api/v1/orders')).resolves.toEqual([204, 429]);
+      } finally {
+        process.env.NODE_ENV = 'test';
+      }
     });
   });
 
