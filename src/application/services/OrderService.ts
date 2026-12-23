@@ -2,8 +2,7 @@ import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { injectable, inject } from 'tsyringe';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
-import { IPaymentRepository } from '../interfaces/IPaymentRepository';
-import { StripeProvider } from '../../infrastructure/payment/StripeProvider';
+import { OrderCancellationService } from './OrderCancellationService';
 import { IProductRepository } from '../interfaces/IProductRepository';
 import { ICartRepository } from '../interfaces/ICartRepository';
 import { ICouponRepository } from '../interfaces/ICouponRepository';
@@ -18,6 +17,7 @@ import {
   OrderQueryDto,
 } from '../dtos/order.dto';
 import { NotFoundError, ValidationError, AuthorizationError } from '../../shared/errors/AppError';
+import { canChangeStatus, isFinalStatus } from '../../domain/services/orderTransitions';
 import { OrderPricingCalculator } from '../../domain/services/OrderPricingCalculator';
 
 @injectable()
@@ -33,10 +33,8 @@ export class OrderService {
     private readonly couponRepository: ICouponRepository,
     @inject('ITransactionRunner')
     private readonly transactions: ITransactionRunner,
-    @inject('IPaymentRepository')
-    private readonly paymentRepository: Pick<IPaymentRepository, 'findByOrderId'>,
-    @inject(StripeProvider)
-    private readonly stripeProvider: Pick<StripeProvider, 'expireCheckoutSession'>,
+    @inject(OrderCancellationService)
+    private readonly cancellation: OrderCancellationService,
   ) {}
 
   async createOrder(userId: string, dto: CreateOrderDto): Promise<IOrder> {
@@ -198,24 +196,7 @@ export class OrderService {
         throw new ValidationError(`Cannot cancel an order in '${order.orderStatus}' status`);
       }
 
-      if (order.paymentStatus === PaymentStatus.PAID) {
-        throw new ValidationError('Refund the paid order before releasing stock');
-      }
-      const updated = await this.orderRepository.update(orderId, {
-        orderStatus: OrderStatus.CANCELLED,
-        statusHistory: [
-          ...order.statusHistory,
-          {
-            status: OrderStatus.CANCELLED,
-            comment: dto.reason || 'Cancelled by customer',
-            changedAt: new Date(),
-          },
-        ],
-      });
-
-      await this.closeCheckout(order);
-      await this.restoreStock(order.items);
-      return updated!;
+      return this.cancellation.cancel(order, {}, dto.reason || 'Cancelled by customer');
     });
   }
 
@@ -246,36 +227,35 @@ export class OrderService {
         throw new NotFoundError('Order not found');
       }
 
-      if (
-        order.orderStatus === OrderStatus.CANCELLED ||
-        order.orderStatus === OrderStatus.DELIVERED
-      ) {
+      if (isFinalStatus(order.orderStatus)) {
         throw new ValidationError(
           `Cannot change status of an order that is already '${order.orderStatus}'`,
         );
       }
 
+      if (!canChangeStatus(order.orderStatus, dto.status)) {
+        throw new ValidationError(
+          dto.status === OrderStatus.REFUNDED
+            ? 'Refund the payment to mark an order as refunded'
+            : `Cannot change an order from '${order.orderStatus}' to '${dto.status}'`,
+        );
+      }
+
+      const comment = dto.comment || `Status updated to ${dto.status} by admin`;
+      const tracking =
+        dto.trackingNumber !== undefined ? { trackingNumber: dto.trackingNumber } : {};
       if (dto.status === OrderStatus.CANCELLED) {
-        if (order.paymentStatus === PaymentStatus.PAID) {
-          throw new ValidationError('Refund the paid order before releasing stock');
-        }
+        return this.cancellation.cancel(order, tracking, comment);
       }
 
       const updatePayload: Partial<IOrder> = {
+        ...tracking,
         orderStatus: dto.status,
         statusHistory: [
           ...order.statusHistory,
-          {
-            status: dto.status,
-            comment: dto.comment || `Status updated to ${dto.status} by admin`,
-            changedAt: new Date(),
-          },
+          { status: dto.status, comment, changedAt: new Date() },
         ],
       };
-
-      if (dto.trackingNumber !== undefined) {
-        updatePayload.trackingNumber = dto.trackingNumber;
-      }
 
       if (
         dto.status === OrderStatus.SHIPPED &&
@@ -297,33 +277,7 @@ export class OrderService {
       }
 
       const updated = await this.orderRepository.update(orderId, updatePayload);
-      if (dto.status === OrderStatus.CANCELLED) {
-        await this.closeCheckout(order);
-        await this.restoreStock(order.items);
-      }
       return updated!;
     });
-  }
-
-  private async closeCheckout(order: IOrder): Promise<void> {
-    if (order.paymentMethod !== PaymentMethod.STRIPE) return;
-    const payment = await this.paymentRepository.findByOrderId(order.id);
-    if (payment?.stripeSessionId) {
-      await this.stripeProvider.expireCheckoutSession(payment.stripeSessionId);
-    }
-  }
-
-  private async restoreStock(items: IOrderItem[]): Promise<void> {
-    for (const item of items) {
-      const product = await this.productRepository.findById(item.productId);
-      if (!product) continue;
-      const variant = product.variants?.find((candidate) => candidate.id === item.variantId);
-      if (item.variantId && !variant) continue;
-      await this.productRepository.updateStock(
-        product.id,
-        (variant?.stock ?? product.stock) + item.quantity,
-        variant?.id,
-      );
-    }
   }
 }

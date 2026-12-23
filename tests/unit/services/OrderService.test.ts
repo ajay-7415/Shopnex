@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { OrderService } from '../../../src/application/services/OrderService';
+import { OrderCancellationService } from '../../../src/application/services/OrderCancellationService';
 import { IOrderRepository } from '../../../src/application/interfaces/IOrderRepository';
 import { IProductRepository } from '../../../src/application/interfaces/IProductRepository';
 import { ICartRepository } from '../../../src/application/interfaces/ICartRepository';
@@ -162,8 +163,12 @@ describe('OrderService (Unit Tests)', () => {
       mockCartRepo,
       mockCouponRepo,
       { run: (operation) => operation() },
-      { findByOrderId: findPaymentForOrder.mockResolvedValue(null) },
-      { expireCheckoutSession: expireCheckoutSession.mockResolvedValue(undefined) },
+      new OrderCancellationService(
+        mockOrderRepo,
+        mockProductRepo,
+        { findByOrderId: findPaymentForOrder.mockResolvedValue(null) },
+        { expireCheckoutSession: expireCheckoutSession.mockResolvedValue(undefined) },
+      ),
     );
   });
 
@@ -449,6 +454,68 @@ describe('OrderService (Unit Tests)', () => {
         orderService.updateOrderStatusAdmin(mockOrder.id, { status: OrderStatus.SHIPPED }),
       ).rejects.toThrow('Confirm online payment before shipping');
       expect(mockOrderRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('returns the stock of a refunded order when it is cancelled', async () => {
+      mockOrderRepo.findById.mockResolvedValue({
+        ...mockOrder,
+        orderStatus: OrderStatus.REFUNDED,
+        paymentStatus: PaymentStatus.REFUNDED,
+      });
+      findPaymentForOrder.mockResolvedValue({ stripeSessionId: 'cs_completed' });
+      expireCheckoutSession.mockRejectedValue(new Error('Checkout has completed'));
+
+      const result = await orderService.updateOrderStatusAdmin(mockOrder.id, {
+        status: OrderStatus.CANCELLED,
+      });
+
+      expect(result.orderStatus).toBe(OrderStatus.CANCELLED);
+      expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 12, undefined);
+    });
+
+    it('refuses to cancel a paid order', async () => {
+      mockOrderRepo.findById.mockResolvedValue({ ...mockOrder, paymentStatus: PaymentStatus.PAID });
+
+      await expect(
+        orderService.updateOrderStatusAdmin(mockOrder.id, { status: OrderStatus.CANCELLED }),
+      ).rejects.toThrow('Refund the paid order');
+      expect(mockProductRepo.updateStock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [OrderStatus.SHIPPED, OrderStatus.PENDING],
+      [OrderStatus.SHIPPED, OrderStatus.PROCESSING],
+      [OrderStatus.PROCESSING, OrderStatus.REFUNDED],
+      [OrderStatus.REFUNDED, OrderStatus.PROCESSING],
+      [OrderStatus.REFUNDED, OrderStatus.SHIPPED],
+    ])('refuses to move an order from %s to %s', async (orderStatus, status) => {
+      mockOrderRepo.findById.mockResolvedValue({
+        ...mockOrder,
+        orderStatus,
+        paymentStatus: PaymentStatus.PAID,
+      });
+
+      await expect(orderService.updateOrderStatusAdmin(mockOrder.id, { status })).rejects.toThrow(
+        ValidationError,
+      );
+      expect(mockOrderRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('adds a tracking number without changing the status', async () => {
+      mockOrderRepo.findById.mockResolvedValue({
+        ...mockOrder,
+        orderStatus: OrderStatus.SHIPPED,
+        paymentStatus: PaymentStatus.PAID,
+      });
+
+      await orderService.updateOrderStatusAdmin(mockOrder.id, {
+        status: OrderStatus.SHIPPED,
+        trackingNumber: 'TRK-2',
+      });
+      expect(mockOrderRepo.update).toHaveBeenCalledWith(
+        mockOrder.id,
+        expect.objectContaining({ trackingNumber: 'TRK-2' }),
+      );
     });
 
     it('should reject status change if order is already DELIVERED', async () => {
