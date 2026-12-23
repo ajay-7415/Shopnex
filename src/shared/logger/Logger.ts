@@ -1,6 +1,26 @@
 import pino from 'pino';
 import { env } from '../../config/env';
 
+const SENSITIVE_FIELDS = [
+  'password',
+  'currentPassword',
+  'newPassword',
+  'token',
+  'accessToken',
+  'refreshToken',
+  'authorization',
+  'cookie',
+  'apiKey',
+  'secret',
+];
+
+/** Hides credentials at the top level of a log entry and up to two levels down. */
+export const redactPaths = SENSITIVE_FIELDS.flatMap((field) => [
+  field,
+  `*.${field}`,
+  `*.*.${field}`,
+]);
+
 /**
  * Structured logger using Pino.
  * Outputs JSON in production, pretty-printed in development.
@@ -9,6 +29,7 @@ import { env } from '../../config/env';
 export const logger = pino({
   name: env.APP_NAME,
   level: env.LOG_LEVEL,
+  redact: redactPaths,
   timestamp: pino.stdTimeFunctions.isoTime,
   formatters: {
     level: (label) => ({ level: label }),

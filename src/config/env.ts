@@ -79,6 +79,18 @@ const envSchema = z.object({
   ),
 });
 
+const envSchemaWithRules = envSchema.superRefine((value, context) => {
+  const isDeployed = value.NODE_ENV === 'production' || value.NODE_ENV === 'staging';
+  if (isDeployed && value.JWT_SECRET.length < 32) {
+    context.addIssue({
+      code: 'custom',
+      path: ['JWT_SECRET'],
+      // HS256 is only as strong as its key. A shorter one can be guessed offline from any token.
+      message: 'JWT_SECRET must be at least 32 characters in production and staging',
+    });
+  }
+});
+
 export type Env = z.infer<typeof envSchema>;
 
 /**
@@ -86,7 +98,7 @@ export type Env = z.infer<typeof envSchema>;
  * Throws a descriptive error if validation fails.
  */
 function loadEnv(): Env {
-  const result = envSchema.safeParse(process.env);
+  const result = envSchemaWithRules.safeParse(process.env);
 
   if (!result.success) {
     const formatted = result.error.format();
