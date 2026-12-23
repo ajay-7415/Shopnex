@@ -192,6 +192,5 @@ ProductSchema.index({ status: 1, isActive: 1, price: 1 });
 ProductSchema.index({ status: 1, isActive: 1, averageRating: -1 });
 ProductSchema.index({ categoryId: 1, status: 1, isActive: 1, createdAt: -1 });
 ProductSchema.index({ isFeatured: 1, status: 1, isActive: 1, createdAt: -1 });
-ProductSchema.index({ name: 'text', description: 'text', tags: 'text' });
 
 export const ProductModel = mongoose.model<IProductDocument>('Product', ProductSchema);

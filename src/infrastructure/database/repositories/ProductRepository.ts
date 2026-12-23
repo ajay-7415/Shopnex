@@ -1,4 +1,3 @@
-import { literalSearch } from '../../../shared/utils/literalSearch';
 import mongoose from 'mongoose';
 import { injectable } from 'tsyringe';
 import {
@@ -7,8 +6,9 @@ import {
 } from '../../../application/interfaces/IProductRepository';
 import { IProduct } from '../../../domain/entities/Product';
 import { ProductQueryDto } from '../../../application/dtos/product.dto';
-import { ProductStatus, STOREFRONT_PRODUCT_STATUSES } from '../../../domain/enums/ProductStatus';
+import { ProductStatus } from '../../../domain/enums/ProductStatus';
 import { ProductModel, IProductDocument } from '../models/ProductModel';
+import { buildProductFilter, LOW_STOCK_FILTER } from './productFilter';
 
 /** Fields that an update stores exactly as given. */
 const PLAIN_FIELDS = [
@@ -31,10 +31,6 @@ const PLAIN_FIELDS = [
   'averageRating',
   'reviewCount',
 ] as const;
-
-const LOW_STOCK_FILTER = {
-  $expr: { $lte: ['$stock', { $ifNull: ['$lowStockThreshold', 5] }] },
-};
 
 @injectable()
 export class ProductRepository implements IProductRepository {
@@ -113,61 +109,7 @@ export class ProductRepository implements IProductRepository {
   }
 
   async findAll(query: ProductQueryDto): Promise<{ products: IProduct[]; total: number }> {
-    const filter: Record<string, any> = {};
-
-    if (query.storefrontOnly) {
-      const statuses = query.status
-        ? STOREFRONT_PRODUCT_STATUSES.filter((status) => status === query.status)
-        : STOREFRONT_PRODUCT_STATUSES;
-      filter.status = { $in: statuses };
-      filter.isActive = true;
-    } else if (query.status) {
-      filter.status = query.status;
-    }
-
-    if (!query.storefrontOnly && query.isActive !== undefined) {
-      filter.isActive = query.isActive;
-    }
-
-    if (query.isFeatured !== undefined) {
-      filter.isFeatured = query.isFeatured;
-    }
-
-    if (query.categoryId) {
-      if (mongoose.Types.ObjectId.isValid(query.categoryId)) {
-        filter.categoryId = new mongoose.Types.ObjectId(query.categoryId);
-      }
-    }
-
-    if (query.inStock) {
-      filter.stock = { $gt: 0 };
-    }
-
-    if (query.lowStockOnly) {
-      Object.assign(filter, LOW_STOCK_FILTER);
-    }
-
-    if (query.minPrice !== undefined || query.maxPrice !== undefined) {
-      filter.price = {};
-      if (query.minPrice !== undefined) filter.price.$gte = query.minPrice;
-      if (query.maxPrice !== undefined) filter.price.$lte = query.maxPrice;
-    }
-
-    if (query.tags) {
-      const tagArray = Array.isArray(query.tags) ? query.tags : [query.tags];
-      filter.tags = { $in: tagArray };
-    }
-
-    if (query.search) {
-      const searchRegex = literalSearch(query.search);
-      filter.$or = [
-        { name: searchRegex },
-        { description: searchRegex },
-        { sku: searchRegex },
-        { tags: searchRegex },
-      ];
-    }
-
+    const filter = buildProductFilter(query);
     const page = Math.max(1, query.page || 1);
     const limit = Math.max(1, Math.min(100, query.limit || 20));
     const skip = (page - 1) * limit;
@@ -176,10 +118,20 @@ export class ProductRepository implements IProductRepository {
     const sortOrder = query.sortOrder === 'asc' ? 1 : -1;
     const sort: Record<string, any> = { [sortField]: sortOrder };
 
-    const [total, docs] = await Promise.all([
-      ProductModel.countDocuments(filter),
-      ProductModel.find(filter).sort(sort).skip(skip).limit(limit),
-    ]);
+    const findPage = () => ProductModel.find(filter).sort(sort).skip(skip).limit(limit);
+    const count = () => ProductModel.countDocuments(filter);
+
+    let docs: IProductDocument[];
+    let total: number;
+    if (query.search) {
+      // A text search reads every product, and counting reads them all again. The last
+      // page of results already tells how many there are.
+      docs = await findPage();
+      const isLastPage = docs.length < limit && (docs.length > 0 || page === 1);
+      total = isLastPage ? skip + docs.length : await count();
+    } else {
+      [docs, total] = await Promise.all([findPage(), count()]);
+    }
 
     return {
       products: docs.map((d) => this.toEntity(d)),

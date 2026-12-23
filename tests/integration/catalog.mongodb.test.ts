@@ -121,6 +121,21 @@ describeWithMongo('Catalog in MongoDB', () => {
     });
   });
 
+  it('counts search results, on full, last and empty pages', async () => {
+    for (let i = 1; i <= 5; i++) await createProduct(`SEARCH-${i}`, { tags: ['findable'] });
+    const count = jest.spyOn(ProductModel, 'countDocuments');
+    const search = async (page: number, term = 'findable') => {
+      count.mockClear();
+      const { products: found, total } = await products.findAll({ search: term, page, limit: 2 });
+      return { found: found.length, total, counted: count.mock.calls.length };
+    };
+
+    await expect(search(1)).resolves.toEqual({ found: 2, total: 5, counted: 1 });
+    await expect(search(3)).resolves.toEqual({ found: 1, total: 5, counted: 0 });
+    await expect(search(9)).resolves.toEqual({ found: 0, total: 5, counted: 1 });
+    await expect(search(1, 'nothing')).resolves.toEqual({ found: 0, total: 0, counted: 0 });
+  });
+
   it('keeps the id of a deleted product in a wishlist, so it can be removed', async () => {
     const wishlists = new WishlistRepository();
     const service = new WishlistService(wishlists, products, {} as never);
