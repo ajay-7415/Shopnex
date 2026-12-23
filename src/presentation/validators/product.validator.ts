@@ -11,12 +11,13 @@ const variantSchema = z.object({
   image: z.string().trim().optional(),
 });
 
+// Updates accept null to clear an optional price.
 const updateVariantSchema = z.object({
   id: z.string().optional(),
   sku: z.string().max(100).trim().optional(),
   name: z.string().min(1).max(100).trim().optional(),
   price: z.number().nonnegative().optional(),
-  compareAtPrice: z.number().nonnegative().optional(),
+  compareAtPrice: z.number().nonnegative().nullable().optional(),
   stock: z.number().int().nonnegative().optional(),
   attributes: z.record(z.string(), z.string()).optional(),
   image: z.string().trim().optional(),
@@ -56,8 +57,8 @@ export const updateProductSchema = z.object({
     description: z.string().trim().optional(),
     shortDescription: z.string().max(500).trim().optional(),
     price: z.number().nonnegative().optional(),
-    compareAtPrice: z.number().nonnegative().optional(),
-    costPrice: z.number().nonnegative().optional(),
+    compareAtPrice: z.number().nonnegative().nullable().optional(),
+    costPrice: z.number().nonnegative().nullable().optional(),
     stock: z.number().int().nonnegative().optional(),
     lowStockThreshold: z.number().int().nonnegative().optional(),
     status: z.nativeEnum(ProductStatus).optional(),

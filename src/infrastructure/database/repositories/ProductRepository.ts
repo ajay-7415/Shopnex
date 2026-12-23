@@ -165,8 +165,10 @@ export class ProductRepository implements IProductRepository {
     }
 
     const updateDoc: Record<string, any> = {};
+    const cleared: Record<string, 1> = {};
     for (const field of PLAIN_FIELDS) {
-      if (data[field] !== undefined) updateDoc[field] = data[field];
+      if (data[field] === null) cleared[field] = 1;
+      else if (data[field] !== undefined) updateDoc[field] = data[field];
     }
     if (data.variants !== undefined) {
       // Carts and orders refer to variants by id, so an update must not replace the ids.
@@ -181,7 +183,11 @@ export class ProductRepository implements IProductRepository {
           : null;
     }
 
-    const updated = await ProductModel.findByIdAndUpdate(id, { $set: updateDoc }, { new: true });
+    const updated = await ProductModel.findByIdAndUpdate(
+      id,
+      { $set: updateDoc, $unset: cleared },
+      { new: true },
+    );
     return updated ? this.toEntity(updated) : null;
   }
 

@@ -5,6 +5,8 @@ import mongoose from 'mongoose';
 import { ReviewService } from '../../src/application/services/ReviewService';
 import { WishlistService } from '../../src/application/services/WishlistService';
 import { ProductStatus, STOREFRONT_PRODUCT_STATUSES } from '../../src/domain/enums/ProductStatus';
+import { IProduct } from '../../src/domain/entities/Product';
+import { updateProductSchema } from '../../src/presentation/validators/product.validator';
 import { ProductModel } from '../../src/infrastructure/database/models/ProductModel';
 import { CategoryRepository } from '../../src/infrastructure/database/repositories/CategoryRepository';
 import { ProductRepository } from '../../src/infrastructure/database/repositories/ProductRepository';
@@ -134,6 +136,17 @@ describeWithMongo('Catalog in MongoDB', () => {
     await expect(search(3)).resolves.toEqual({ found: 1, total: 5, counted: 0 });
     await expect(search(9)).resolves.toEqual({ found: 0, total: 5, counted: 1 });
     await expect(search(1, 'nothing')).resolves.toEqual({ found: 0, total: 0, counted: 0 });
+  });
+
+  it('removes optional prices that are cleared', async () => {
+    const { id } = await createProduct('CLEARED', { compareAtPrice: 20, costPrice: 5 });
+
+    const body = updateProductSchema.shape.body.parse({ compareAtPrice: null, costPrice: null });
+    const updated = await products.update(id, body as Partial<IProduct>);
+
+    expect(updated).not.toHaveProperty('compareAtPrice');
+    expect(updated).not.toHaveProperty('costPrice');
+    expect(updated!.price).toBe(10);
   });
 
   it('keeps the id of a deleted product in a wishlist, so it can be removed', async () => {

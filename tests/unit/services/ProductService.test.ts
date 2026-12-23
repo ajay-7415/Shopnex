@@ -4,6 +4,7 @@ import { IProductRepository } from '../../../src/application/interfaces/IProduct
 import { ICategoryRepository } from '../../../src/application/interfaces/ICategoryRepository';
 import { NotFoundError, ConflictError } from '../../../src/shared/errors';
 import { IProduct } from '../../../src/domain/entities/Product';
+import { updateProductSchema } from '../../../src/presentation/validators/product.validator';
 import { ProductStatus } from '../../../src/domain/enums/ProductStatus';
 
 describe('ProductService (Unit Tests)', () => {
@@ -230,6 +231,22 @@ describe('ProductService (Unit Tests)', () => {
         'prod-123',
         expect.objectContaining({ stock: 7, variants: [{ ...variant, price: 99 }] }),
       );
+    });
+
+    it('clears the price a variant is compared with', async () => {
+      const variant = { ...mockProduct.variants[0], compareAtPrice: 400 };
+      mockProductRepo.findById.mockResolvedValue({ ...mockProduct, variants: [variant] });
+      mockProductRepo.update.mockResolvedValue(mockProduct);
+
+      const { body } = updateProductSchema.parse({
+        params: { id: 'prod-123' },
+        body: { variants: [{ id: 'var-1', compareAtPrice: null }] },
+      });
+      await productService.updateProduct('prod-123', body);
+
+      const [saved] = mockProductRepo.update.mock.calls[0][1].variants!;
+      expect(saved).toMatchObject({ id: 'var-1', price: variant.price, stock: variant.stock });
+      expect(saved.compareAtPrice).toBeUndefined();
     });
 
     it.each([

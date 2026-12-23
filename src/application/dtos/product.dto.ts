@@ -36,7 +36,7 @@ export interface UpdateProductVariantDto {
   sku?: string;
   name?: string;
   price?: number;
-  compareAtPrice?: number;
+  compareAtPrice?: number | null;
   stock?: number;
   attributes?: Record<string, string>;
   image?: string;
@@ -49,8 +49,8 @@ export interface UpdateProductDto {
   description?: string;
   shortDescription?: string;
   price?: number;
-  compareAtPrice?: number;
-  costPrice?: number;
+  compareAtPrice?: number | null;
+  costPrice?: number | null;
   stock?: number;
   lowStockThreshold?: number;
   status?: ProductStatus;

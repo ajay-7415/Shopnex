@@ -198,7 +198,10 @@ export class ProductService {
             : (current?.sku ?? `${updates.sku || product.sku}-V${i + 1}`),
           name: v.name || current?.name || `Variant ${i + 1}`,
           price: v.price ?? current?.price ?? product.price,
-          compareAtPrice: v.compareAtPrice ?? current?.compareAtPrice,
+          compareAtPrice:
+            v.compareAtPrice === undefined
+              ? current?.compareAtPrice
+              : (v.compareAtPrice ?? undefined),
           stock: v.stock ?? current?.stock ?? 0,
           attributes: v.attributes ?? current?.attributes ?? {},
           image: v.image ?? current?.image,

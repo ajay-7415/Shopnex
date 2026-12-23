@@ -19,8 +19,9 @@ export interface IProduct {
   description?: string;
   shortDescription?: string;
   price: number;
-  compareAtPrice?: number;
-  costPrice?: number;
+  /** null in an update clears the value. */
+  compareAtPrice?: number | null;
+  costPrice?: number | null;
   stock: number;
   lowStockThreshold: number;
   status: ProductStatus;
