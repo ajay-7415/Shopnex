@@ -1,7 +1,7 @@
 import './environment';
 // Registers every Mongoose model, so the database gets the indexes production has.
 import '../src/container';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { JOB_TYPES } from '../src/application/jobs/jobTypes';
 import { CONSTANTS } from '../src/config/constants';

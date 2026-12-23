@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import crypto from 'crypto';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { AuthService } from '../../../src/application/services/AuthService';
 import { SessionService } from '../../../src/application/services/SessionService';

@@ -1,7 +1,7 @@
 import { injectable, inject } from 'tsyringe';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { IUserRepository } from '../interfaces/IUserRepository';
 import {
   RegisterDTO,
