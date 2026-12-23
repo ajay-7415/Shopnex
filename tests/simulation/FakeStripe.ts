@@ -154,6 +154,11 @@ export class FakeStripe {
     return true;
   }
 
+  /** Slow refunds go through in the end. */
+  finishRefunds(): void {
+    for (const refund of this.refunds) refund.status = 'succeeded';
+  }
+
   /** Stripe keeps idempotency keys for a day. */
   forgetIdempotencyKeys(): void {
     this.replies.clear();
