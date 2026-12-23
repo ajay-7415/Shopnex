@@ -1313,6 +1313,133 @@ paths:
           description: Invalid request
         '401':
           description: Authentication required
+  /products/admin/all:
+    get:
+      summary: GET /products/admin/all
+      tags:
+        - Products
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+$
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: categoryId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: minPrice
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+(\.\d+)?$
+        - name: maxPrice
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^\d+(\.\d+)?$
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - DRAFT
+              - PUBLISHED
+              - OUT_OF_STOCK
+              - ARCHIVED
+        - name: inStock
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: isFeatured
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tags
+          in: query
+          required: false
+          schema:
+            anyOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - createdAt
+              - updatedAt
+              - name
+              - price
+              - compareAtPrice
+              - stock
+              - averageRating
+              - reviewCount
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
+  '/products/admin/{id}':
+    get:
+      summary: 'GET /products/admin/{id}'
+      tags:
+        - Products
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Successful response
+        '400':
+          description: Invalid request
+        '401':
+          description: Authentication required
   '/products/{id}':
     get:
       summary: 'GET /products/{id}'
@@ -1369,9 +1496,11 @@ paths:
                   type: number
                   minimum: 0
                 compareAtPrice:
+                  nullable: true
                   type: number
                   minimum: 0
                 costPrice:
+                  nullable: true
                   type: number
                   minimum: 0
                 stock:
@@ -1418,6 +1547,7 @@ paths:
                         type: number
                         minimum: 0
                       compareAtPrice:
+                        nullable: true
                         type: number
                         minimum: 0
                       stock:
@@ -2064,6 +2194,7 @@ paths:
                   type: number
                   minimum: 0
                 maxDiscountAmount:
+                  nullable: true
                   type: number
                   minimum: 0
                   exclusiveMinimum: true
@@ -2072,11 +2203,13 @@ paths:
                 expiryDate:
                   type: string
                 usageLimit:
+                  nullable: true
                   type: integer
                   minimum: 0
                   exclusiveMinimum: true
                   maximum: 9007199254740991
                 perUserLimit:
+                  nullable: true
                   type: integer
                   minimum: 0
                   exclusiveMinimum: true
@@ -2843,6 +2976,15 @@ paths:
           schema:
             type: string
             minLength: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                variantId:
+                  type: string
       responses:
         '200':
           description: Successful response
