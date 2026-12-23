@@ -9,7 +9,8 @@ import {
   UpdateUserRoleDto,
   UpdateUserStatusDto,
 } from '../dtos/user.dto';
-import { NotFoundError } from '../../shared/errors';
+import { UserRole } from '../../domain/enums/UserRole';
+import { AuthorizationError, NotFoundError } from '../../shared/errors';
 import { parsePagination, buildPaginationMeta } from '../../shared/utils/pagination';
 
 @injectable()
@@ -115,7 +116,25 @@ export class UserService {
     return user;
   }
 
-  async updateUserRole(id: string, dto: UpdateUserRoleDto): Promise<IUser> {
+  /**
+   * Only super admins may grant the super admin role or change an account that
+   * already holds it. Otherwise any admin could promote themselves or lock out
+   * the accounts above them.
+   */
+  private async assertCanManage(
+    actorRole: UserRole,
+    targetId: string,
+    grantedRole?: UserRole,
+  ): Promise<void> {
+    if (actorRole === UserRole.SUPER_ADMIN) return;
+    const target = await this.getUserById(targetId);
+    if (target.role === UserRole.SUPER_ADMIN || grantedRole === UserRole.SUPER_ADMIN) {
+      throw new AuthorizationError('Only a super admin can manage super admin accounts');
+    }
+  }
+
+  async updateUserRole(id: string, dto: UpdateUserRoleDto, actorRole: UserRole): Promise<IUser> {
+    await this.assertCanManage(actorRole, id, dto.role);
     const user = await this.userRepository.update(id, { role: dto.role });
     if (!user) {
       throw new NotFoundError('User');
@@ -123,7 +142,12 @@ export class UserService {
     return user;
   }
 
-  async updateUserStatus(id: string, dto: UpdateUserStatusDto): Promise<IUser> {
+  async updateUserStatus(
+    id: string,
+    dto: UpdateUserStatusDto,
+    actorRole: UserRole,
+  ): Promise<IUser> {
+    await this.assertCanManage(actorRole, id);
     const user = await this.userRepository.update(id, {
       isActive: dto.isActive,
       ...(dto.isActive === false ? { refreshToken: null } : {}),
@@ -134,7 +158,8 @@ export class UserService {
     return user;
   }
 
-  async deleteUser(id: string): Promise<void> {
+  async deleteUser(id: string, actorRole: UserRole): Promise<void> {
+    await this.assertCanManage(actorRole, id);
     const deleted = await this.userRepository.delete(id);
     if (!deleted) {
       throw new NotFoundError('User');

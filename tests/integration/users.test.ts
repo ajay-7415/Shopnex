@@ -245,6 +245,7 @@ describe('User Endpoints (Integration Tests)', () => {
     });
 
     it('PATCH /api/v1/users/:id/role should update user role', async () => {
+      mockUserRepo.findById.mockResolvedValue(customerUser);
       mockUserRepo.update.mockResolvedValue({ ...customerUser, role: UserRole.SELLER });
 
       const res = await request(app)
@@ -256,9 +257,23 @@ describe('User Endpoints (Integration Tests)', () => {
       expect(res.body.data.role).toBe(UserRole.SELLER);
     });
 
+    it('PATCH /api/v1/users/:id/role should stop an admin becoming super admin', async () => {
+      mockUserRepo.findById.mockResolvedValue(adminUser);
+      mockUserRepo.update.mockClear();
+
+      const res = await request(app)
+        .patch(`/api/v1/users/${adminUser.id}/role`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ role: UserRole.SUPER_ADMIN });
+
+      expect(res.status).toBe(403);
+      expect(mockUserRepo.update).not.toHaveBeenCalled();
+    });
+
     it('PATCH /api/v1/users/:id/status should update user status', async () => {
       mockUserRepo.update.mockResolvedValue({ ...customerUser, isActive: false });
 
+      mockUserRepo.findById.mockResolvedValue(customerUser);
       const res = await request(app)
         .patch(`/api/v1/users/${customerUser.id}/status`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -271,6 +286,7 @@ describe('User Endpoints (Integration Tests)', () => {
     it('DELETE /api/v1/users/:id should permanently delete user', async () => {
       mockUserRepo.delete.mockResolvedValue(true);
 
+      mockUserRepo.findById.mockResolvedValue(customerUser);
       const res = await request(app)
         .delete(`/api/v1/users/${customerUser.id}`)
         .set('Authorization', `Bearer ${adminToken}`);

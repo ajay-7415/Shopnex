@@ -7,6 +7,7 @@ import {
   ReviewQueryDto,
   ReviewResponseDto,
 } from '../dtos/review.dto';
+import { isAdminRole } from '../../domain/enums/UserRole';
 import { ReviewStatus } from '../../domain/enums/ReviewStatus';
 import { NotFoundError, AuthorizationError, AppError } from '../../shared/errors';
 import { logger } from '../../shared/logger/Logger';
@@ -112,7 +113,7 @@ export class ReviewService {
       throw new NotFoundError('Review');
     }
 
-    if (role !== 'admin' && review.userId !== userId) {
+    if (!isAdminRole(role) && review.userId !== userId) {
       throw new AuthorizationError('You are not authorized to delete this review');
     }
 

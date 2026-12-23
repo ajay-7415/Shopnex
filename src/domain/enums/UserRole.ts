@@ -8,3 +8,8 @@ export enum UserRole {
   ADMIN = 'admin',
   SUPER_ADMIN = 'super_admin',
 }
+
+/** Super admins hold every admin permission in addition to their own. */
+export function isAdminRole(role: UserRole | string): boolean {
+  return role === UserRole.ADMIN || role === UserRole.SUPER_ADMIN;
+}

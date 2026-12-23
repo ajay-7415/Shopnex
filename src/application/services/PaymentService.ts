@@ -7,6 +7,7 @@ import { IOrderRepository } from '../interfaces/IOrderRepository';
 import { StripeProvider } from '../../infrastructure/payment/StripeProvider';
 import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { PaymentStatus } from '../../domain/enums/PaymentStatus';
+import { isAdminRole } from '../../domain/enums/UserRole';
 import { OrderStatus } from '../../domain/enums/OrderStatus';
 import {
   CreateCheckoutSessionDto,
@@ -326,7 +327,7 @@ export class PaymentService {
       throw new NotFoundError('Payment');
     }
 
-    if (role !== 'admin' && payment.userId !== userId) {
+    if (!isAdminRole(role) && payment.userId !== userId) {
       throw new AuthorizationError('You do not have access to this payment record');
     }
 
@@ -343,7 +344,7 @@ export class PaymentService {
       throw new NotFoundError('Payment for this order');
     }
 
-    if (role !== 'admin' && payment.userId !== userId) {
+    if (!isAdminRole(role) && payment.userId !== userId) {
       throw new AuthorizationError('You do not have access to this payment record');
     }
 

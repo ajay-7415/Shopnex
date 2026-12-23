@@ -5,7 +5,7 @@ import { sendSuccess, sendCreated } from '../../shared/utils/apiResponse';
 import { PaymentStatus } from '../../domain/enums/PaymentStatus';
 import { ValidationError } from '../../shared/errors';
 import { renderOrderReceipt } from './orderReceipt';
-import { UserRole } from '../../domain/enums/UserRole';
+import { isAdminRole } from '../../domain/enums/UserRole';
 
 @injectable()
 export class OrderController {
@@ -25,7 +25,7 @@ export class OrderController {
 
   getOrderById = async (req: Request, res: Response): Promise<void> => {
     const userId = req.user!.id;
-    const isAdmin = req.user!.role === UserRole.ADMIN;
+    const isAdmin = isAdminRole(req.user!.role);
     const orderId = req.params.id as string;
     const order = await this.orderService.getOrderById(userId, orderId, isAdmin);
     sendSuccess(res, order, 'Order retrieved successfully');
@@ -35,7 +35,7 @@ export class OrderController {
     const order = await this.orderService.getOrderById(
       req.user!.id,
       req.params.id as string,
-      req.user!.role === UserRole.ADMIN,
+      isAdminRole(req.user!.role),
     );
     res.set('Cache-Control', 'private, no-store');
     sendSuccess(
@@ -54,7 +54,7 @@ export class OrderController {
     const order = await this.orderService.getOrderById(
       req.user!.id,
       req.params.id as string,
-      req.user!.role === UserRole.ADMIN,
+      isAdminRole(req.user!.role),
     );
     if (order.paymentStatus !== PaymentStatus.PAID) {
       throw new ValidationError('Receipts are available for paid orders');

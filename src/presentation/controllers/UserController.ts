@@ -80,19 +80,19 @@ export class UserController {
 
   updateUserRole = async (req: Request, res: Response): Promise<void> => {
     const userId = req.params.id as string;
-    const user = await this.userService.updateUserRole(userId, req.body);
+    const user = await this.userService.updateUserRole(userId, req.body, req.user!.role);
     sendSuccess(res, user, 'User role updated successfully');
   };
 
   updateUserStatus = async (req: Request, res: Response): Promise<void> => {
     const userId = req.params.id as string;
-    const user = await this.userService.updateUserStatus(userId, req.body);
+    const user = await this.userService.updateUserStatus(userId, req.body, req.user!.role);
     sendSuccess(res, user, 'User status updated successfully');
   };
 
   deleteUser = async (req: Request, res: Response): Promise<void> => {
     const userId = req.params.id as string;
-    await this.userService.deleteUser(userId);
+    await this.userService.deleteUser(userId, req.user!.role);
     sendNoContent(res);
   };
 }

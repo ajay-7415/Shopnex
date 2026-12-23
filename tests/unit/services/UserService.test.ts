@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { UserService } from '../../../src/application/services/UserService';
 import { IUserRepository } from '../../../src/application/interfaces/IUserRepository';
-import { NotFoundError } from '../../../src/shared/errors';
+import { AuthorizationError, NotFoundError } from '../../../src/shared/errors';
 import { UserRole } from '../../../src/domain/enums/UserRole';
 import { IUser, IUserAddress } from '../../../src/domain/entities/User';
 
@@ -198,7 +198,11 @@ describe('UserService (Unit Tests)', () => {
       const adminUser = { ...mockUser, role: UserRole.ADMIN };
       mockUserRepo.update.mockResolvedValue(adminUser);
 
-      const result = await userService.updateUserRole('user-123', { role: UserRole.ADMIN });
+      const result = await userService.updateUserRole(
+        'user-123',
+        { role: UserRole.ADMIN },
+        UserRole.SUPER_ADMIN,
+      );
 
       expect(result.role).toBe(UserRole.ADMIN);
       expect(mockUserRepo.update).toHaveBeenCalledWith('user-123', { role: UserRole.ADMIN });
@@ -208,7 +212,11 @@ describe('UserService (Unit Tests)', () => {
       const deactivatedUser = { ...mockUser, isActive: false };
       mockUserRepo.update.mockResolvedValue(deactivatedUser);
 
-      const result = await userService.updateUserStatus('user-123', { isActive: false });
+      const result = await userService.updateUserStatus(
+        'user-123',
+        { isActive: false },
+        UserRole.SUPER_ADMIN,
+      );
 
       expect(result.isActive).toBe(false);
       expect(mockUserRepo.update).toHaveBeenCalledWith('user-123', {
@@ -220,7 +228,7 @@ describe('UserService (Unit Tests)', () => {
     it('should delete a user permanently', async () => {
       mockUserRepo.delete.mockResolvedValue(true);
 
-      await userService.deleteUser('user-123');
+      await userService.deleteUser('user-123', UserRole.SUPER_ADMIN);
 
       expect(mockUserRepo.delete).toHaveBeenCalledWith('user-123');
     });
@@ -228,7 +236,43 @@ describe('UserService (Unit Tests)', () => {
     it('should throw NotFoundError when deleting non-existent user', async () => {
       mockUserRepo.delete.mockResolvedValue(false);
 
-      await expect(userService.deleteUser('non-existent')).rejects.toThrow(NotFoundError);
+      await expect(userService.deleteUser('non-existent', UserRole.SUPER_ADMIN)).rejects.toThrow(
+        NotFoundError,
+      );
+    });
+
+    it('lets admins manage accounts below super admin', async () => {
+      mockUserRepo.findById.mockResolvedValue(mockUser);
+      mockUserRepo.update.mockResolvedValue({ ...mockUser, role: UserRole.ADMIN });
+
+      await expect(
+        userService.updateUserRole('user-123', { role: UserRole.ADMIN }, UserRole.ADMIN),
+      ).resolves.toMatchObject({ role: UserRole.ADMIN });
+    });
+
+    it('stops admins from granting the super admin role', async () => {
+      mockUserRepo.findById.mockResolvedValue({ ...mockUser, role: UserRole.ADMIN });
+
+      await expect(
+        userService.updateUserRole('user-123', { role: UserRole.SUPER_ADMIN }, UserRole.ADMIN),
+      ).rejects.toThrow(AuthorizationError);
+      expect(mockUserRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('stops admins from demoting, disabling, or deleting a super admin', async () => {
+      mockUserRepo.findById.mockResolvedValue({ ...mockUser, role: UserRole.SUPER_ADMIN });
+
+      await expect(
+        userService.updateUserRole('user-123', { role: UserRole.CUSTOMER }, UserRole.ADMIN),
+      ).rejects.toThrow(AuthorizationError);
+      await expect(
+        userService.updateUserStatus('user-123', { isActive: false }, UserRole.ADMIN),
+      ).rejects.toThrow(AuthorizationError);
+      await expect(userService.deleteUser('user-123', UserRole.ADMIN)).rejects.toThrow(
+        AuthorizationError,
+      );
+      expect(mockUserRepo.update).not.toHaveBeenCalled();
+      expect(mockUserRepo.delete).not.toHaveBeenCalled();
     });
   });
 });
