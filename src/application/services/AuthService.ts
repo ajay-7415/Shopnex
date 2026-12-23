@@ -21,6 +21,7 @@ import {
 } from '../../shared/errors';
 import { IUser } from '../../domain/entities/User';
 import { UserRole } from '../../domain/enums/UserRole';
+import { CONSTANTS } from '../../config/constants';
 import { NotificationService } from './NotificationService';
 import { SessionService } from './SessionService';
 import { EmailVerificationService } from './EmailVerificationService';
@@ -31,6 +32,11 @@ import { SessionContext } from '../../domain/entities/Session';
  * take as long to reject as wrong passwords. It is the hash of a random value.
  */
 const PLACEHOLDER_HASH = '$2b$12$MGRfe3MqFpWLXWVLELljnOticI8DrlouwD7nFNHBD.HCVuI6CmVQ6';
+
+const { MAX_ATTEMPTS, LOCK_MS } = CONSTANTS.LOGIN_LOCKOUT;
+
+/** Mentions the lockout every time, because saying it only for a locked account would give it away. */
+const LOGIN_FAILED = `Invalid email or password. Sign-in pauses for ${LOCK_MS / 60_000} minutes after ${MAX_ATTEMPTS} failed attempts.`;
 
 const sha256 = (value: string): string => crypto.createHash('sha256').update(value).digest('hex');
 
@@ -96,28 +102,17 @@ export class AuthService {
    */
   async login(dto: LoginDTO, context: SessionContext = {}): Promise<AuthResponse> {
     const user = await this.userRepository.findByEmail(dto.email);
-    if (!user) {
+    const isLocked = !!user?.lockUntil && new Date(user.lockUntil).getTime() > Date.now();
+
+    // An unknown email, a locked account and a wrong password take as long to check and get the
+    // same answer. Otherwise anyone could tell which emails are registered.
+    if (!user?.password || isLocked) {
       await bcrypt.compare(dto.password, PLACEHOLDER_HASH);
-      throw new AuthenticationError('Invalid email or password');
+      throw new AuthenticationError(LOGIN_FAILED);
     }
-
-    // Check account lockout
-    if (user.lockUntil && new Date(user.lockUntil).getTime() > Date.now()) {
-      const remainingMinutes = Math.ceil(
-        (new Date(user.lockUntil).getTime() - Date.now()) / (60 * 1000),
-      );
-      throw new AuthenticationError(
-        `Account temporarily locked due to too many failed attempts. Try again in ${remainingMinutes} minutes.`,
-      );
-    }
-
-    const isPasswordValid = user.password
-      ? await bcrypt.compare(dto.password, user.password)
-      : false;
-
-    if (!isPasswordValid) {
+    if (!(await bcrypt.compare(dto.password, user.password))) {
       await this.userRepository.incrementLoginAttempts(user.id);
-      throw new AuthenticationError('Invalid email or password');
+      throw new AuthenticationError(LOGIN_FAILED);
     }
 
     // Reveal the account state only to someone who knows the password.

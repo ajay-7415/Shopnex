@@ -168,20 +168,26 @@ describe('AuthService (Unit Tests)', () => {
       expect(mockUserRepo.incrementLoginAttempts).toHaveBeenCalledWith('user-123');
     });
 
-    it('should reject login if account is currently locked', async () => {
-      const lockedUser: IUser = {
-        ...mockUser,
-        lockUntil: new Date(Date.now() + 10 * 60 * 1000), // 10 mins in future
-      };
+    it('answers a locked account, a wrong password and an unknown email alike', async () => {
+      const failure = (password: string) =>
+        authService.login({ email: mockUser.email, password }).catch((error: Error) => error);
+      const user = { ...mockUser, password: await bcrypt.hash('Password123!', 4) };
+      const compare = jest.spyOn(bcrypt, 'compare');
 
-      mockUserRepo.findByEmail.mockResolvedValue(lockedUser);
+      // Even the right password must not get through or stand out while the account is locked.
+      const lockUntil = new Date(Date.now() + 10 * 60 * 1000);
+      mockUserRepo.findByEmail.mockResolvedValue({ ...user, lockUntil });
+      const locked = await failure('Password123!');
+      expect(mockUserRepo.incrementLoginAttempts).not.toHaveBeenCalled();
+      mockUserRepo.findByEmail.mockResolvedValue(user);
+      const wrongPassword = await failure('WrongPassword1');
+      mockUserRepo.findByEmail.mockResolvedValue(null);
+      const unknownEmail = await failure('Password123!');
 
-      await expect(
-        authService.login({
-          email: 'test@example.com',
-          password: 'Password123!',
-        }),
-      ).rejects.toThrow(/temporarily locked/i);
+      expect(locked).toBeInstanceOf(AuthenticationError);
+      expect(locked).toEqual(wrongPassword);
+      expect(locked).toEqual(unknownEmail);
+      expect(compare).toHaveBeenCalledTimes(3);
     });
 
     it('should reject login if account is deactivated', async () => {
