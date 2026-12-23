@@ -128,6 +128,22 @@ describe('JobWorker', () => {
     expect(store.all()[0].attempts).toBe(2);
   });
 
+  it('leaves a job alone that another worker took over', async () => {
+    await store.enqueue(JOB_TYPES.WELCOME_EMAIL, { userId: 'u1' });
+    const other = new JobWorker(store, { now: () => clock });
+    other.register(JOB_TYPES.WELCOME_EMAIL, async () => undefined);
+    // The send hangs until the lease is over, and only then reports an error.
+    worker.register(JOB_TYPES.WELCOME_EMAIL, async () => {
+      advance(30_000);
+      expect(await other.drain()).toBe(1);
+      throw new Error('SMTP timeout');
+    });
+
+    await worker.drain();
+
+    expect(store.all()[0]).toMatchObject({ status: JobStatus.COMPLETED, lastError: null });
+  });
+
   it('lets an admin replay a dead job', async () => {
     worker.register(JOB_TYPES.WELCOME_EMAIL, jest.fn().mockRejectedValue(new Error('x')));
     const job = await store.enqueue(JOB_TYPES.WELCOME_EMAIL, { userId: 'u1' }, { maxAttempts: 1 });

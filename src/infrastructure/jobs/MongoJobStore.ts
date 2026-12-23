@@ -1,7 +1,12 @@
 import mongoose from 'mongoose';
 import { injectable } from 'tsyringe';
 import { IJob, JobStatus } from '../../domain/entities/Job';
-import { EnqueueOptions, IJobStore, JobStats } from '../../application/interfaces/IJobQueue';
+import {
+  EnqueueOptions,
+  IJobStore,
+  JobClaim,
+  JobStats,
+} from '../../application/interfaces/IJobQueue';
 import { IJobDocument, JobModel } from './JobModel';
 
 const DEFAULT_MAX_ATTEMPTS = 5;
@@ -83,33 +88,31 @@ export class MongoJobStore implements IJobStore {
     return doc ? this.toEntity(doc) : null;
   }
 
-  async complete(id: string): Promise<void> {
-    await JobModel.updateOne(
-      { _id: id },
-      {
-        $set: {
-          status: JobStatus.COMPLETED,
-          payload: {},
-          lockedUntil: null,
-          lastError: null,
-          completedAt: new Date(),
-        },
-      },
-    );
+  private held({ id, attempts }: JobClaim) {
+    return { _id: id, status: JobStatus.PROCESSING, attempts };
   }
 
-  async fail(id: string, error: string, retryAt: Date | null): Promise<void> {
-    await JobModel.updateOne(
-      { _id: id },
-      {
-        $set: {
-          status: retryAt ? JobStatus.PENDING : JobStatus.DEAD,
-          lockedUntil: null,
-          lastError: error.slice(0, 2000),
-          ...(retryAt && { runAt: retryAt }),
-        },
+  async complete(claim: JobClaim): Promise<void> {
+    await JobModel.updateOne(this.held(claim), {
+      $set: {
+        status: JobStatus.COMPLETED,
+        payload: {},
+        lockedUntil: null,
+        lastError: null,
+        completedAt: new Date(),
       },
-    );
+    });
+  }
+
+  async fail(claim: JobClaim, error: string, retryAt: Date | null): Promise<void> {
+    await JobModel.updateOne(this.held(claim), {
+      $set: {
+        status: retryAt ? JobStatus.PENDING : JobStatus.DEAD,
+        lockedUntil: null,
+        lastError: error.slice(0, 2000),
+        ...(retryAt && { runAt: retryAt }),
+      },
+    });
   }
 
   async retry(id: string): Promise<IJob | null> {

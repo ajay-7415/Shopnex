@@ -123,14 +123,14 @@ export class JobWorker {
 
     if (!handler) {
       log.error('No handler registered for job type; marking dead');
-      await this.store.fail(job.id, `No handler for job type '${job.type}'`, null);
+      await this.store.fail(job, `No handler for job type '${job.type}'`, null);
       return;
     }
 
     const started = Date.now();
     try {
       await handler(job.payload as never);
-      await this.store.complete(job.id);
+      await this.store.complete(job);
       log.info({ durationMs: Date.now() - started }, 'Job completed');
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -141,7 +141,7 @@ export class JobWorker {
           ? null
           : new Date(this.now().getTime() + this.backoffFor(job.attempts));
 
-      await this.store.fail(job.id, message, retryAt);
+      await this.store.fail(job, message, retryAt);
       if (retryAt) {
         log.warn({ err: message, retryAt }, 'Job failed; will retry');
       } else {

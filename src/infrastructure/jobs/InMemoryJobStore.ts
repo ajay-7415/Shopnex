@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { IJob, JobStatus } from '../../domain/entities/Job';
-import { EnqueueOptions, IJobStore, JobStats } from '../../application/interfaces/IJobQueue';
+import {
+  EnqueueOptions,
+  IJobStore,
+  JobClaim,
+  JobStats,
+} from '../../application/interfaces/IJobQueue';
 
 const DEFAULT_MAX_ATTEMPTS = 5;
 
@@ -58,8 +63,13 @@ export class InMemoryJobStore implements IJobStore {
     return { ...due };
   }
 
-  async complete(id: string): Promise<void> {
+  private held({ id, attempts }: JobClaim): IJob | undefined {
     const job = this.jobs.get(id);
+    return job?.status === JobStatus.PROCESSING && job.attempts === attempts ? job : undefined;
+  }
+
+  async complete(claim: JobClaim): Promise<void> {
+    const job = this.held(claim);
     if (!job) return;
     job.status = JobStatus.COMPLETED;
     job.payload = {};
@@ -69,8 +79,8 @@ export class InMemoryJobStore implements IJobStore {
     job.updatedAt = new Date();
   }
 
-  async fail(id: string, error: string, retryAt: Date | null): Promise<void> {
-    const job = this.jobs.get(id);
+  async fail(claim: JobClaim, error: string, retryAt: Date | null): Promise<void> {
+    const job = this.held(claim);
     if (!job) return;
     job.status = retryAt ? JobStatus.PENDING : JobStatus.DEAD;
     job.runAt = retryAt ?? job.runAt;
