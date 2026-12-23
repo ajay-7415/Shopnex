@@ -27,7 +27,7 @@ export interface Account {
 }
 
 /**
- * The whole API on its own real database. Only Stripe is replaced, so nothing leaves the machine.
+ * The whole API on its own real database. Only calls to Stripe are replaced, so nothing leaves the machine.
  */
 export async function startMongoApp(): Promise<Application> {
   mongoose.set('transactionAsyncLocalStorage', true);
@@ -42,14 +42,15 @@ export async function startMongoApp(): Promise<Application> {
   container.register('AccessUserRepository', { useClass: UserRepository });
   container.register('ISessionRepository', { useClass: MongoSessionRepository });
   container.register('IJobStore', { useClass: MongoJobStore });
-  container.registerInstance(StripeProvider, {
-    createCheckoutSession: async () => ({
-      sessionId: `cs_test_${randomUUID()}`,
-      url: 'https://checkout.stripe.com/c/pay/test',
-      paymentIntentId: null,
-    }),
-    expireCheckoutSession: async () => undefined,
-  } as unknown as StripeProvider);
+  // Webhook signatures are still checked for real; that needs no network.
+  const stripe = container.resolve(StripeProvider);
+  stripe.createCheckoutSession = async () => ({
+    sessionId: `cs_test_${randomUUID()}`,
+    url: 'https://checkout.stripe.com/c/pay/test',
+    paymentIntentId: null,
+  });
+  stripe.expireCheckoutSession = async () => undefined;
+  container.registerInstance(StripeProvider, stripe);
 
   const app = createApp();
   // An index build blocks writes made while a transaction is open, so finish them all first.
