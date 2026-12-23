@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import * as os from 'node:os';
 import mongoose from 'mongoose';
 import { UserModel } from '../../src/infrastructure/database/models/UserModel';
+import { MongoSessionRepository } from '../../src/infrastructure/sessions/MongoSessionRepository';
 import { UserRepository } from '../../src/infrastructure/database/repositories/UserRepository';
 
 const mongoUri = process.env.SHOPNEX_TEST_MONGODB_URI;
@@ -74,25 +75,22 @@ describeWithMongo('User credentials in MongoDB', () => {
     expect(await users.findById(userId)).not.toHaveProperty('passwordChangedAt');
   });
 
-  it('rotates a refresh token once and revokes only the matching family', async () => {
-    await users.update(userId, { refreshToken: 'first', refreshTokenFamily: 'family-1' });
-    const next = {
-      refreshToken: 'second',
-      refreshTokenFamily: 'family-1',
-      previousRefreshToken: 'first',
-      refreshTokenRotatedAt: new Date(),
-    };
+  it('rotates a device session once and remembers the token it replaced', async () => {
+    const sessions = new MongoSessionRepository();
+    const expiresAt = new Date(Date.now() + 60_000);
+    const id = `session-${userId}`;
+    await sessions.create({ id, userId, tokenHash: 'first', expiresAt });
 
     const rotations = await Promise.all([
-      users.rotateRefreshToken(userId, 'first', next),
-      users.rotateRefreshToken(userId, 'first', next),
+      sessions.rotate(id, 'first', 'second', expiresAt, {}),
+      sessions.rotate(id, 'first', 'second', expiresAt, {}),
     ]);
-    expect(rotations.sort()).toEqual([false, true]);
 
-    await users.revokeRefreshTokenFamily(userId, 'family-2');
-    expect(await users.findById(userId, 'refreshToken')).toMatchObject(next);
-    expect(await users.findById(userId)).not.toHaveProperty('previousRefreshToken');
-    await users.revokeRefreshTokenFamily(userId, 'family-1');
-    expect((await users.findById(userId, 'refreshToken'))!.refreshToken).toBeNull();
+    expect(rotations.sort()).toEqual([false, true]);
+    await expect(sessions.findById(id)).resolves.toMatchObject({
+      tokenHash: 'second',
+      previousTokenHash: 'first',
+      revokedAt: null,
+    });
   });
 });

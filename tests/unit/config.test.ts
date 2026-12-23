@@ -1,5 +1,5 @@
 import pino from 'pino';
-import { redactPaths } from '../../src/shared/logger/Logger';
+import { REDACT_PATHS } from '../../src/shared/logger/Logger';
 
 describe('Environment validation', () => {
   const original = { ...process.env };
@@ -27,7 +27,7 @@ describe('Environment validation', () => {
 describe('Log redaction', () => {
   it('hides credentials wherever they are logged', () => {
     const lines: string[] = [];
-    const logger = pino({ redact: redactPaths }, { write: (line: string) => lines.push(line) });
+    const logger = pino({ redact: REDACT_PATHS }, { write: (line: string) => lines.push(line) });
 
     logger.info({
       password: 'hunter2',

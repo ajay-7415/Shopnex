@@ -12,14 +12,23 @@ const SENSITIVE_FIELDS = [
   'cookie',
   'apiKey',
   'secret',
+  'passwordResetToken',
+  'emailVerificationToken',
+  'resetToken',
+  'verificationToken',
+  'card',
+  'cardNumber',
+  'cvc',
 ];
 
-/** Hides credentials at the top level of a log entry and up to two levels down. */
-export const redactPaths = SENSITIVE_FIELDS.flatMap((field) => [
-  field,
-  `*.${field}`,
-  `*.*.${field}`,
-]);
+/**
+ * Paths that must never reach log output, even if a whole request, user or
+ * payment object is logged by mistake.
+ */
+export const REDACT_PATHS = [
+  'res.headers["set-cookie"]',
+  ...SENSITIVE_FIELDS.flatMap((field) => [field, `*.${field}`, `*.*.${field}`]),
+];
 
 /**
  * Structured logger using Pino.
@@ -29,7 +38,7 @@ export const redactPaths = SENSITIVE_FIELDS.flatMap((field) => [
 export const logger = pino({
   name: env.APP_NAME,
   level: env.LOG_LEVEL,
-  redact: redactPaths,
+  redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
   timestamp: pino.stdTimeFunctions.isoTime,
   formatters: {
     level: (label) => ({ level: label }),

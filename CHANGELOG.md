@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Staff audit trail: every successful admin change is recorded with actor, route, record, request id and a redacted copy of the request body. Entries are immutable, searchable at `/api/v1/audit-logs`, and expire after `AUDIT_RETENTION_DAYS`.
+- Returns: customers request returns on delivered orders within 30 days; admins approve, reject, receive (with optional restock) and refund through Stripe or record a cash refund. Refunds share the order discount by line value, and each step emails the customer.
+- Device sessions with single-use refresh tokens: list and sign out devices, sign out everywhere, and automatic sign-out of all devices when a used refresh token is replayed. Password changes and resets revoke other sessions.
+- Email verification: sign-up sends a 24-hour confirmation link (only its hash is stored), with verify and resend endpoints. `REQUIRE_VERIFIED_EMAIL=true` blocks checkout for unconfirmed accounts.
+- Background job queue backed by MongoDB with retries, exponential backoff, dead jobs and admin endpoints (`/api/v1/jobs`). Welcome, order confirmation, order status and password reset emails are now queued in the same transaction as the change and sent by a worker.
 - Cash-on-delivery checkout, customer order tracking, and printable receipts for paid orders.
 - Admin CSV export for product catalog pages and a Postman checkout walkthrough.
 - Compose CI checks for repeatable demo seeding and concurrent orders competing for the same stock.
@@ -22,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Rate limits now cover change-password, checkout sessions, the Stripe webhook and uploads, keyed per account where the user is signed in.
+- One-per-customer coupons are enforced at checkout and in coupon validation.
+- Reviews are verified against delivered orders; other reviews wait for moderation.
+- Uploads are checked by their real bytes and stored under random server-side names.
+- CORS rejects wildcard credentials and answers blocked origins with 403. `JWT_SECRET` must be 32+ characters. Logs redact secrets. Redis supports TLS.
 - Order creation, inventory updates, coupon redemption, and cart clearing use a MongoDB transaction.
 - Stripe webhooks verify signatures and process each event once. Checkout reuses open Stripe sessions, and refunds reconcile against Stripe's cumulative total.
 - Public registration assigns the customer role. Profile updates only accept editable fields. Password resets use email, and access and refresh tokens have distinct purposes.

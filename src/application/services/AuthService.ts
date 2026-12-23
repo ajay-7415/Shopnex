@@ -1,8 +1,7 @@
 import { injectable, inject } from 'tsyringe';
-import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import { IEmailService } from '../interfaces/IEmailService';
 import { IUserRepository } from '../interfaces/IUserRepository';
 import {
   RegisterDTO,
@@ -20,15 +19,12 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../shared/errors';
-import { CustomerNotifier } from './CustomerNotifier';
-import { env } from '../../config/env';
 import { IUser } from '../../domain/entities/User';
 import { UserRole } from '../../domain/enums/UserRole';
-import { logger } from '../../shared/logger/Logger';
-
-/** How long after a rotation the replaced token counts as a late request, not as a stolen token. */
-const REFRESH_RACE_MS = 10_000;
-const INVALID_REFRESH_TOKEN = 'Invalid or expired refresh token';
+import { NotificationService } from './NotificationService';
+import { SessionService } from './SessionService';
+import { EmailVerificationService } from './EmailVerificationService';
+import { SessionContext } from '../../domain/entities/Session';
 
 /**
  * Compared against when an account has no password to check, so unknown emails
@@ -42,53 +38,16 @@ const sha256 = (value: string): string => crypto.createHash('sha256').update(val
 export class AuthService {
   constructor(
     @inject('UserRepository') private readonly userRepository: IUserRepository,
-    @inject('IEmailService')
-    private readonly emailService: Pick<IEmailService, 'sendPasswordReset'>,
-    @inject(CustomerNotifier)
-    private readonly notifier: Pick<CustomerNotifier, 'welcome'>,
+    @inject(NotificationService)
+    private readonly notifications: Pick<NotificationService, 'passwordReset'>,
+    @inject(EmailVerificationService)
+    private readonly emailVerification: Pick<EmailVerificationService, 'issue'>,
+    @inject(SessionService)
+    private readonly sessions: Pick<
+      SessionService,
+      'start' | 'decodeRefresh' | 'rotate' | 'end' | 'endAll'
+    >,
   ) {}
-
-  /**
-   * Generates Access Token and Refresh Token for a user.
-   */
-  private generateTokens(user: IUser, family: string): AuthTokens {
-    const payload = {
-      id: user.id,
-      email: user.email,
-      role: user.role,
-    };
-
-    const accessToken = jwt.sign({ ...payload, tokenUse: 'access' }, env.JWT_SECRET, {
-      algorithm: 'HS256',
-      expiresIn: env.JWT_ACCESS_EXPIRY as jwt.SignOptions['expiresIn'],
-    });
-
-    const refreshToken = jwt.sign({ id: user.id, tokenUse: 'refresh', family }, env.JWT_SECRET, {
-      algorithm: 'HS256',
-      jwtid: crypto.randomUUID(),
-      expiresIn: env.JWT_REFRESH_EXPIRY as jwt.SignOptions['expiresIn'],
-    });
-
-    return {
-      accessToken,
-      refreshToken,
-      expiresIn: env.JWT_ACCESS_EXPIRY,
-    };
-  }
-
-  /**
-   * Starts a session. Only a hash of the refresh token is stored, so a database
-   * leak does not hand out usable credentials.
-   */
-  private async startSession(user: IUser): Promise<AuthTokens> {
-    const refreshTokenFamily = crypto.randomUUID();
-    const tokens = this.generateTokens(user, refreshTokenFamily);
-    await this.userRepository.update(user.id, {
-      refreshToken: sha256(tokens.refreshToken),
-      refreshTokenFamily,
-    });
-    return tokens;
-  }
 
   /**
    * Formats standard auth response payload.
@@ -110,7 +69,7 @@ export class AuthService {
   /**
    * Register a new user account.
    */
-  async register(dto: RegisterDTO): Promise<AuthResponse> {
+  async register(dto: RegisterDTO, context: SessionContext = {}): Promise<AuthResponse> {
     const existing = await this.userRepository.findByEmail(dto.email);
     if (existing) {
       throw new ConflictError('A user with this email already exists');
@@ -124,8 +83,9 @@ export class AuthService {
       role: UserRole.CUSTOMER,
     });
 
-    const tokens = await this.startSession(user);
-    this.notifier.welcome(user);
+    const tokens = await this.sessions.start(user, context);
+    // The welcome email follows once the address is confirmed.
+    await this.emailVerification.issue(user.id);
 
     return this.formatAuthResponse(user, tokens);
   }
@@ -134,7 +94,7 @@ export class AuthService {
    * Login user with email & password.
    * Enforces 5 failed attempts lockout.
    */
-  async login(dto: LoginDTO): Promise<AuthResponse> {
+  async login(dto: LoginDTO, context: SessionContext = {}): Promise<AuthResponse> {
     const user = await this.userRepository.findByEmail(dto.email);
     if (!user) {
       await bcrypt.compare(dto.password, PLACEHOLDER_HASH);
@@ -170,81 +130,62 @@ export class AuthService {
       await this.userRepository.resetLoginAttempts(user.id);
     }
 
-    const tokens = await this.startSession(user);
+    const tokens = await this.sessions.start(user, context);
 
     return this.formatAuthResponse(user, tokens);
   }
 
   /**
-   * Exchanges a refresh token for a new pair. Each refresh token works once:
-   * presenting one that was already rotated means it was copied, so the whole
-   * session is revoked for both holders. The exception is a token that was replaced
-   * moments ago, as when two browser tabs refresh together. That request is
-   * refused too, but the session goes on.
+   * Exchanges a refresh token for a new pair. Each refresh token works once.
    */
-  async refreshToken(dto: RefreshTokenDTO): Promise<AuthTokens> {
-    const { id, family } = this.verifyRefreshToken(dto.refreshToken);
-    const user = await this.userRepository.findById(id, 'refreshToken');
-    if (!user?.isActive || !user.refreshToken) {
-      throw new AuthenticationError(INVALID_REFRESH_TOKEN);
+  async refreshToken(dto: RefreshTokenDTO, context: SessionContext = {}): Promise<AuthTokens> {
+    const claims = this.sessions.decodeRefresh(dto.refreshToken);
+    const userId = claims?.id ?? this.legacyUserId(dto.refreshToken);
+    const user = await this.userRepository.findById(userId, 'refreshToken');
+    if (!user) {
+      throw new AuthenticationError('Invalid or expired refresh token');
+    }
+    if (!user.isActive) {
+      throw new AuthenticationError('Account is deactivated');
     }
 
-    // Sessions created before tokens were hashed still hold the token itself.
-    const stored = user.refreshToken;
-    const presented = sha256(dto.refreshToken);
-    const isCurrent = stored === presented || stored === dto.refreshToken;
-    const nextFamily = family ?? crypto.randomUUID();
-    const tokens = this.generateTokens(user, nextFamily);
-    const rotated =
-      isCurrent &&
-      (await this.userRepository.rotateRefreshToken(user.id, stored, {
-        refreshToken: sha256(tokens.refreshToken),
-        refreshTokenFamily: nextFamily,
-        previousRefreshToken: presented,
-        refreshTokenRotatedAt: new Date(),
-      }));
-
-    if (!rotated) {
-      const isJustReplaced =
-        user.previousRefreshToken === presented &&
-        Date.now() - (user.refreshTokenRotatedAt?.getTime() ?? 0) < REFRESH_RACE_MS;
-      // `isCurrent` here means another request rotated the token after this one read it.
-      if (family && !isCurrent && !isJustReplaced) {
-        logger.warn({ userId: user.id }, 'Superseded refresh token presented');
-        await this.userRepository.revokeRefreshTokenFamily(user.id, family);
-      }
-      throw new AuthenticationError(INVALID_REFRESH_TOKEN);
+    if (claims) {
+      return this.sessions.rotate(claims, dto.refreshToken, user, context);
     }
-    return tokens;
+
+    // Tokens issued before device sessions existed: accept the one stored on
+    // the user once, then move the device onto a session.
+    if (!user.refreshToken || user.refreshToken !== dto.refreshToken) {
+      throw new AuthenticationError('Invalid or expired refresh token');
+    }
+    await this.userRepository.update(user.id, { refreshToken: null });
+    return this.sessions.start(user, context);
   }
 
-  private verifyRefreshToken(token: string): { id: string; family?: string } {
-    let decoded: string | jwt.JwtPayload;
-    try {
-      decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
-    } catch {
-      throw new AuthenticationError(INVALID_REFRESH_TOKEN);
+  private legacyUserId(refreshToken: string): string {
+    const decoded = jwt.decode(refreshToken);
+    if (!decoded || typeof decoded === 'string' || typeof decoded.id !== 'string') {
+      throw new AuthenticationError('Invalid or expired refresh token');
     }
-    if (
-      typeof decoded === 'string' ||
-      typeof decoded.id !== 'string' ||
-      (decoded.tokenUse === undefined
-        ? decoded.role !== undefined || decoded.email !== undefined
-        : decoded.tokenUse !== 'refresh')
-    ) {
-      throw new AuthenticationError(INVALID_REFRESH_TOKEN);
-    }
-    return {
-      id: decoded.id,
-      family: typeof decoded.family === 'string' ? decoded.family : undefined,
-    };
+    return decoded.id;
   }
 
   /**
-   * Logout user by clearing stored refresh token.
+   * Signs out the current device, or every device when no session is known.
    */
-  async logout(userId: string): Promise<void> {
+  async logout(userId: string, sessionId?: string): Promise<void> {
+    if (sessionId) {
+      await this.sessions.end(sessionId, 'logout');
+    } else {
+      await this.sessions.endAll(userId, 'logout_all');
+    }
     await this.userRepository.update(userId, { refreshToken: null });
+  }
+
+  /** Signs out every device of the user. */
+  async logoutAll(userId: string): Promise<number> {
+    await this.userRepository.update(userId, { refreshToken: null });
+    return this.sessions.endAll(userId, 'logout_all');
   }
 
   /**
@@ -266,10 +207,7 @@ export class AuthService {
       passwordResetExpires: expires,
     });
 
-    // Not awaited: waiting on SMTP would show, by timing, which emails are registered.
-    void this.emailService.sendPasswordReset(user.email, resetToken).catch((err: unknown) => {
-      logger.error({ err, userId: user.id }, 'Password reset email failed');
-    });
+    await this.notifications.passwordReset(user.email, resetToken);
     return { message: 'If that email is registered, a password reset link has been sent.' };
   }
 
@@ -288,16 +226,22 @@ export class AuthService {
       password: dto.password,
       passwordResetToken: null,
       passwordResetExpires: null,
-      refreshToken: null, // Revoke active sessions
+      refreshToken: null,
       loginAttempts: 0,
       lockUntil: null,
     });
+    // A reset means the password may have leaked: sign every device out.
+    await this.sessions.endAll(user.id, 'password_changed');
   }
 
   /**
    * Change password for logged-in user.
    */
-  async changePassword(userId: string, dto: ChangePasswordDTO): Promise<void> {
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDTO,
+    currentSessionId?: string,
+  ): Promise<void> {
     const user = await this.userRepository.findById(userId, 'password');
     if (!user) {
       throw new NotFoundError('User');
@@ -313,7 +257,9 @@ export class AuthService {
 
     await this.userRepository.update(userId, {
       password: dto.newPassword,
-      refreshToken: null, // Revoke old sessions
+      refreshToken: null,
     });
+    // Keep the device that made the change signed in; sign out the rest.
+    await this.sessions.endAll(userId, 'password_changed', currentSessionId);
   }
 }

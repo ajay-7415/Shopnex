@@ -12,7 +12,7 @@ describe('UploadService (Unit Tests)', () => {
     originalname: 'product-photo.jpg',
     encoding: '7bit',
     mimetype: 'image/jpeg',
-    buffer: Buffer.from('fake-image-content'),
+    buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]),
     size: 1024,
     stream: null as any,
     destination: '',
@@ -45,7 +45,23 @@ describe('UploadService (Unit Tests)', () => {
       const result = await uploadService.uploadImage(mockFile, 'products');
 
       expect(result).toEqual(mockUploadResult);
-      expect(mockStorageProvider.upload).toHaveBeenCalledWith(mockFile, 'products');
+      const [sent, folder] = mockStorageProvider.upload.mock.calls[0];
+      expect(folder).toBe('products');
+      expect(sent.mimetype).toBe('image/jpeg');
+      expect(sent.originalname).toMatch(/^[0-9a-f-]{36}\.jpg$/);
+    });
+
+    it('rejects a file whose bytes are not an image', async () => {
+      const script = { ...mockFile, buffer: Buffer.from('<svg onload="alert(1)"></svg>') };
+      await expect(uploadService.uploadImage(script)).rejects.toThrow(ValidationError);
+      expect(mockStorageProvider.upload).not.toHaveBeenCalled();
+    });
+
+    it('rejects an image whose declared type does not match its bytes', async () => {
+      const mislabelled = { ...mockFile, mimetype: 'image/png' };
+      await expect(uploadService.uploadImage(mislabelled)).rejects.toThrow(
+        'File content does not match its declared image type.',
+      );
     });
 
     it('should throw ValidationError if file is undefined', async () => {

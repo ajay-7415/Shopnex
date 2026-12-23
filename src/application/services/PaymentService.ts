@@ -4,8 +4,7 @@ import { IPaymentRepository } from '../interfaces/IPaymentRepository';
 import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { IWebhookReceiptStore } from '../interfaces/IWebhookReceiptStore';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
-import { CustomerNotifier } from './CustomerNotifier';
-import { IOrder } from '../../domain/entities/Order';
+import { NotificationService } from './NotificationService';
 import { StripeProvider } from '../../infrastructure/payment/StripeProvider';
 import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { PaymentStatus } from '../../domain/enums/PaymentStatus';
@@ -32,8 +31,8 @@ export class PaymentService {
     private webhookReceipts: IWebhookReceiptStore,
     @inject('ITransactionRunner')
     private transactions: ITransactionRunner,
-    @inject(CustomerNotifier)
-    private notifier: Pick<CustomerNotifier, 'orderConfirmed'>,
+    @inject(NotificationService)
+    private notifications: Pick<NotificationService, 'orderPlaced'>,
   ) {}
 
   async createCheckoutSession(
@@ -125,19 +124,13 @@ export class PaymentService {
 
   async handleSignedWebhook(payload: Buffer, signature: string) {
     const event = this.stripeProvider.constructWebhookEvent(payload, signature);
-    let paidOrder: IOrder | undefined;
     await this.webhookReceipts.processOnce(event.id, async () => {
-      ({ paidOrder } = await this.handleWebhook(event));
+      await this.handleWebhook(event);
     });
-    if (paidOrder) this.notifier.orderConfirmed(paidOrder);
     return { handled: true, eventType: event.type };
   }
 
-  /** `paidOrder` is set when this event is the one that marked the order paid. */
-  async handleWebhook(
-    event: any,
-  ): Promise<{ handled: boolean; eventType: string; paidOrder?: IOrder }> {
-    let paidOrder: IOrder | undefined;
+  async handleWebhook(event: any): Promise<{ handled: boolean; eventType: string }> {
     logger.info(`Processing Stripe webhook event: ${event.type}`);
 
     switch (event.type) {
@@ -165,7 +158,7 @@ export class PaymentService {
                 : payment.stripePaymentIntentId,
           });
 
-          paidOrder = await this.recordPaidOrder(payment.orderId);
+          await this.recordPaidOrder(payment.orderId);
         }
         break;
       }
@@ -178,7 +171,7 @@ export class PaymentService {
             status: PaymentStatus.PAID,
             transactionId: pi.id,
           });
-          paidOrder = await this.recordPaidOrder(payment.orderId);
+          await this.recordPaidOrder(payment.orderId);
         }
         break;
       }
@@ -214,7 +207,7 @@ export class PaymentService {
         logger.debug(`Unhandled webhook event type: ${event.type}`);
     }
 
-    return { handled: true, eventType: event.type, ...(paidOrder ? { paidOrder } : {}) };
+    return { handled: true, eventType: event.type };
   }
 
   async processRefund(
@@ -285,23 +278,23 @@ export class PaymentService {
     });
   }
 
-  private async recordPaidOrder(orderId: string): Promise<IOrder | undefined> {
+  private async recordPaidOrder(orderId: string): Promise<void> {
     const order = await this.orderRepository.findById(orderId);
-    if (!order || order.paymentStatus === PaymentStatus.REFUNDED) return undefined;
+    if (!order || order.paymentStatus === PaymentStatus.REFUNDED) return;
     if (order.orderStatus === OrderStatus.CANCELLED) {
       logger.error(
         { orderId },
         'Stripe payment recorded for a cancelled order and requires a refund',
       );
-      return undefined;
+      return;
     }
 
-    const updated = await this.orderRepository.update(orderId, {
+    await this.orderRepository.update(orderId, {
       paymentStatus: PaymentStatus.PAID,
       ...(order.orderStatus === OrderStatus.PENDING ? { orderStatus: OrderStatus.PROCESSING } : {}),
     });
-    // Stripe reports one payment through several events. Only the first one counts.
-    return order.paymentStatus === PaymentStatus.PAID ? undefined : (updated ?? undefined);
+    // Stripe reports one payment through several events. Only the first one is announced.
+    if (order.paymentStatus !== PaymentStatus.PAID) await this.notifications.orderPlaced(orderId);
   }
 
   private async recordRefund(

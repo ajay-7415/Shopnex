@@ -8,6 +8,7 @@ import { IUser, IUserAddress } from '../../../src/domain/entities/User';
 describe('UserService (Unit Tests)', () => {
   let userService: UserService;
   let mockUserRepo: jest.Mocked<IUserRepository>;
+  const endAll = jest.fn();
 
   const mockAddress: IUserAddress = {
     id: 'addr-1',
@@ -36,9 +37,8 @@ describe('UserService (Unit Tests)', () => {
     mockUserRepo = {
       findById: jest.fn(),
       findByEmail: jest.fn(),
-      rotateRefreshToken: jest.fn(),
-      revokeRefreshTokenFamily: jest.fn(),
       findByResetToken: jest.fn(),
+      findByEmailVerificationToken: jest.fn(),
       findWithPagination: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -51,7 +51,7 @@ describe('UserService (Unit Tests)', () => {
       resetLoginAttempts: jest.fn(),
     };
 
-    userService = new UserService(mockUserRepo);
+    userService = new UserService(mockUserRepo, { endAll });
   });
 
   describe('getProfile', () => {
@@ -102,6 +102,7 @@ describe('UserService (Unit Tests)', () => {
         isActive: false,
         refreshToken: null,
       });
+      expect(endAll).toHaveBeenCalledWith('user-123', 'account_deactivated');
     });
 
     it('should throw NotFoundError if user does not exist', async () => {
@@ -225,6 +226,7 @@ describe('UserService (Unit Tests)', () => {
         isActive: false,
         refreshToken: null,
       });
+      expect(endAll).toHaveBeenCalledWith('user-123', 'account_deactivated');
     });
 
     it('should delete a user permanently', async () => {

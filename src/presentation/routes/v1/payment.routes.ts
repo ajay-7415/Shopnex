@@ -11,6 +11,8 @@ import {
   getPaymentByIdSchema,
   getPaymentByOrderSchema,
 } from '../../validators/payment.validator';
+import { paymentRateLimiter, webhookRateLimiter } from '../../middleware/rateLimiter.middleware';
+import { requireVerifiedEmail } from '../../middleware/verifiedEmail.middleware';
 import { asyncHandler } from '../../../shared/utils';
 
 const paymentRouter = Router();
@@ -19,6 +21,7 @@ const getController = () => container.resolve(PaymentController);
 // Public webhook endpoint
 paymentRouter.post(
   '/webhook',
+  webhookRateLimiter,
   asyncHandler((req, res) => getController().handleWebhook(req, res)),
 );
 
@@ -26,6 +29,8 @@ paymentRouter.post(
 paymentRouter.post(
   '/checkout-session',
   authenticate,
+  paymentRateLimiter,
+  requireVerifiedEmail(),
   validate(createCheckoutSessionSchema),
   asyncHandler((req, res) => getController().createCheckoutSession(req, res)),
 );

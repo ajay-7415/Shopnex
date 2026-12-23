@@ -104,4 +104,43 @@ describe('NodemailerService (Unit Tests)', () => {
       expect(result).toBe(true);
     });
   });
+
+  describe('sendEmailVerification', () => {
+    it('sends the confirmation link with the escaped name', async () => {
+      const send = jest.spyOn(emailService, 'sendEmail');
+      const result = await emailService.sendEmailVerification(
+        'alice@example.com',
+        'Alice <b>',
+        'abc123',
+      );
+
+      expect(result).toBe(true);
+      const [options] = send.mock.calls[0];
+      expect(options.to).toBe('alice@example.com');
+      expect(options.html).toContain('/verify-email?token=abc123');
+      expect(options.html).toContain('Alice &lt;b&gt;');
+      expect(options.html).not.toContain('Alice <b>');
+    });
+  });
+
+  describe('sendReturnStatusUpdate', () => {
+    it('renders the status message, amounts and an escaped note', async () => {
+      const send = jest.spyOn(emailService, 'sendEmail');
+      await emailService.sendReturnStatusUpdate({
+        customerEmail: 'alice@example.com',
+        customerName: 'Alice',
+        returnNumber: 'RMA-9',
+        orderNumber: 'ORD-9',
+        status: 'APPROVED',
+        refundAmount: 12.5,
+        note: '<script>x</script>',
+      });
+
+      const [options] = send.mock.calls[0];
+      expect(options.subject).toContain('RMA-9');
+      expect(options.html).toContain('Your return is approved');
+      expect(options.html).toContain('12.50');
+      expect(options.html).not.toContain('<script>');
+    });
+  });
 });

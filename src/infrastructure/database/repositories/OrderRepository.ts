@@ -4,9 +4,9 @@ import { IOrderRepository } from '../../../application/interfaces/IOrderReposito
 import { IOrder, IOrderItem } from '../../../domain/entities/Order';
 import { PaymentMethod } from '../../../domain/enums/PaymentMethod';
 import { PaymentStatus } from '../../../domain/enums/PaymentStatus';
-import { OrderStatus } from '../../../domain/enums/OrderStatus';
 import { OrderModel, IOrderDocument } from '../models/OrderModel';
 import { OrderQueryDto } from '../../../application/dtos/order.dto';
+import { OrderStatus } from '../../../domain/enums/OrderStatus';
 
 /**
  * Ignores case, because older orders hold coupon codes as the customer typed them.
@@ -155,6 +155,18 @@ export class OrderRepository implements IOrderRepository {
     return updated ? this.toEntity(updated) : null;
   }
 
+  async hasDeliveredProduct(userId: string, productId: string): Promise<boolean> {
+    if (!mongoose.Types.ObjectId.isValid(userId) || !mongoose.Types.ObjectId.isValid(productId)) {
+      return false;
+    }
+    const match = await OrderModel.exists({
+      userId: new mongoose.Types.ObjectId(userId),
+      orderStatus: OrderStatus.DELIVERED,
+      'items.productId': new mongoose.Types.ObjectId(productId),
+    });
+    return match !== null;
+  }
+
   async countByUserId(userId: string): Promise<number> {
     if (!mongoose.Types.ObjectId.isValid(userId)) {
       return 0;
@@ -163,6 +175,7 @@ export class OrderRepository implements IOrderRepository {
   }
 
   async countCouponRedemptions(userId: string, couponCode: string): Promise<number> {
+    if (!mongoose.Types.ObjectId.isValid(userId)) return 0;
     return OrderModel.countDocuments({
       userId: new mongoose.Types.ObjectId(userId),
       couponCode,
@@ -187,16 +200,6 @@ export class OrderRepository implements IOrderRepository {
       .limit(limit)
       .lean();
     return orders.map(({ _id }) => _id.toString());
-  }
-
-  async hasPurchased(userId: string, productId: string): Promise<boolean> {
-    const order = await OrderModel.exists({
-      userId: new mongoose.Types.ObjectId(userId),
-      'items.productId': new mongoose.Types.ObjectId(productId),
-      paymentStatus: PaymentStatus.PAID,
-      orderStatus: { $ne: OrderStatus.CANCELLED },
-    });
-    return order !== null;
   }
 
   async countAll(): Promise<number> {

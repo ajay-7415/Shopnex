@@ -165,3 +165,49 @@ export const renderPasswordResetTemplate = (resetUrl: string): string => {
   `,
   );
 };
+
+export const renderEmailVerificationTemplate = (name: string, verifyUrl: string): string => {
+  return emailWrapper(
+    'Confirm your email address',
+    `
+    <h2>Confirm your email, ${escapeHtml(name)}</h2>
+    <p>Please confirm that this is your email address so we can send you order updates and keep your account secure.</p>
+    <p><a href="${escapeHtml(verifyUrl)}" class="button">Confirm email</a></p>
+    <p style="font-size:13px;color:#6b778c;margin-top:20px;">This link expires in 24 hours. If you did not create a Shopnex account, you can ignore this email.</p>
+  `,
+  );
+};
+
+const RETURN_STATUS_MESSAGES: Record<string, string> = {
+  REQUESTED: 'We have your return request and will review it shortly.',
+  APPROVED: 'Your return is approved. Please send the items back to us.',
+  REJECTED: 'We could not accept this return.',
+  RECEIVED: 'The returned items have arrived and are being checked.',
+  REFUNDED: 'Your refund has been issued.',
+  CANCELLED: 'Your return request was cancelled.',
+};
+
+export const renderReturnStatusTemplate = (data: {
+  customerName: string;
+  returnNumber: string;
+  orderNumber: string;
+  status: string;
+  refundAmount: number;
+  note: string | null;
+}): string => {
+  const message = RETURN_STATUS_MESSAGES[data.status] ?? `Your return is now ${data.status}.`;
+  const note = data.note
+    ? `<p><strong>Note from our team:</strong> ${escapeHtml(data.note)}</p>`
+    : '';
+  return emailWrapper(
+    `Return ${data.returnNumber}`,
+    `
+    <h2>Hi ${escapeHtml(data.customerName)},</h2>
+    <p>${escapeHtml(message)}</p>
+    <p><strong>Return:</strong> ${escapeHtml(data.returnNumber)}<br/>
+    <strong>Order:</strong> ${escapeHtml(data.orderNumber)}<br/>
+    <strong>Refund amount:</strong> USD ${escapeHtml(data.refundAmount.toFixed(2))}</p>
+    ${note}
+  `,
+  );
+};

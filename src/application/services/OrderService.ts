@@ -2,7 +2,6 @@ import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { injectable, inject } from 'tsyringe';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
-import { CustomerNotifier } from './CustomerNotifier';
 import { OrderCancellationService } from './OrderCancellationService';
 import { IProductRepository } from '../interfaces/IProductRepository';
 import { ICartRepository } from '../interfaces/ICartRepository';
@@ -20,6 +19,7 @@ import {
 import { NotFoundError, ValidationError, AuthorizationError } from '../../shared/errors/AppError';
 import { canChangeStatus, isFinalStatus } from '../../domain/services/orderTransitions';
 import { OrderPricingCalculator } from '../../domain/services/OrderPricingCalculator';
+import { NotificationService } from './NotificationService';
 
 @injectable()
 export class OrderService {
@@ -35,19 +35,12 @@ export class OrderService {
     @inject('ITransactionRunner')
     private readonly transactions: ITransactionRunner,
     @inject(OrderCancellationService)
-    private readonly cancellation: OrderCancellationService,
-    @inject(CustomerNotifier)
-    private readonly notifier: Pick<CustomerNotifier, 'orderConfirmed' | 'orderStatusChanged'>,
+    private readonly cancellation: Pick<OrderCancellationService, 'cancel'>,
+    @inject(NotificationService)
+    private readonly notifications: Pick<NotificationService, 'orderPlaced' | 'orderStatusChanged'>,
   ) {}
 
   async createOrder(userId: string, dto: CreateOrderDto): Promise<IOrder> {
-    const order = await this.placeOrder(userId, dto);
-    // An online order is confirmed when its payment arrives.
-    if (order.paymentMethod === PaymentMethod.CASH_ON_DELIVERY) this.notifier.orderConfirmed(order);
-    return order;
-  }
-
-  private async placeOrder(userId: string, dto: CreateOrderDto): Promise<IOrder> {
     return this.transactions.run(async () => {
       const fromCart = !dto.items?.length;
       const items = fromCart ? (await this.cartRepository.findByUserId(userId))?.items : dto.items;
@@ -112,7 +105,7 @@ export class OrderService {
 
       if (dto.couponCode) {
         const coupon = await this.couponRepository.findByCode(dto.couponCode);
-        const redemptionsByUser = coupon
+        const userRedemptions = coupon?.perUserLimit
           ? await this.orderRepository.countCouponRedemptions(userId, coupon.code)
           : 0;
         OrderPricingCalculator.validateCoupon(
@@ -120,7 +113,7 @@ export class OrderService {
           subtotal,
           [...categoryIds],
           orderItems.map((item) => item.productId),
-          redemptionsByUser,
+          userRedemptions,
         );
         appliedCouponCode = coupon.code;
         discount = OrderPricingCalculator.calculateCouponDiscount(coupon, subtotal);
@@ -156,6 +149,11 @@ export class OrderService {
 
       if (fromCart) {
         await this.cartRepository.clear(userId);
+      }
+      // Queued in the same transaction, so the email exists only if the order does.
+      // An online order is confirmed when its payment arrives.
+      if (order.paymentMethod === PaymentMethod.CASH_ON_DELIVERY) {
+        await this.notifications.orderPlaced(order.id);
       }
       return order;
     });
@@ -235,13 +233,11 @@ export class OrderService {
   }
 
   async updateOrderStatusAdmin(orderId: string, dto: UpdateOrderStatusDto): Promise<IOrder> {
-    let previousStatus: OrderStatus | undefined;
-    const updated = await this.transactions.run(async () => {
+    return this.transactions.run(async () => {
       const order = await this.orderRepository.findById(orderId);
       if (!order) {
         throw new NotFoundError('Order not found');
       }
-      previousStatus = order.orderStatus;
 
       if (isFinalStatus(order.orderStatus)) {
         throw new ValidationError(
@@ -292,9 +288,11 @@ export class OrderService {
         }
       }
 
-      return (await this.orderRepository.update(orderId, updatePayload))!;
+      const updated = await this.orderRepository.update(orderId, updatePayload);
+      if (dto.status !== order.orderStatus) {
+        await this.notifications.orderStatusChanged(orderId, dto.status);
+      }
+      return updated!;
     });
-    if (updated.orderStatus !== previousStatus) this.notifier.orderStatusChanged(updated);
-    return updated;
   }
 }

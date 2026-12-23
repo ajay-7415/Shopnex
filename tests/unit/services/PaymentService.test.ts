@@ -15,7 +15,7 @@ import {
 } from '../../../src/shared/errors';
 
 describe('PaymentService (Unit Tests)', () => {
-  const orderConfirmed = jest.fn();
+  const orderPlaced = jest.fn();
   let paymentService: PaymentService;
   let mockPaymentRepo: jest.Mocked<IPaymentRepository>;
   let mockOrderRepo: jest.Mocked<IOrderRepository>;
@@ -99,10 +99,10 @@ describe('PaymentService (Unit Tests)', () => {
       findAll: jest.fn(),
       update: jest.fn(),
       countByUserId: jest.fn(),
+      countCouponRedemptions: jest.fn().mockResolvedValue(0),
+      hasDeliveredProduct: jest.fn().mockResolvedValue(false),
       countAll: jest.fn(),
-      countCouponRedemptions: jest.fn(),
       findUnpaidOnlineIds: jest.fn(),
-      hasPurchased: jest.fn(),
     };
 
     mockStripeProvider = {
@@ -117,7 +117,7 @@ describe('PaymentService (Unit Tests)', () => {
       mockStripeProvider,
       { processOnce: async (_eventId, operation) => operation() },
       { run: (operation) => operation() },
-      { orderConfirmed },
+      { orderPlaced },
     );
   });
 
@@ -286,8 +286,8 @@ describe('PaymentService (Unit Tests)', () => {
       });
       await deliver('evt_2', 'payment_intent.succeeded', { id: 'pi_test_123' });
 
-      expect(orderConfirmed).toHaveBeenCalledTimes(1);
-      expect(orderConfirmed).toHaveBeenCalledWith(paid);
+      expect(orderPlaced).toHaveBeenCalledTimes(1);
+      expect(orderPlaced).toHaveBeenCalledWith(mockPayment.orderId);
     });
 
     it('should handle payment_intent.succeeded', async () => {

@@ -22,6 +22,24 @@ describe('OrderPricingCalculator (Domain Service Unit Tests)', () => {
   };
 
   describe('validateCoupon', () => {
+    it('allows a customer below the per-customer limit', () => {
+      expect(() =>
+        OrderPricingCalculator.validateCoupon({ ...baseCoupon, perUserLimit: 2 }, 100, [], [], 1),
+      ).not.toThrow();
+    });
+
+    it('rejects a customer who reached a one-per-customer limit', () => {
+      expect(() => OrderPricingCalculator.validateCoupon(baseCoupon, 100, [], [], 1)).toThrow(
+        'You have already used this coupon',
+      );
+    });
+
+    it('names the limit when it allows more than one use', () => {
+      expect(() =>
+        OrderPricingCalculator.validateCoupon({ ...baseCoupon, perUserLimit: 3 }, 100, [], [], 3),
+      ).toThrow('You can use this coupon at most 3 times');
+    });
+
     it('should throw ValidationError if coupon is null', () => {
       expect(() => OrderPricingCalculator.validateCoupon(null, 100)).toThrow(ValidationError);
       expect(() => OrderPricingCalculator.validateCoupon(null, 100)).toThrow(

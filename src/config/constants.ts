@@ -79,6 +79,9 @@ export const CONSTANTS = {
     AUTH: { windowMs: 15 * 60 * 1000, max: 10 }, // 10 requests per 15 min
     API: { windowMs: 15 * 60 * 1000, max: 100 }, // 100 requests per 15 min
     UPLOAD: { windowMs: 15 * 60 * 1000, max: 20 }, // 20 uploads per 15 min
+    ACCOUNT: { windowMs: 15 * 60 * 1000, max: 5 }, // 5 sensitive account actions per 15 min
+    PAYMENT: { windowMs: 15 * 60 * 1000, max: 20 }, // 20 checkout sessions per 15 min
+    WEBHOOK: { windowMs: 60 * 1000, max: 300 }, // 300 provider callbacks per minute
   },
 
   /** Max file upload size in bytes (5MB) */

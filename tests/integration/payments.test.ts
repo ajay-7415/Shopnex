@@ -113,10 +113,10 @@ describe('Payment Endpoints (Integration Tests)', () => {
         .fn()
         .mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
       countByUserId: jest.fn(),
+      countCouponRedemptions: jest.fn().mockResolvedValue(0),
+      hasDeliveredProduct: jest.fn().mockResolvedValue(false),
       countAll: jest.fn(),
-      countCouponRedemptions: jest.fn(),
       findUnpaidOnlineIds: jest.fn(),
-      hasPurchased: jest.fn(),
     };
 
     mockStripeProvider = {

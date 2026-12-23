@@ -21,13 +21,8 @@ export interface IUser {
   isEmailVerified: boolean;
   isActive: boolean;
   addresses?: IUserAddress[];
-  /** SHA-256 hash of the current refresh token. */
+  /** Refresh token issued before device sessions existed; it is accepted once. */
   refreshToken?: string | null;
-  /** Identifies the login that the current refresh token descends from. */
-  refreshTokenFamily?: string | null;
-  /** Hash of the token that `refreshToken` replaced, and when. */
-  previousRefreshToken?: string | null;
-  refreshTokenRotatedAt?: Date | null;
   passwordResetToken?: string | null;
   passwordResetExpires?: Date | null;
   loginAttempts?: number;

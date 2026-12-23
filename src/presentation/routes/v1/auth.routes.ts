@@ -3,7 +3,7 @@ import { container } from 'tsyringe';
 import { AuthController } from '../../controllers/AuthController';
 import { validate } from '../../middleware/validate.middleware';
 import { authenticate } from '../../middleware/auth.middleware';
-import { authRateLimiter } from '../../middleware/rateLimiter.middleware';
+import { accountRateLimiter, authRateLimiter } from '../../middleware/rateLimiter.middleware';
 import {
   registerSchema,
   loginSchema,
@@ -11,6 +11,8 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   changePasswordSchema,
+  verifyEmailSchema,
+  sessionIdSchema,
 } from '../../validators/auth.validator';
 import { asyncHandler } from '../../../shared/utils';
 
@@ -54,6 +56,13 @@ authRouter.post(
   asyncHandler((req, res) => getController().resetPassword(req, res)),
 );
 
+authRouter.post(
+  '/verify-email',
+  authRateLimiter,
+  validate(verifyEmailSchema),
+  asyncHandler((req, res) => getController().verifyEmail(req, res)),
+);
+
 // Protected routes
 authRouter.get(
   '/me',
@@ -71,8 +80,35 @@ authRouter.post(
   '/change-password',
   authRateLimiter,
   authenticate,
+  accountRateLimiter,
   validate(changePasswordSchema),
   asyncHandler((req, res) => getController().changePassword(req, res)),
+);
+
+authRouter.post(
+  '/resend-verification',
+  authenticate,
+  accountRateLimiter,
+  asyncHandler((req, res) => getController().resendEmailVerification(req, res)),
+);
+
+authRouter.post(
+  '/logout-all',
+  authenticate,
+  asyncHandler((req, res) => getController().logoutAll(req, res)),
+);
+
+authRouter.get(
+  '/sessions',
+  authenticate,
+  asyncHandler((req, res) => getController().listSessions(req, res)),
+);
+
+authRouter.delete(
+  '/sessions/:id',
+  authenticate,
+  validate(sessionIdSchema),
+  asyncHandler((req, res) => getController().revokeSession(req, res)),
 );
 
 export { authRouter };

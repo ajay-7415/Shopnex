@@ -10,6 +10,8 @@ import bcrypt from 'bcryptjs';
 import { UserModel } from '../../src/infrastructure/database/models/UserModel';
 import { UserRepository } from '../../src/infrastructure/database/repositories/UserRepository';
 import { AuthService } from '../../src/application/services/AuthService';
+import { SessionService } from '../../src/application/services/SessionService';
+import { InMemorySessionRepository } from '../../src/infrastructure/sessions/InMemorySessionRepository';
 
 describe('Auth Endpoints (Integration Tests)', () => {
   let app: express.Application;
@@ -32,9 +34,8 @@ describe('Auth Endpoints (Integration Tests)', () => {
     mockUserRepo = {
       findById: jest.fn(),
       findByEmail: jest.fn(),
-      rotateRefreshToken: jest.fn(),
-      revokeRefreshTokenFamily: jest.fn(),
       findByResetToken: jest.fn(),
+      findByEmailVerificationToken: jest.fn(),
       findWithPagination: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -71,15 +72,11 @@ describe('Auth Endpoints (Integration Tests)', () => {
       Object.assign(doc, updates);
       return mockUser;
     });
-    jest.spyOn(users, 'rotateRefreshToken').mockImplementation(async (_id, current, next) => {
-      expect(doc.refreshToken).toBe(current);
-      Object.assign(doc, next);
-      return true;
-    });
     const auth = new AuthService(
       users,
-      { sendPasswordReset: async () => true },
-      { welcome: () => {} },
+      { passwordReset: async () => undefined },
+      { issue: async () => undefined },
+      new SessionService(new InMemorySessionRepository()),
     );
 
     const { tokens } = await auth.login({ email: mockUser.email, password });
@@ -259,6 +256,74 @@ describe('Auth Endpoints (Integration Tests)', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
+    });
+  });
+
+  describe('device sessions API', () => {
+    async function login(agent: string) {
+      mockUserRepo.findByEmail.mockResolvedValue({
+        ...mockUser,
+        password: await bcrypt.hash('Password123!', 4),
+      });
+      mockUserRepo.findById.mockResolvedValue(mockUser);
+      const res = await request(app)
+        .post('/api/v1/auth/login')
+        .set('User-Agent', agent)
+        .send({ email: mockUser.email, password: 'Password123!' })
+        .expect(200);
+      return res.body.data.tokens as { accessToken: string; refreshToken: string };
+    }
+
+    it('lists devices, signs one out, and refuses its refresh token afterwards', async () => {
+      const phone = await login('ShopnexPhone/1.0');
+      const laptop = await login('ShopnexLaptop/1.0');
+
+      const list = await request(app)
+        .get('/api/v1/auth/sessions')
+        .set('Authorization', `Bearer ${laptop.accessToken}`)
+        .expect(200);
+      const phoneSession = list.body.data.find(
+        (s: { userAgent: string }) => s.userAgent === 'ShopnexPhone/1.0',
+      );
+      expect(phoneSession).toBeDefined();
+      expect(list.body.data.find((s: { current: boolean }) => s.current).userAgent).toBe(
+        'ShopnexLaptop/1.0',
+      );
+
+      await request(app)
+        .delete(`/api/v1/auth/sessions/${phoneSession.id}`)
+        .set('Authorization', `Bearer ${laptop.accessToken}`)
+        .expect(200);
+
+      await request(app)
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: phone.refreshToken })
+        .expect(401);
+      await request(app)
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: laptop.refreshToken })
+        .expect(200);
+    });
+
+    it('rejects a malformed session id', async () => {
+      const tokens = await login('x');
+      await request(app)
+        .delete('/api/v1/auth/sessions/not-a-uuid')
+        .set('Authorization', `Bearer ${tokens.accessToken}`)
+        .expect(400);
+    });
+
+    it('signs out all devices', async () => {
+      const tokens = await login('y');
+      const res = await request(app)
+        .post('/api/v1/auth/logout-all')
+        .set('Authorization', `Bearer ${tokens.accessToken}`)
+        .expect(200);
+      expect(res.body.data.revoked).toBeGreaterThanOrEqual(1);
+      await request(app)
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: tokens.refreshToken })
+        .expect(401);
     });
   });
 });

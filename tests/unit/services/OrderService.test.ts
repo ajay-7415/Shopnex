@@ -15,9 +15,8 @@ import { ICoupon } from '../../../src/domain/entities/Coupon';
 import { IOrder } from '../../../src/domain/entities/Order';
 
 describe('OrderService (Unit Tests)', () => {
-  const orderConfirmed = jest.fn();
-  const orderStatusChanged = jest.fn();
   let orderService: OrderService;
+  let mockNotifications: { orderPlaced: jest.Mock; orderStatusChanged: jest.Mock };
   let mockOrderRepo: jest.Mocked<IOrderRepository>;
   const findPaymentForOrder = jest.fn();
   const expireCheckoutSession = jest.fn();
@@ -125,10 +124,10 @@ describe('OrderService (Unit Tests)', () => {
         .fn()
         .mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
       countByUserId: jest.fn().mockResolvedValue(1),
-      countAll: jest.fn().mockResolvedValue(1),
       countCouponRedemptions: jest.fn().mockResolvedValue(0),
+      hasDeliveredProduct: jest.fn().mockResolvedValue(false),
+      countAll: jest.fn().mockResolvedValue(1),
       findUnpaidOnlineIds: jest.fn(),
-      hasPurchased: jest.fn(),
     };
 
     mockProductRepo = {
@@ -164,6 +163,10 @@ describe('OrderService (Unit Tests)', () => {
       decrementUsedCount: jest.fn(),
     };
 
+    mockNotifications = {
+      orderPlaced: jest.fn().mockResolvedValue(undefined),
+      orderStatusChanged: jest.fn().mockResolvedValue(undefined),
+    };
     orderService = new OrderService(
       mockOrderRepo,
       mockProductRepo,
@@ -176,12 +179,36 @@ describe('OrderService (Unit Tests)', () => {
         mockCouponRepo,
         { findByOrderId: findPaymentForOrder.mockResolvedValue(null) },
         { expireCheckoutSession: expireCheckoutSession.mockResolvedValue(undefined) },
+        mockNotifications,
       ),
-      { orderConfirmed, orderStatusChanged },
+      mockNotifications,
     );
   });
 
   describe('createOrder', () => {
+    it('queues an order confirmation email for the new order', async () => {
+      const order = await orderService.createOrder(userId, {
+        shippingAddress: mockShippingAddress,
+        paymentMethod: 'cod',
+        items: [{ productId: 'prod-1', quantity: 1 }],
+      });
+
+      expect(mockNotifications.orderPlaced).toHaveBeenCalledWith(order.id);
+    });
+
+    it('does not queue an email when the order fails', async () => {
+      mockProductRepo.findById.mockResolvedValue(null);
+
+      await expect(
+        orderService.createOrder(userId, {
+          shippingAddress: mockShippingAddress,
+          paymentMethod: 'stripe',
+          items: [{ productId: 'missing', quantity: 1 }],
+        }),
+      ).rejects.toThrow();
+      expect(mockNotifications.orderPlaced).not.toHaveBeenCalled();
+    });
+
     it('should create order from user cart, decrement stock, and clear cart', async () => {
       const order = await orderService.createOrder(userId, {
         shippingAddress: mockShippingAddress,
@@ -321,34 +348,64 @@ describe('OrderService (Unit Tests)', () => {
       expect(mockCouponRepo.incrementUsedCount).toHaveBeenCalledWith('coup-1');
     });
 
-    it('refuses a coupon the customer has already used up', async () => {
-      mockCouponRepo.findByCode.mockResolvedValue({
-        id: 'coup-1',
+    it('rejects a one-per-customer coupon the customer already redeemed', async () => {
+      const oncePerCustomer: ICoupon = {
+        id: 'coup-2',
         code: 'WELCOME',
-        discountType: 'percentage',
+        discountType: 'fixed',
         discountAmount: 10,
+        minOrderAmount: 0,
+        startDate: new Date(Date.now() - 86400000),
         expiryDate: new Date(Date.now() + 86400000),
+        usageLimit: 100,
         usedCount: 1,
         perUserLimit: 1,
         isActive: true,
         createdAt: new Date(),
         updatedAt: new Date(),
-      });
-      const placeOrder = () =>
+      };
+      mockCouponRepo.findByCode.mockResolvedValue(oncePerCustomer);
+      mockOrderRepo.countCouponRedemptions.mockResolvedValue(1);
+
+      await expect(
         orderService.createOrder(userId, {
           shippingAddress: mockShippingAddress,
           paymentMethod: 'stripe',
           couponCode: 'welcome',
           items: [{ productId: 'prod-1', quantity: 1 }],
-        });
-
-      // The canonical code is stored, so the next order finds this redemption.
-      await expect(placeOrder()).resolves.toMatchObject({ couponCode: 'WELCOME' });
-
-      mockOrderRepo.countCouponRedemptions.mockResolvedValue(1);
-      await expect(placeOrder()).rejects.toThrow('already used this coupon');
+        }),
+      ).rejects.toThrow('You have already used this coupon');
       expect(mockOrderRepo.countCouponRedemptions).toHaveBeenCalledWith(userId, 'WELCOME');
-      expect(mockOrderRepo.create).toHaveBeenCalledTimes(1);
+      expect(mockCouponRepo.incrementUsedCount).not.toHaveBeenCalled();
+    });
+
+    it('stores the canonical coupon code on the order', async () => {
+      mockCouponRepo.findByCode.mockResolvedValue({
+        id: 'coup-3',
+        code: 'SPRING',
+        discountType: 'fixed',
+        discountAmount: 5,
+        minOrderAmount: 0,
+        startDate: new Date(Date.now() - 86400000),
+        expiryDate: new Date(Date.now() + 86400000),
+        usageLimit: 100,
+        usedCount: 0,
+        perUserLimit: 2,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      } as ICoupon);
+      mockOrderRepo.countCouponRedemptions.mockResolvedValue(1);
+
+      const order = await orderService.createOrder(userId, {
+        shippingAddress: mockShippingAddress,
+        paymentMethod: 'stripe',
+        couponCode: ' spring ',
+        items: [{ productId: 'prod-1', quantity: 1 }],
+      });
+
+      expect(order.couponCode).toBe('SPRING');
+      expect(order.discount).toBe(5);
     });
 
     it.each([
@@ -361,7 +418,7 @@ describe('OrderService (Unit Tests)', () => {
         items: [{ productId: 'prod-1', quantity: 1 }],
       });
 
-      expect(orderConfirmed).toHaveBeenCalledTimes(times);
+      expect(mockNotifications.orderPlaced).toHaveBeenCalledTimes(times);
     });
 
     it('should throw ValidationError if coupon is expired', async () => {
@@ -463,6 +520,10 @@ describe('OrderService (Unit Tests)', () => {
 
       expect(result.orderStatus).toBe(OrderStatus.CANCELLED);
       expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 12, undefined);
+      expect(mockNotifications.orderStatusChanged).toHaveBeenCalledWith(
+        'order-1',
+        OrderStatus.CANCELLED,
+      );
     });
 
     it('gives back the coupon redemption of a cancelled order', async () => {
@@ -520,6 +581,10 @@ describe('OrderService (Unit Tests)', () => {
       });
 
       expect(result.orderStatus).toBe(OrderStatus.SHIPPED);
+      expect(mockNotifications.orderStatusChanged).toHaveBeenCalledWith(
+        'order-1',
+        OrderStatus.SHIPPED,
+      );
     });
 
     it('rejects shipment for an unpaid online order', async () => {
@@ -548,8 +613,22 @@ describe('OrderService (Unit Tests)', () => {
       });
 
       expect(result.orderStatus).toBe(OrderStatus.CANCELLED);
-      expect(orderStatusChanged).toHaveBeenCalledWith(result);
+      expect(mockNotifications.orderStatusChanged).toHaveBeenCalledTimes(1);
       expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 12, undefined);
+    });
+
+    it('leaves the stock of a delivered order to its return', async () => {
+      mockOrderRepo.findById.mockResolvedValue({
+        ...mockOrder,
+        orderStatus: OrderStatus.REFUNDED,
+        paymentStatus: PaymentStatus.REFUNDED,
+        statusHistory: [{ status: OrderStatus.DELIVERED, changedAt: new Date() }],
+      });
+
+      await expect(
+        orderService.updateOrderStatusAdmin(mockOrder.id, { status: OrderStatus.CANCELLED }),
+      ).rejects.toThrow('Use a return');
+      expect(mockProductRepo.updateStock).not.toHaveBeenCalled();
     });
 
     it('refuses to cancel a paid order', async () => {
@@ -595,7 +674,7 @@ describe('OrderService (Unit Tests)', () => {
         mockOrder.id,
         expect.objectContaining({ trackingNumber: 'TRK-2' }),
       );
-      expect(orderStatusChanged).not.toHaveBeenCalled();
+      expect(mockNotifications.orderStatusChanged).not.toHaveBeenCalled();
     });
 
     it('should reject status change if order is already DELIVERED', async () => {

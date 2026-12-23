@@ -9,13 +9,17 @@ import {
   UpdateUserRoleDto,
   UpdateUserStatusDto,
 } from '../dtos/user.dto';
+import { SessionService } from './SessionService';
 import { UserRole } from '../../domain/enums/UserRole';
 import { AuthorizationError, NotFoundError } from '../../shared/errors';
 import { parsePagination, buildPaginationMeta } from '../../shared/utils/pagination';
 
 @injectable()
 export class UserService {
-  constructor(@inject('IUserRepository') private readonly userRepository: IUserRepository) {}
+  constructor(
+    @inject('IUserRepository') private readonly userRepository: IUserRepository,
+    @inject(SessionService) private readonly sessions: Pick<SessionService, 'endAll'>,
+  ) {}
 
   async getProfile(userId: string): Promise<IUser> {
     const user = await this.userRepository.findById(userId);
@@ -45,6 +49,7 @@ export class UserService {
     if (!user) {
       throw new NotFoundError('User');
     }
+    await this.sessions.endAll(userId, 'account_deactivated');
   }
 
   async getAddresses(userId: string): Promise<IUserAddress[]> {
@@ -155,6 +160,8 @@ export class UserService {
     if (!user) {
       throw new NotFoundError('User');
     }
+    // Otherwise the old devices would be signed in again once the account is reactivated.
+    if (dto.isActive === false) await this.sessions.endAll(id, 'account_deactivated');
     return user;
   }
 

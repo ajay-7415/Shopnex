@@ -109,7 +109,7 @@ describeWithMongo('Catalog in MongoDB', () => {
 
   it('updates the rating of a product when it is reviewed', async () => {
     const reviews = new ReviewService(new ReviewRepository(), products, {
-      hasPurchased: async () => true,
+      hasDeliveredProduct: async () => true,
     });
     const { id } = await createProduct('RATED');
     const review = (rating: number) => ({ rating, title: 'Title', comment: 'A long comment' });

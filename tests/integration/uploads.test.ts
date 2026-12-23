@@ -26,7 +26,7 @@ describe('Upload Endpoints (Integration Tests)', () => {
     { expiresIn: '15m' },
   );
 
-  const jpeg = Buffer.from('ffd8ffe000104a464946', 'hex');
+  const jpeg = Buffer.from('ffd8ffe000104a4649460001', 'hex');
   const png = Buffer.from('89504e470d0a1a0a0000000d', 'hex');
 
   const mockUploadResult = {
@@ -112,6 +112,19 @@ describe('Upload Endpoints (Integration Tests)', () => {
 
       expect(response.status).toBe(400);
       expect(response.body.success).toBe(false);
+    });
+
+    it('rejects a script sent with an image Content-Type (400)', async () => {
+      const response = await request(app)
+        .post('/api/v1/uploads/image')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .attach('image', Buffer.from('<html><script>alert(1)</script></html>'), {
+          filename: 'evil.png',
+          contentType: 'image/png',
+        });
+
+      expect(response.status).toBe(400);
+      expect(mockStorageProvider.upload).not.toHaveBeenCalled();
     });
   });
 

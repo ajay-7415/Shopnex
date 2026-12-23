@@ -125,13 +125,39 @@ describe('CouponService (Unit Tests)', () => {
   });
 
   describe('validateCoupon', () => {
+    it('checks the signed-in customer against the per-customer limit', async () => {
+      const orderRepo = { countCouponRedemptions: jest.fn().mockResolvedValue(1) };
+      const service = new CouponService(mockCouponRepo, orderRepo);
+      mockCouponRepo.findByCode.mockResolvedValue(samplePercentageCoupon);
+
+      await expect(
+        service.validateCoupon({ code: 'save20', cartSubtotal: 200 }, 'user-1'),
+      ).rejects.toThrow('You have already used this coupon');
+      expect(orderRepo.countCouponRedemptions).toHaveBeenCalledWith(
+        'user-1',
+        samplePercentageCoupon.code,
+      );
+    });
+
+    it('skips the per-customer lookup when no user is given', async () => {
+      const orderRepo = { countCouponRedemptions: jest.fn() };
+      const service = new CouponService(mockCouponRepo, orderRepo);
+      mockCouponRepo.findByCode.mockResolvedValue(samplePercentageCoupon);
+
+      await service.validateCoupon({ code: 'SAVE20', cartSubtotal: 200 });
+      expect(orderRepo.countCouponRedemptions).not.toHaveBeenCalled();
+    });
+
     it('should calculate percentage discount correctly with cap', async () => {
       mockCouponRepo.findByCode.mockResolvedValue(samplePercentageCoupon);
 
-      const result = await couponService.validateCoupon('user-1', {
-        code: 'SAVE20',
-        cartSubtotal: 200, // 20% of 200 is 40, but capped at 30
-      });
+      const result = await couponService.validateCoupon(
+        {
+          code: 'SAVE20',
+          cartSubtotal: 200, // 20% of 200 is 40, but capped at 30
+        },
+        'user-1',
+      );
 
       expect(result.valid).toBe(true);
       expect(result.discount).toBe(30);
@@ -141,10 +167,13 @@ describe('CouponService (Unit Tests)', () => {
     it('should calculate percentage discount correctly without exceeding cap', async () => {
       mockCouponRepo.findByCode.mockResolvedValue(samplePercentageCoupon);
 
-      const result = await couponService.validateCoupon('user-1', {
-        code: 'SAVE20',
-        cartSubtotal: 100, // 20% of 100 is 20 (less than cap 30)
-      });
+      const result = await couponService.validateCoupon(
+        {
+          code: 'SAVE20',
+          cartSubtotal: 100, // 20% of 100 is 20 (less than cap 30)
+        },
+        'user-1',
+      );
 
       expect(result.valid).toBe(true);
       expect(result.discount).toBe(20);
@@ -154,10 +183,13 @@ describe('CouponService (Unit Tests)', () => {
     it('should calculate fixed discount correctly', async () => {
       mockCouponRepo.findByCode.mockResolvedValue(sampleFixedCoupon);
 
-      const result = await couponService.validateCoupon('user-1', {
-        code: 'FLAT15',
-        cartSubtotal: 50,
-      });
+      const result = await couponService.validateCoupon(
+        {
+          code: 'FLAT15',
+          cartSubtotal: 50,
+        },
+        'user-1',
+      );
 
       expect(result.valid).toBe(true);
       expect(result.discount).toBe(15);
@@ -168,10 +200,13 @@ describe('CouponService (Unit Tests)', () => {
       mockCouponRepo.findByCode.mockResolvedValue(null);
 
       await expect(
-        couponService.validateCoupon('user-1', {
-          code: 'NONEXISTENT',
-          cartSubtotal: 100,
-        }),
+        couponService.validateCoupon(
+          {
+            code: 'NONEXISTENT',
+            cartSubtotal: 100,
+          },
+          'user-1',
+        ),
       ).rejects.toThrow(NotFoundError);
     });
 
@@ -182,10 +217,13 @@ describe('CouponService (Unit Tests)', () => {
       });
 
       await expect(
-        couponService.validateCoupon('user-1', {
-          code: 'SAVE20',
-          cartSubtotal: 100,
-        }),
+        couponService.validateCoupon(
+          {
+            code: 'SAVE20',
+            cartSubtotal: 100,
+          },
+          'user-1',
+        ),
       ).rejects.toThrow(ValidationError);
     });
 
@@ -196,10 +234,13 @@ describe('CouponService (Unit Tests)', () => {
       });
 
       await expect(
-        couponService.validateCoupon('user-1', {
-          code: 'SAVE20',
-          cartSubtotal: 100,
-        }),
+        couponService.validateCoupon(
+          {
+            code: 'SAVE20',
+            cartSubtotal: 100,
+          },
+          'user-1',
+        ),
       ).rejects.toThrow(ValidationError);
     });
 
@@ -211,10 +252,13 @@ describe('CouponService (Unit Tests)', () => {
       });
 
       await expect(
-        couponService.validateCoupon('user-1', {
-          code: 'SAVE20',
-          cartSubtotal: 100,
-        }),
+        couponService.validateCoupon(
+          {
+            code: 'SAVE20',
+            cartSubtotal: 100,
+          },
+          'user-1',
+        ),
       ).rejects.toThrow(ValidationError);
     });
 
@@ -223,8 +267,8 @@ describe('CouponService (Unit Tests)', () => {
       countCouponRedemptions.mockResolvedValue(2);
 
       await expect(
-        couponService.validateCoupon('user-1', { code: 'save20', cartSubtotal: 200 }),
-      ).rejects.toThrow('already used this coupon');
+        couponService.validateCoupon({ code: 'save20', cartSubtotal: 200 }, 'user-1'),
+      ).rejects.toThrow('at most 2 times');
       expect(countCouponRedemptions).toHaveBeenCalledWith('user-1', samplePercentageCoupon.code);
     });
 
@@ -232,10 +276,13 @@ describe('CouponService (Unit Tests)', () => {
       mockCouponRepo.findByCode.mockResolvedValue(samplePercentageCoupon); // minOrderAmount is 50
 
       await expect(
-        couponService.validateCoupon('user-1', {
-          code: 'SAVE20',
-          cartSubtotal: 30,
-        }),
+        couponService.validateCoupon(
+          {
+            code: 'SAVE20',
+            cartSubtotal: 30,
+          },
+          'user-1',
+        ),
       ).rejects.toThrow(ValidationError);
     });
 
@@ -246,11 +293,14 @@ describe('CouponService (Unit Tests)', () => {
       });
 
       await expect(
-        couponService.validateCoupon('user-1', {
-          code: 'SAVE20',
-          cartSubtotal: 100,
-          itemCategoryIds: ['cat-electronics'],
-        }),
+        couponService.validateCoupon(
+          {
+            code: 'SAVE20',
+            cartSubtotal: 100,
+            itemCategoryIds: ['cat-electronics'],
+          },
+          'user-1',
+        ),
       ).rejects.toThrow(ValidationError);
     });
   });

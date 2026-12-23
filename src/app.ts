@@ -6,12 +6,14 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { env, setupSwagger } from './config';
 import { CONSTANTS } from './config/constants';
-import { AuthorizationError, errorHandler } from './shared/errors';
+import { errorHandler } from './shared/errors';
 import { requestBodyErrorHandler } from './shared/errors/errorHandler';
 import { privateCache } from './presentation/middleware/cacheControl.middleware';
+import { buildCorsOptions } from './presentation/middleware/cors.middleware';
 import { requestIdMiddleware } from './presentation/middleware/requestId.middleware';
 import { sanitizeMiddleware } from './presentation/middleware/sanitize.middleware';
 import { apiRateLimiter } from './presentation/middleware/rateLimiter.middleware';
+import { auditTrail } from './presentation/middleware/audit.middleware';
 import { healthRouter } from './presentation/routes/health.routes';
 import { v1Router, v1Routes } from './presentation/routes/v1';
 import { logger } from './shared/logger/Logger';
@@ -56,28 +58,7 @@ export function createApp(): express.Application {
   );
 
   app.use(compression());
-
-  const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim());
-  if (env.FRONTEND_URL && !allowedOrigins.includes(env.FRONTEND_URL)) {
-    allowedOrigins.push(env.FRONTEND_URL);
-  }
-
-  app.use(
-    cors({
-      origin: (origin, callback) => {
-        // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
-        if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
-          callback(null, true);
-        } else {
-          callback(new AuthorizationError('Origin not allowed by CORS policy'));
-        }
-      },
-      // Browsers must not send credentials to an API that accepts every origin.
-      credentials: !allowedOrigins.includes('*'),
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'Idempotency-Key'],
-    }),
-  );
+  app.use(cors(buildCorsOptions(env.CORS_ORIGIN, env.FRONTEND_URL)));
 
   // ─── 3. Body parsing & NoSQL sanitization ──────────────────────────────────
   app.use(
@@ -113,7 +94,7 @@ export function createApp(): express.Application {
   // ─── 5. Routes & Documentation ───────────────────────────────────────────
   setupSwagger(app, v1Routes);
   app.use(healthRouter);
-  app.use(CONSTANTS.API_PREFIX, privateCache, apiRateLimiter, v1Router);
+  app.use(CONSTANTS.API_PREFIX, privateCache, apiRateLimiter, auditTrail, v1Router);
 
   // ─── 6. 404 handler ────────────────────────────────────────────────────────
   app.use((_req, res) => {

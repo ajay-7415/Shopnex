@@ -1,7 +1,7 @@
 import { injectable, inject } from 'tsyringe';
 import { IReviewRepository } from '../interfaces/IReviewRepository';
-import { IOrderRepository } from '../interfaces/IOrderRepository';
 import { IProductRepository } from '../interfaces/IProductRepository';
+import { IOrderRepository } from '../interfaces/IOrderRepository';
 import {
   CreateReviewDto,
   ModerateReviewDto,
@@ -20,7 +20,7 @@ export class ReviewService {
     @inject('IReviewRepository') private readonly reviewRepository: IReviewRepository,
     @inject('IProductRepository') private readonly productRepository: IProductRepository,
     @inject('IOrderRepository')
-    private readonly orderRepository: Pick<IOrderRepository, 'hasPurchased'>,
+    private readonly orderRepository: Pick<IOrderRepository, 'hasDeliveredProduct'>,
   ) {}
 
   private async syncProductRating(productId: string): Promise<void> {
@@ -51,6 +51,10 @@ export class ReviewService {
       throw new AppError('You have already reviewed this product', 409, 'DUPLICATE_REVIEW');
     }
 
+    // Reviews from customers who received the product publish straight away
+    // and carry the verified badge. Anyone else waits for an admin.
+    const isVerifiedPurchase = await this.orderRepository.hasDeliveredProduct(userId, productId);
+
     const review = await this.reviewRepository.create({
       productId,
       userId,
@@ -58,12 +62,17 @@ export class ReviewService {
       rating: dto.rating,
       title: dto.title,
       comment: dto.comment,
-      status: ReviewStatus.APPROVED,
-      isVerifiedPurchase: await this.orderRepository.hasPurchased(userId, productId),
+      status: isVerifiedPurchase ? ReviewStatus.APPROVED : ReviewStatus.PENDING,
+      isVerifiedPurchase,
     });
 
-    await this.syncProductRating(productId);
-    logger.info(`Review created for product ${productId} by user ${userId}`);
+    if (isVerifiedPurchase) {
+      await this.syncProductRating(productId);
+    }
+    logger.info(
+      { productId, userId, verified: isVerifiedPurchase },
+      'Review created; unverified reviews wait for moderation',
+    );
 
     return review as ReviewResponseDto;
   }

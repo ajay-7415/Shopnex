@@ -36,6 +36,10 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
   const carts = new CartRepository();
   const transactions = new MongoTransactionRunner();
   const cartService = new CartService(carts, products, transactions);
+  const notifications = {
+    orderPlaced: async () => undefined,
+    orderStatusChanged: async () => undefined,
+  };
   const orderService = new OrderService(
     orders,
     products,
@@ -48,8 +52,9 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
       coupons,
       { findByOrderId: async () => null },
       { expireCheckoutSession: async () => undefined },
+      notifications,
     ),
-    { orderConfirmed: () => {}, orderStatusChanged: () => {} },
+    notifications,
   );
 
   const createProduct = (sku: string, stock = 10) =>
@@ -252,7 +257,7 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
     });
   });
 
-  it('finds unpaid online orders and verified purchases', async () => {
+  it('finds unpaid online orders and delivered products', async () => {
     const product = await createProduct('LOOKUP-ITEM');
     const { id } = await placeOrder(product.id);
     const later = new Date(Date.now() + 60_000);
@@ -260,17 +265,15 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
     expect(await orders.findUnpaidOnlineIds(later, 100)).toContain(id);
     expect(await orders.findUnpaidOnlineIds(later, 100, id)).not.toContain(id);
     expect(await orders.findUnpaidOnlineIds(new Date(0), 100)).toEqual([]);
-    await expect(orders.hasPurchased(userId, product.id)).resolves.toBe(false);
 
     await orders.update(id, {
       paymentStatus: PaymentStatus.PAID,
       orderStatus: OrderStatus.PROCESSING,
     });
     expect(await orders.findUnpaidOnlineIds(later, 100)).not.toContain(id);
-    await expect(orders.hasPurchased(userId, product.id)).resolves.toBe(true);
+    await expect(orders.hasDeliveredProduct(userId, product.id)).resolves.toBe(false);
 
-    // A free order stays paid when cancelled, but nothing was bought.
-    await orders.update(id, { orderStatus: OrderStatus.CANCELLED });
-    await expect(orders.hasPurchased(userId, product.id)).resolves.toBe(false);
+    await orders.update(id, { orderStatus: OrderStatus.DELIVERED });
+    await expect(orders.hasDeliveredProduct(userId, product.id)).resolves.toBe(true);
   });
 });

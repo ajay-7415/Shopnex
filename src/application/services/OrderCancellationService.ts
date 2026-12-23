@@ -3,12 +3,14 @@ import { IOrder, IOrderItem } from '../../domain/entities/Order';
 import { OrderStatus } from '../../domain/enums/OrderStatus';
 import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { PaymentStatus } from '../../domain/enums/PaymentStatus';
+import { ReturnPolicy } from '../../domain/services/ReturnPolicy';
 import { StripeProvider } from '../../infrastructure/payment/StripeProvider';
 import { NotFoundError, ValidationError } from '../../shared/errors';
 import { ICouponRepository } from '../interfaces/ICouponRepository';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
 import { IPaymentRepository } from '../interfaces/IPaymentRepository';
 import { IProductRepository } from '../interfaces/IProductRepository';
+import { NotificationService } from './NotificationService';
 
 /** Cancels an order and gives back everything it reserved. */
 @injectable()
@@ -24,6 +26,8 @@ export class OrderCancellationService {
     private readonly paymentRepository: Pick<IPaymentRepository, 'findByOrderId'>,
     @inject(StripeProvider)
     private readonly stripeProvider: Pick<StripeProvider, 'expireCheckoutSession'>,
+    @inject(NotificationService)
+    private readonly notifications: Pick<NotificationService, 'orderStatusChanged'>,
   ) {}
 
   /** Call inside the transaction that read `order`. */
@@ -31,6 +35,10 @@ export class OrderCancellationService {
     // A fully discounted order is paid without money changing hands, so there is nothing to refund.
     if (order.paymentStatus === PaymentStatus.PAID && order.totalAmount > 0) {
       throw new ValidationError('Refund the paid order before releasing stock');
+    }
+    // Delivered goods come back through a return, which restocks what actually arrived.
+    if (ReturnPolicy.deliveredAt(order)) {
+      throw new ValidationError('Use a return to put delivered items back in stock');
     }
 
     const cancelled = await this.orderRepository.update(order.id, {
@@ -46,6 +54,7 @@ export class OrderCancellationService {
     await this.closeCheckout(order);
     await this.restoreStock(order.items);
     if (order.couponCode) await this.couponRepository.decrementUsedCount(order.couponCode);
+    await this.notifications.orderStatusChanged(order.id, OrderStatus.CANCELLED);
     return cancelled;
   }
 

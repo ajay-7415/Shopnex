@@ -72,8 +72,9 @@ describe('Security Hardening & Secret Hygiene (Unit Tests)', () => {
         .get('/health')
         .set('Origin', 'https://malicious-attacker-domain.xyz');
 
-      // Unlisted origin triggers CORS error handled by error middleware
+      // Unlisted origin is refused with a clean 403 from the error middleware
       expect(response.status).toBe(403);
+      expect(response.headers['access-control-allow-origin']).toBeUndefined();
     });
   });
 

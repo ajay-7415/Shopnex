@@ -18,7 +18,6 @@ import { CartService } from './application/services/CartService';
 import { CouponService } from './application/services/CouponService';
 import { OrderCancellationService } from './application/services/OrderCancellationService';
 import { UnpaidOrderExpiryService } from './application/services/UnpaidOrderExpiryService';
-import { CustomerNotifier } from './application/services/CustomerNotifier';
 import { OrderService } from './application/services/OrderService';
 import { PaymentService } from './application/services/PaymentService';
 import { ReviewRepository } from './infrastructure/database/repositories/ReviewRepository';
@@ -32,6 +31,16 @@ import { AnalyticsRepository } from './infrastructure/database/repositories/Anal
 import { AnalyticsService } from './application/services/AnalyticsService';
 import { RedisCacheService } from './infrastructure/cache/RedisCacheService';
 import { InventoryService } from './application/services/InventoryService';
+import { MongoJobStore } from './infrastructure/jobs/MongoJobStore';
+import { NotificationService } from './application/services/NotificationService';
+import { EmailJobHandlers } from './application/jobs/EmailJobHandlers';
+import { MongoSessionRepository } from './infrastructure/sessions/MongoSessionRepository';
+import { SessionService } from './application/services/SessionService';
+import { EmailVerificationService } from './application/services/EmailVerificationService';
+import { ReturnRepository } from './infrastructure/database/repositories/ReturnRepository';
+import { ReturnService } from './application/services/ReturnService';
+import { MongoAuditLogRepository } from './infrastructure/audit/MongoAuditLogRepository';
+import { AuditService } from './application/services/AuditService';
 
 // ─── Register Repositories ───────────────────────────────────────────────────
 container.register('IUserRepository', { useClass: UserRepository });
@@ -54,6 +63,8 @@ container.register('ReviewRepository', { useClass: ReviewRepository });
 container.register('IWishlistRepository', { useClass: WishlistRepository });
 container.register('WishlistRepository', { useClass: WishlistRepository });
 container.register('IAnalyticsRepository', { useClass: AnalyticsRepository });
+container.register('IReturnRepository', { useClass: ReturnRepository });
+container.register('IAuditLogRepository', { useClass: MongoAuditLogRepository });
 container.register('AnalyticsRepository', { useClass: AnalyticsRepository });
 
 // ─── Register Providers & Services ──────────────────────────────────────────
@@ -61,6 +72,9 @@ container.register('IStorageProvider', { useClass: CloudinaryProvider });
 container.register(CloudinaryProvider, { useClass: CloudinaryProvider });
 // Shared so each request reuses the provider's connections instead of opening its own.
 container.registerSingleton(StripeProvider);
+container.register('ISessionRepository', { useClass: MongoSessionRepository });
+container.register(SessionService, { useClass: SessionService });
+container.register(EmailVerificationService, { useClass: EmailVerificationService });
 container.register(AuthService, { useClass: AuthService });
 container.register(UserService, { useClass: UserService });
 container.register(CategoryService, { useClass: CategoryService });
@@ -68,7 +82,6 @@ container.register(ProductService, { useClass: ProductService });
 container.register(CartService, { useClass: CartService });
 container.register(CouponService, { useClass: CouponService });
 container.register('ITransactionRunner', { useClass: MongoTransactionRunner });
-container.register(CustomerNotifier, { useClass: CustomerNotifier });
 container.register(OrderCancellationService, { useClass: OrderCancellationService });
 container.register(UnpaidOrderExpiryService, { useClass: UnpaidOrderExpiryService });
 container.register(OrderService, { useClass: OrderService });
@@ -86,5 +99,14 @@ container.register(AnalyticsService, { useClass: AnalyticsService });
 container.registerSingleton(RedisCacheService);
 container.register('ICacheService', { useToken: RedisCacheService });
 container.register(InventoryService, { useClass: InventoryService });
+container.register(ReturnService, { useClass: ReturnService });
+container.register(AuditService, { useClass: AuditService });
+
+// ─── Background Jobs ─────────────────────────────────────────────────────────
+container.registerSingleton(MongoJobStore);
+container.register('IJobStore', { useToken: MongoJobStore });
+container.register('IJobQueue', { useToken: 'IJobStore' });
+container.register(NotificationService, { useClass: NotificationService });
+container.register(EmailJobHandlers, { useClass: EmailJobHandlers });
 
 export { container };

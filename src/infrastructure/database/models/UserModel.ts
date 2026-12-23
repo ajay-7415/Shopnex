@@ -21,11 +21,10 @@ export interface IUserDocument extends Document {
     isDefault: boolean;
   }>;
   refreshToken?: string | null;
-  refreshTokenFamily?: string | null;
-  previousRefreshToken?: string | null;
-  refreshTokenRotatedAt?: Date | null;
   passwordResetToken?: string | null;
   passwordResetExpires?: Date | null;
+  emailVerificationToken?: string | null;
+  emailVerificationExpires?: Date | null;
   loginAttempts: number;
   lockUntil?: Date | null;
   createdAt: Date;
@@ -101,24 +100,22 @@ const UserSchema = new Schema<IUserDocument>(
       type: String,
       select: false,
     },
-    refreshTokenFamily: {
-      type: String,
-      select: false,
-    },
-    previousRefreshToken: {
-      type: String,
-      select: false,
-    },
-    refreshTokenRotatedAt: {
-      type: Date,
-      select: false,
-    },
     passwordResetToken: {
       type: String,
       select: false,
       index: true,
     },
     passwordResetExpires: {
+      type: Date,
+      select: false,
+    },
+    // SHA-256 hash of the link token; the plain token only ever lives in the email.
+    emailVerificationToken: {
+      type: String,
+      select: false,
+      index: { sparse: true },
+    },
+    emailVerificationExpires: {
       type: Date,
       select: false,
     },
@@ -142,11 +139,10 @@ const UserSchema = new Schema<IUserDocument>(
         delete ret.password;
         delete ret.passwordChangedAt;
         delete ret.refreshToken;
-        delete ret.refreshTokenFamily;
-        delete ret.previousRefreshToken;
-        delete ret.refreshTokenRotatedAt;
         delete ret.passwordResetToken;
         delete ret.passwordResetExpires;
+        delete ret.emailVerificationToken;
+        delete ret.emailVerificationExpires;
         return ret;
       },
     },

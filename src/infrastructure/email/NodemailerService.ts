@@ -6,12 +6,15 @@ import {
   IEmailService,
   SendEmailOptions,
   OrderEmailData,
+  ReturnEmailData,
 } from '../../application/interfaces/IEmailService';
 import {
   renderWelcomeTemplate,
   renderOrderConfirmationTemplate,
   renderOrderStatusTemplate,
   renderPasswordResetTemplate,
+  renderEmailVerificationTemplate,
+  renderReturnStatusTemplate,
 } from './emailTemplates';
 import { logger } from '../../shared/logger/Logger';
 
@@ -107,6 +110,27 @@ export class NodemailerService implements IEmailService {
       to: email,
       subject: 'Password Reset Request - Shopnex',
       html,
+    });
+  }
+
+  async sendEmailVerification(
+    email: string,
+    name: string,
+    verificationToken: string,
+  ): Promise<boolean> {
+    const verifyUrl = frontendUrl(`/verify-email?token=${encodeURIComponent(verificationToken)}`);
+    return this.sendEmail({
+      to: email,
+      subject: 'Confirm your email - Shopnex',
+      html: renderEmailVerificationTemplate(name, verifyUrl),
+    });
+  }
+
+  async sendReturnStatusUpdate(data: ReturnEmailData): Promise<boolean> {
+    return this.sendEmail({
+      to: data.customerEmail,
+      subject: `Return ${data.returnNumber}: ${data.status.toLowerCase()} - Shopnex`,
+      html: renderReturnStatusTemplate(data),
     });
   }
 }

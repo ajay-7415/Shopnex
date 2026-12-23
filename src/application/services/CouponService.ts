@@ -147,18 +147,23 @@ export class CouponService {
     return this.couponRepository.delete(id);
   }
 
-  async validateCoupon(userId: string, dto: ValidateCouponDto): Promise<CouponValidationResult> {
+  async validateCoupon(dto: ValidateCouponDto, userId?: string): Promise<CouponValidationResult> {
     const coupon = await this.couponRepository.findByCode(dto.code);
     if (!coupon) {
       throw new NotFoundError('Coupon');
     }
+
+    const userRedemptions =
+      userId && coupon.perUserLimit && this.orderRepository
+        ? await this.orderRepository.countCouponRedemptions(userId, coupon.code)
+        : 0;
 
     OrderPricingCalculator.validateCoupon(
       coupon,
       dto.cartSubtotal,
       dto.itemCategoryIds,
       dto.itemProductIds,
-      await this.orderRepository.countCouponRedemptions(userId, coupon.code),
+      userRedemptions,
     );
     const discount = OrderPricingCalculator.calculateCouponDiscount(coupon, dto.cartSubtotal);
     const finalTotal = Math.max(0, Math.round((dto.cartSubtotal - discount) * 100) / 100);

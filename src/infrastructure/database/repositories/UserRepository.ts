@@ -4,7 +4,6 @@ import mongoose from 'mongoose';
 import {
   IUserRepository,
   CreateUserData,
-  RefreshTokenRotation,
   UpdateUserData,
   UserCredential,
   UserQueryFilters,
@@ -37,46 +36,26 @@ export class UserRepository implements IUserRepository {
   async findById(id: string, credential?: UserCredential): Promise<IUser | null> {
     if (!mongoose.Types.ObjectId.isValid(id)) return null;
     const query = UserModel.findById(id);
-    const fields =
-      credential === 'refreshToken'
-        ? '+refreshToken +refreshTokenFamily +previousRefreshToken +refreshTokenRotatedAt'
-        : `+${credential}`;
-    const user = await (credential ? query.select(fields) : query);
+    const user = await (credential ? query.select(`+${credential}`) : query);
     if (!user) return null;
     const entity = this.toEntity(user);
     if (credential === 'password') entity.password = user.password;
     if (credential === 'passwordChangedAt') entity.passwordChangedAt = user.passwordChangedAt;
-    if (credential === 'refreshToken') {
-      entity.refreshToken = user.refreshToken;
-      entity.refreshTokenFamily = user.refreshTokenFamily;
-      entity.previousRefreshToken = user.previousRefreshToken;
-      entity.refreshTokenRotatedAt = user.refreshTokenRotatedAt;
-    }
+    if (credential === 'refreshToken') entity.refreshToken = user.refreshToken;
     return entity;
-  }
-
-  async rotateRefreshToken(
-    id: string,
-    current: string,
-    next: RefreshTokenRotation,
-  ): Promise<boolean> {
-    const result = await UserModel.updateOne(
-      { _id: id, refreshToken: current, isActive: true },
-      { $set: next },
-    );
-    return result.modifiedCount === 1;
-  }
-
-  async revokeRefreshTokenFamily(id: string, family: string): Promise<void> {
-    await UserModel.updateOne(
-      { _id: id, refreshTokenFamily: family },
-      { $set: { refreshToken: null, refreshTokenFamily: null } },
-    );
   }
 
   async findByEmail(email: string): Promise<IUser | null> {
     const user = await UserModel.findOne({ email: email.toLowerCase() }).select('+password');
     return user ? { ...this.toEntity(user), password: user.password } : null;
+  }
+
+  async findByEmailVerificationToken(token: string): Promise<IUser | null> {
+    const user = await UserModel.findOne({
+      emailVerificationToken: token,
+      emailVerificationExpires: { $gt: new Date() },
+    });
+    return user ? this.toEntity(user) : null;
   }
 
   async findByResetToken(token: string): Promise<IUser | null> {
