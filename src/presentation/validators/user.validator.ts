@@ -55,7 +55,10 @@ export const adminUserQuerySchema = z.object({
       .transform((val) => val === 'true')
       .optional(),
     search: z.string().trim().max(100).optional(),
-    sort: z.string().trim().optional(),
+    // Only shown fields: ordering by a hidden one, such as the password hash, would reveal it.
+    sort: z
+      .enum(['createdAt', 'updatedAt', 'email', 'firstName', 'lastName', 'role', 'isActive'])
+      .optional(),
     order: z.enum(['asc', 'desc']).optional(),
   }),
 });
