@@ -8,6 +8,7 @@ import { IEmailService } from '../../src/application/interfaces/IEmailService';
 import { IJobStore } from '../../src/application/interfaces/IJobQueue';
 import { env } from '../../src/config/env';
 import { container } from '../../src/container';
+import { UserRole } from '../../src/domain/enums/UserRole';
 import { JobModel } from '../../src/infrastructure/jobs/JobModel';
 import { SessionModel } from '../../src/infrastructure/sessions/MongoSessionRepository';
 import {
@@ -79,6 +80,33 @@ describeWithReplicaSet('Authentication in MongoDB', () => {
     await me(account.accessToken).expect(401);
     await post('/login', { email, password: account.password }).expect(401);
     await post('/login', { email, password }).expect(200);
+  });
+
+  it('applies a new role, a deactivation and a deletion to tokens already handed out', async () => {
+    const boss = await createAccount(UserRole.SUPER_ADMIN);
+    const seller = await createAccount(UserRole.ADMIN);
+    const asBoss = (method: 'patch' | 'delete', path: string) =>
+      request(app)
+        [method](`/api/v1/users/${seller.id}${path}`)
+        .set('Authorization', `Bearer ${boss.accessToken}`);
+    const listUsers = (accessToken: string) =>
+      request(app).get('/api/v1/users').set('Authorization', `Bearer ${accessToken}`);
+
+    await listUsers(seller.accessToken).expect(200);
+    await asBoss('patch', '/role').send({ role: UserRole.CUSTOMER }).expect(200);
+    await listUsers(seller.accessToken).expect(403);
+
+    await asBoss('patch', '/status').send({ isActive: false }).expect(200);
+    await me(seller.accessToken).expect(401);
+    await refresh(seller.refreshToken).expect(401);
+    await asBoss('patch', '/status').send({ isActive: true }).expect(200);
+    await me(seller.accessToken).expect(401);
+    await refresh(seller.refreshToken).expect(401);
+
+    const again = await signIn(seller.id);
+    await asBoss('delete', '').expect((res) => expect(res.status).toBeLessThan(300));
+    await me(again.accessToken).expect(401);
+    await refresh(again.refreshToken).expect(401);
   });
 
   describe('signing a device out', () => {
