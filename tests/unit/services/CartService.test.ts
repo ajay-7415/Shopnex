@@ -215,6 +215,29 @@ describe('CartService (Unit Tests)', () => {
     });
   });
 
+  it('holds at most 100 different items, and still accepts more of one of them', async () => {
+    const items = Array.from({ length: 100 }, (_, index) => ({
+      productId: `prod-${index}`,
+      variantId: null,
+      name: 'Item',
+      sku: `SKU-${index}`,
+      price: 1,
+      quantity: 1,
+      itemTotal: 1,
+    }));
+    mockCartRepo.findByUserId.mockResolvedValue({ ...mockEmptyCart, items });
+    mockProductRepo.findById.mockResolvedValue(simpleProduct);
+
+    await expect(
+      cartService.addItem('user-123', { productId: 'prod-new', quantity: 1 }),
+    ).rejects.toThrow(ValidationError);
+    expect(mockCartRepo.save).not.toHaveBeenCalled();
+
+    const cart = await cartService.addItem('user-123', { productId: 'prod-7', quantity: 1 });
+    expect(cart.items).toHaveLength(100);
+    expect(cart.items[7].quantity).toBe(2);
+  });
+
   describe('updateItemQuantity', () => {
     it('should update item quantity and recalculate cart', async () => {
       mockProductRepo.findById.mockResolvedValue(mockProduct);

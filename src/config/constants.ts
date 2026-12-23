@@ -22,6 +22,9 @@ export const CONSTANTS = {
     SALT_ROUNDS: 12,
   },
 
+  /** Most lines in one cart or order; each one is a write in the checkout transaction */
+  MAX_ORDER_ITEMS: 100,
+
   /** Failed logins allowed before an account is locked, and for how long */
   LOGIN_LOCKOUT: {
     MAX_ATTEMPTS: 5,
