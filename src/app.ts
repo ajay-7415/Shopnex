@@ -10,6 +10,7 @@ import { errorHandler } from './shared/errors';
 import { requestBodyErrorHandler } from './shared/errors/errorHandler';
 import { privateCache } from './presentation/middleware/cacheControl.middleware';
 import { buildCorsOptions } from './presentation/middleware/cors.middleware';
+import { measureRequests, requireMetricsToken } from './presentation/middleware/metrics.middleware';
 import { requestIdMiddleware } from './presentation/middleware/requestId.middleware';
 import { sanitizeMiddleware } from './presentation/middleware/sanitize.middleware';
 import { apiRateLimiter } from './presentation/middleware/rateLimiter.middleware';
@@ -17,6 +18,7 @@ import { auditTrail } from './presentation/middleware/audit.middleware';
 import { healthRouter } from './presentation/routes/health.routes';
 import { v1Router, v1Routes } from './presentation/routes/v1';
 import { logger } from './shared/logger/Logger';
+import { registry } from './shared/metrics/metrics';
 
 /**
  * Creates and configures the Express application.
@@ -33,6 +35,19 @@ export function createApp(): express.Application {
 
   // ─── 1. Request tracking (must be first for correlation ID) ────────────────
   app.use(requestIdMiddleware);
+
+  if (env.METRICS_TOKEN) {
+    app.get('/metrics', requireMetricsToken(env.METRICS_TOKEN), async (_req, res) => {
+      res.set('Cache-Control', 'no-store').type(registry.contentType);
+      res.send(await registry.metrics());
+    });
+    app.use(
+      measureRequests([
+        ...v1Routes.map(([path, router]) => [CONSTANTS.API_PREFIX + path, router] as const),
+        ['', healthRouter],
+      ]),
+    );
+  }
 
   // ─── 2. Security middleware ────────────────────────────────────────────────
   app.use(

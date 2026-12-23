@@ -23,6 +23,7 @@
     "docs:generate": "npm run build && node scripts/export-openapi.cjs"
   },
   "dependencies": {
+    "@prometheus-io/client": "^0.16.1",
     "bcryptjs": "^3.0.3",
     "compression": "^1.8.2",
     "cors": "^2.8.6",

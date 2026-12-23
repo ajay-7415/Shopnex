@@ -2,6 +2,7 @@ import Redis from 'ioredis';
 import { injectable } from 'tsyringe';
 import { ICacheService, CacheHealthStatus } from '../../application/interfaces/ICacheService';
 import { logger } from '../../shared/logger/Logger';
+import { cacheReads } from '../../shared/metrics/metrics';
 
 interface MemoryCacheEntry {
   value: string;
@@ -80,12 +81,21 @@ export class RedisCacheService implements ICacheService {
     if (this.client?.status === 'ready') {
       try {
         const raw = await this.client.get(key);
-        return raw ? (JSON.parse(raw) as T) : null;
+        const value = raw ? (JSON.parse(raw) as T) : null;
+        cacheReads.inc({ result: value === null ? 'miss' : 'hit' });
+        return value;
       } catch {
-        // Fall back to memory
+        cacheReads.inc({ result: 'error' });
+        return this.getFromMemory<T>(key);
       }
     }
 
+    const value = this.getFromMemory<T>(key);
+    cacheReads.inc({ result: value === null ? 'miss' : 'hit' });
+    return value;
+  }
+
+  private getFromMemory<T>(key: string): T | null {
     const entry = this.memoryStore.get(key);
     if (!entry) return null;
 

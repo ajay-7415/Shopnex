@@ -88,6 +88,13 @@ const envSchema = z.object({
   JOB_POLL_INTERVAL_MS: z.coerce.number().int().min(100).default(1000),
   JOB_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(4),
 
+  // Metrics for Prometheus at /metrics. Off unless a token is set; scrapers send it as a
+  // bearer token.
+  METRICS_TOKEN: z
+    .string()
+    .refine((token) => token === '' || token.length >= 16, 'must be at least 16 characters')
+    .default(''),
+
   // Logging
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 
