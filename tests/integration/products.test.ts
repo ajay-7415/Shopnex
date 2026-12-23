@@ -3,6 +3,7 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../../src/app';
 import { container } from '../../src/container';
+import { ITransactionRunner } from '../../src/application/interfaces/ITransactionRunner';
 import { IProductRepository } from '../../src/application/interfaces/IProductRepository';
 import { ICategoryRepository } from '../../src/application/interfaces/ICategoryRepository';
 import { UserRole } from '../../src/domain/enums/UserRole';
@@ -83,6 +84,9 @@ describe('Product Endpoints (Integration Tests)', () => {
     };
 
     container.registerInstance('IProductRepository', mockProductRepo);
+    container.registerInstance<ITransactionRunner>('ITransactionRunner', {
+      run: (operation) => operation(),
+    });
     container.registerInstance('ICategoryRepository', mockCategoryRepo);
     app = createApp();
   });

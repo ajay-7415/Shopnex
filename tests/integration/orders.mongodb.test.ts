@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import { CartService } from '../../src/application/services/CartService';
 import { OrderCancellationService } from '../../src/application/services/OrderCancellationService';
 import { OrderService } from '../../src/application/services/OrderService';
+import { ProductService } from '../../src/application/services/ProductService';
 import { OrderStatus } from '../../src/domain/enums/OrderStatus';
 import { PaymentStatus } from '../../src/domain/enums/PaymentStatus';
 import { ProductStatus } from '../../src/domain/enums/ProductStatus';
@@ -13,6 +14,7 @@ import { CartModel } from '../../src/infrastructure/database/models/CartModel';
 import { CouponModel } from '../../src/infrastructure/database/models/CouponModel';
 import { OrderModel } from '../../src/infrastructure/database/models/OrderModel';
 import { CartRepository } from '../../src/infrastructure/database/repositories/CartRepository';
+import { CategoryRepository } from '../../src/infrastructure/database/repositories/CategoryRepository';
 import { CouponRepository } from '../../src/infrastructure/database/repositories/CouponRepository';
 import { OrderRepository } from '../../src/infrastructure/database/repositories/OrderRepository';
 import { ProductRepository } from '../../src/infrastructure/database/repositories/ProductRepository';
@@ -112,6 +114,40 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
 
     expect(results.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
     await expect(products.findById(product.id)).resolves.toMatchObject({ stock: 0 });
+  });
+
+  it('does not undo a sale made while a product is edited', async () => {
+    const { id } = await createProduct('EDITED');
+    const product = await products.update(id, {
+      stock: 10,
+      variants: [{ sku: 'EDITED-V1', name: 'V1', price: 100, stock: 10 }],
+    });
+    const variantId = product!.variants[0].id!;
+    const productService = new ProductService(products, new CategoryRepository(), transactions);
+
+    let sold = false;
+    const read = products.findById.bind(products);
+    jest.spyOn(products, 'findById').mockImplementation(async (productId) => {
+      const found = await read(productId);
+      if (!sold) {
+        sold = true;
+        // Outside the edit's transaction, as another request would be.
+        await mongoose.connection
+          .getClient()
+          .db(mongoose.connection.name)
+          .collection('products')
+          .updateOne({ sku: 'EDITED' }, { $set: { stock: 7, 'variants.0.stock': 7 } });
+      }
+      return found;
+    });
+
+    await productService.updateProduct(id, { variants: [{ id: variantId, price: 90 }] });
+
+    jest.restoreAllMocks();
+    await expect(products.findById(id)).resolves.toMatchObject({
+      stock: 7,
+      variants: [{ id: variantId, price: 90, stock: 7 }],
+    });
   });
 
   it('applies a one-per-customer coupon once, and again after cancelling', async () => {

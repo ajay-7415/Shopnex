@@ -81,7 +81,9 @@ describe('ProductService (Unit Tests)', () => {
       updateChildrenLevel: jest.fn(),
     };
 
-    productService = new ProductService(mockProductRepo, mockCategoryRepo);
+    productService = new ProductService(mockProductRepo, mockCategoryRepo, {
+      run: (operation) => operation(),
+    });
   });
 
   describe('createProduct', () => {

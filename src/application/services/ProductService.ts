@@ -1,5 +1,6 @@
 import { injectable, inject } from 'tsyringe';
 import { IProductRepository } from '../interfaces/IProductRepository';
+import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { ICategoryRepository } from '../interfaces/ICategoryRepository';
 import { IProduct, IProductVariant } from '../../domain/entities/Product';
 import { ProductStatus, STOREFRONT_PRODUCT_STATUSES } from '../../domain/enums/ProductStatus';
@@ -20,6 +21,8 @@ export class ProductService {
     private readonly productRepository: IProductRepository,
     @inject('ICategoryRepository')
     private readonly categoryRepository: ICategoryRepository,
+    @inject('ITransactionRunner')
+    private readonly transactions: ITransactionRunner,
   ) {}
 
   async createProduct(dto: CreateProductDto): Promise<IProduct> {
@@ -131,6 +134,11 @@ export class ProductService {
   }
 
   async updateProduct(id: string, dto: UpdateProductDto): Promise<IProduct> {
+    // Kept variant stock is read and written back, so retry if a sale changes it meanwhile.
+    return this.transactions.run(() => this.updateProductOnce(id, dto));
+  }
+
+  private async updateProductOnce(id: string, dto: UpdateProductDto): Promise<IProduct> {
     const product = await this.getProductById(id);
 
     const updates: Partial<IProduct> = {};
