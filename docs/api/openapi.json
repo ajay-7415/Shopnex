@@ -594,7 +594,7 @@
                   "password": {
                     "type": "string",
                     "minLength": 8,
-                    "maxLength": 128,
+                    "maxLength": 72,
                     "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)"
                   },
                   "firstName": {
@@ -760,7 +760,7 @@
                   "password": {
                     "type": "string",
                     "minLength": 8,
-                    "maxLength": 128,
+                    "maxLength": 72,
                     "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)"
                   }
                 },
@@ -884,7 +884,7 @@
                   "newPassword": {
                     "type": "string",
                     "minLength": 8,
-                    "maxLength": 128,
+                    "maxLength": 72,
                     "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)"
                   }
                 },

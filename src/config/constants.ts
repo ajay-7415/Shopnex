@@ -18,7 +18,8 @@ export const CONSTANTS = {
   /** Password requirements */
   PASSWORD: {
     MIN_LENGTH: 8,
-    MAX_LENGTH: 128,
+    /** bcrypt ignores everything after this many bytes. */
+    MAX_BYTES: 72,
     SALT_ROUNDS: 12,
   },
 

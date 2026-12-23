@@ -141,6 +141,21 @@ describe('Auth Endpoints (Integration Tests)', () => {
     });
   });
 
+  it('refuses a new password that bcrypt would cut short', async () => {
+    const setPassword = async (password: string) => {
+      const res = await request(app)
+        .post('/api/v1/auth/reset-password')
+        .send({ token: 'unknown', password });
+      expect(res.status).toBe(400);
+      return res.body.message;
+    };
+
+    expect(await setPassword(`Aa1${'x'.repeat(69)}`)).toMatch(/token/i);
+    expect(await setPassword(`Aa1${'x'.repeat(70)}`)).toBe('Validation failed');
+    // 38 characters, but 73 bytes.
+    expect(await setPassword(`Aa1${'é'.repeat(35)}`)).toBe('Validation failed');
+  });
+
   describe('POST /api/v1/auth/login', () => {
     it.each([
       ['application/json', 400, 'INVALID_REQUEST_BODY'],
