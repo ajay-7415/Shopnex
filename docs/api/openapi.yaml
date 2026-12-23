@@ -406,7 +406,7 @@ paths:
                   type: string
                   format: email
                   pattern: >-
-                    ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+                    ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
                 password:
                   type: string
                   minLength: 8
@@ -446,7 +446,7 @@ paths:
                   type: string
                   format: email
                   pattern: >-
-                    ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+                    ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
                 password:
                   type: string
                   minLength: 1
@@ -496,7 +496,7 @@ paths:
                   type: string
                   format: email
                   pattern: >-
-                    ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+                    ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
               required:
                 - email
       responses:
@@ -830,6 +830,7 @@ paths:
           required: false
           schema:
             type: string
+            maxLength: 100
         - name: sort
           in: query
           required: false
@@ -1109,11 +1110,18 @@ paths:
           required: false
           schema:
             type: string
+            maxLength: 100
         - name: sortBy
           in: query
           required: false
           schema:
             type: string
+            enum:
+              - displayOrder
+              - name
+              - level
+              - createdAt
+              - updatedAt
         - name: sortOrder
           in: query
           required: false
@@ -1220,6 +1228,7 @@ paths:
           required: false
           schema:
             type: string
+            maxLength: 100
         - name: categoryId
           in: query
           required: false
@@ -1276,6 +1285,15 @@ paths:
           required: false
           schema:
             type: string
+            enum:
+              - createdAt
+              - updatedAt
+              - name
+              - price
+              - compareAtPrice
+              - stock
+              - averageRating
+              - reviewCount
         - name: sortOrder
           in: query
           required: false
@@ -1470,6 +1488,7 @@ paths:
           required: false
           schema:
             type: string
+            maxLength: 100
         - name: categoryId
           in: query
           required: false
@@ -1526,6 +1545,15 @@ paths:
           required: false
           schema:
             type: string
+            enum:
+              - createdAt
+              - updatedAt
+              - name
+              - price
+              - compareAtPrice
+              - stock
+              - averageRating
+              - reviewCount
         - name: sortOrder
           in: query
           required: false
@@ -1868,9 +1896,41 @@ paths:
         - Coupons
       security:
         - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: discountType
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - percentage
+              - fixed
       responses:
         '200':
           description: Successful response
+        '400':
+          description: Invalid request
         '401':
           description: Authentication required
     post:
@@ -2078,26 +2138,34 @@ paths:
                     fullName:
                       type: string
                       minLength: 2
+                      maxLength: 100
                     phone:
                       type: string
                       minLength: 5
+                      maxLength: 30
                     addressLine1:
                       type: string
                       minLength: 3
+                      maxLength: 200
                     addressLine2:
                       type: string
+                      maxLength: 200
                     city:
                       type: string
                       minLength: 2
+                      maxLength: 100
                     state:
                       type: string
                       minLength: 2
+                      maxLength: 100
                     postalCode:
                       type: string
                       minLength: 2
+                      maxLength: 20
                     country:
                       type: string
                       minLength: 2
+                      maxLength: 100
                   required:
                     - fullName
                     - phone
@@ -2115,10 +2183,13 @@ paths:
                 couponCode:
                   nullable: true
                   type: string
+                  maxLength: 50
                 notes:
                   nullable: true
                   type: string
+                  maxLength: 1000
                 items:
+                  maxItems: 100
                   type: array
                   items:
                     type: object
@@ -2295,9 +2366,11 @@ paths:
                 trackingNumber:
                   nullable: true
                   type: string
+                  maxLength: 100
                 comment:
                   nullable: true
                   type: string
+                  maxLength: 1000
               required:
                 - status
       responses:
@@ -2393,6 +2466,7 @@ paths:
               properties:
                 reason:
                   type: string
+                  maxLength: 1000
       responses:
         '200':
           description: Successful response

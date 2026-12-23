@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- Refresh tokens are stored as hashes. Login lockout counts parallel attempts, and login and password reset no longer reveal which emails are registered.
+- Refresh tokens are stored as hashes. Login lockout counts parallel attempts, and a failed login or password reset no longer reveals whether the email is registered. A locked account still says so.
 - Credentials are redacted from logs, and unexpected errors hide their details outside development and test.
 
 ## [1.1.0] - 2026-09-01
