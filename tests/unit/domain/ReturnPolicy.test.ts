@@ -80,6 +80,22 @@ describe('ReturnPolicy', () => {
       ]);
     });
 
+    it('takes the discount only from the items the coupon reduced', () => {
+      const order = deliveredOrder();
+      order.items[0].discount = 0;
+      order.items[1].discount = 5;
+
+      const items = ReturnPolicy.buildItems(
+        order,
+        [
+          { productId: 'p1', quantity: 2 },
+          { productId: 'p2', variantId: 'v1', quantity: 1 },
+        ],
+        [],
+      );
+      expect(items.map((item) => item.refundAmount)).toEqual([20, 15]);
+    });
+
     it('never refunds more than the customer paid for the whole order', () => {
       const items = ReturnPolicy.buildItems(
         deliveredOrder(),

@@ -10,6 +10,8 @@ export interface IOrderItem {
   quantity: number;
   image?: string;
   itemTotal: number;
+  /** This line's part of the order discount. Missing on orders placed before it was recorded. */
+  discount?: number;
 }
 
 export interface IShippingAddress {

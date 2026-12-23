@@ -286,6 +286,37 @@ describe('CouponService (Unit Tests)', () => {
       ).rejects.toThrow(ValidationError);
     });
 
+    it('previews a limited coupon on the matching items only', async () => {
+      mockCouponRepo.findByCode.mockResolvedValue({
+        ...samplePercentageCoupon,
+        applicableProducts: ['shoe'],
+      });
+
+      const result = await couponService.validateCoupon({
+        code: 'SAVE20',
+        cartSubtotal: 100,
+        items: [
+          { productId: 'shoe', itemTotal: 40 },
+          { productId: 'lamp', itemTotal: 60 },
+        ],
+      });
+      expect(result).toMatchObject({ discount: 8, finalTotal: 92 });
+    });
+
+    it('says that a preview without items is only an estimate for a limited coupon', async () => {
+      mockCouponRepo.findByCode.mockResolvedValue({
+        ...samplePercentageCoupon,
+        applicableProducts: ['shoe'],
+      });
+
+      const result = await couponService.validateCoupon({
+        code: 'SAVE20',
+        cartSubtotal: 100,
+        itemProductIds: ['shoe', 'lamp'],
+      });
+      expect(result.message).toContain('send the items for the exact discount');
+    });
+
     it('should enforce category applicability restrictions', async () => {
       mockCouponRepo.findByCode.mockResolvedValue({
         ...samplePercentageCoupon,

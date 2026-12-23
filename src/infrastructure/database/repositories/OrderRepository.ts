@@ -32,6 +32,7 @@ export class OrderRepository implements IOrderRepository {
         quantity: item.quantity,
         image: item.image,
         itemTotal: item.itemTotal,
+        discount: item.discount,
       }));
     } else {
       json.items = [];
@@ -53,6 +54,7 @@ export class OrderRepository implements IOrderRepository {
       quantity: item.quantity,
       image: item.image,
       itemTotal: item.itemTotal,
+      discount: item.discount,
     }));
 
     const doc = await OrderModel.create({

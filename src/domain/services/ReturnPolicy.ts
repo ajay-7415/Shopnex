@@ -58,9 +58,9 @@ export class ReturnPolicy {
 
   /**
    * Builds the return lines, checking each against what was ordered minus what
-   * earlier open returns already claimed. The order discount is shared across
-   * lines in proportion to their value, so the total refund never exceeds what
-   * the customer paid for those items.
+   * earlier open returns already claimed. Each line gives back its own part of the
+   * order discount, so the total refund never exceeds what the customer paid for
+   * those items. Older orders did not record it per line and share it by value.
    */
   static buildItems(
     order: IOrder,
@@ -103,8 +103,12 @@ export class ReturnPolicy {
       }
 
       const grossCents = toCents(ordered.price) * line.quantity;
-      const discountShare =
-        subtotalCents > 0 ? Math.round((discountCents * grossCents) / subtotalCents) : 0;
+      const sharedByValue = subtotalCents > 0 ? (discountCents * grossCents) / subtotalCents : 0;
+      const discountShare = Math.round(
+        ordered.discount === undefined
+          ? sharedByValue
+          : (toCents(ordered.discount) * line.quantity) / ordered.quantity,
+      );
       return {
         productId: ordered.productId,
         variantId: ordered.variantId ?? null,

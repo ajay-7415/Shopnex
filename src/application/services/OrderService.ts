@@ -18,7 +18,7 @@ import {
 } from '../dtos/order.dto';
 import { NotFoundError, ValidationError, AuthorizationError } from '../../shared/errors/AppError';
 import { canChangeStatus, isFinalStatus } from '../../domain/services/orderTransitions';
-import { OrderPricingCalculator } from '../../domain/services/OrderPricingCalculator';
+import { CouponLine, OrderPricingCalculator } from '../../domain/services/OrderPricingCalculator';
 import { NotificationService } from './NotificationService';
 
 @injectable()
@@ -49,7 +49,7 @@ export class OrderService {
       }
 
       const orderItems: IOrderItem[] = [];
-      const categoryIds = new Set<string>();
+      const couponLines: CouponLine[] = [];
       for (const item of items) {
         if (!Number.isSafeInteger(item.quantity) || item.quantity < 1) {
           throw new ValidationError('Order item quantity must be a positive integer');
@@ -65,7 +65,6 @@ export class OrderService {
         if (product.status === ProductStatus.OUT_OF_STOCK) {
           throw new ValidationError(`Product '${product.name}' is out of stock`);
         }
-        if (product.categoryId) categoryIds.add(product.categoryId);
         const variant = product.variants?.find(
           (candidate) => candidate.id === item.variantId || candidate.sku === item.variantId,
         );
@@ -87,6 +86,8 @@ export class OrderService {
         if (!updated) {
           throw new ValidationError(`Could not reserve stock for '${product.name}'`);
         }
+        const itemTotal = OrderPricingCalculator.calculateItemTotal(price, item.quantity);
+        couponLines.push({ productId: product.id, categoryId: product.categoryId, itemTotal });
         orderItems.push({
           productId: product.id,
           variantId: variant?.id ?? null,
@@ -95,7 +96,7 @@ export class OrderService {
           price,
           quantity: item.quantity,
           image: product.images?.[0],
-          itemTotal: OrderPricingCalculator.calculateItemTotal(price, item.quantity),
+          itemTotal,
         });
       }
 
@@ -111,20 +112,21 @@ export class OrderService {
         OrderPricingCalculator.validateCoupon(
           coupon,
           subtotal,
-          [...categoryIds],
-          orderItems.map((item) => item.productId),
+          couponLines.flatMap((line) => line.categoryId ?? []),
+          couponLines.map((line) => line.productId),
           userRedemptions,
         );
         appliedCouponCode = coupon.code;
-        discount = OrderPricingCalculator.calculateCouponDiscount(coupon, subtotal);
+        const share = OrderPricingCalculator.shareCouponDiscount(coupon, couponLines);
+        orderItems.forEach((item, index) => (item.discount = share.perLine[index]));
+        discount = share.total;
         await this.couponRepository.incrementUsedCount(coupon.id);
       }
 
       const pricing = OrderPricingCalculator.calculateOrderPricing(subtotal, discount);
-      const orderNumber = `ORD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
       const order = await this.orderRepository.create({
-        orderNumber,
+        orderNumber: `ORD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
         userId,
         items: orderItems,
         shippingAddress: dto.shippingAddress,

@@ -161,11 +161,14 @@ export class CouponService {
     OrderPricingCalculator.validateCoupon(
       coupon,
       dto.cartSubtotal,
-      dto.itemCategoryIds,
-      dto.itemProductIds,
+      dto.items?.flatMap((item) => item.categoryId ?? []) ?? dto.itemCategoryIds,
+      dto.items?.map((item) => item.productId) ?? dto.itemProductIds,
       userRedemptions,
     );
-    const discount = OrderPricingCalculator.calculateCouponDiscount(coupon, dto.cartSubtotal);
+    const isLimited = !!coupon.applicableProducts?.length || !!coupon.applicableCategories?.length;
+    const discount = dto.items
+      ? OrderPricingCalculator.shareCouponDiscount(coupon, dto.items).total
+      : OrderPricingCalculator.calculateCouponDiscount(coupon, dto.cartSubtotal);
     const finalTotal = Math.max(0, Math.round((dto.cartSubtotal - discount) * 100) / 100);
 
     return {
@@ -173,7 +176,10 @@ export class CouponService {
       coupon,
       discount,
       finalTotal,
-      message: 'Coupon applied successfully',
+      message:
+        isLimited && !dto.items
+          ? 'Coupon is valid. It reduces only the items it applies to, so send the items for the exact discount'
+          : 'Coupon applied successfully',
     };
   }
 

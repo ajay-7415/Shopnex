@@ -68,17 +68,19 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
       isActive: true,
     });
 
+  const shippingAddress = {
+    fullName: 'Test Customer',
+    phone: '5551234567',
+    addressLine1: '1 Test Street',
+    city: 'Testville',
+    state: 'TS',
+    postalCode: '12345',
+    country: 'US',
+  };
+
   const placeOrder = (productId: string, couponCode?: string) =>
     orderService.createOrder(userId, {
-      shippingAddress: {
-        fullName: 'Test Customer',
-        phone: '5551234567',
-        addressLine1: '1 Test Street',
-        city: 'Testville',
-        state: 'TS',
-        postalCode: '12345',
-        country: 'US',
-      },
+      shippingAddress,
       paymentMethod: 'stripe',
       items: [{ productId, quantity: 1 }],
       couponCode,
@@ -188,6 +190,32 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
     expect(await usedCount()).toBe(0);
     await expect(products.findById(product.id)).resolves.toMatchObject({ stock: 10 });
     await expect(placeOrder(product.id, 'ONCE')).resolves.toMatchObject({ couponCode: 'ONCE' });
+  });
+
+  it('reduces only the items a limited coupon names, and remembers it per item', async () => {
+    const mug = await createProduct('LIMITED-MUG');
+    const lamp = await createProduct('UNLIMITED-LAMP');
+    await CouponModel.create({
+      code: 'MUG50',
+      discountType: 'percentage',
+      discountAmount: 50,
+      applicableProducts: [mug.id],
+      expiryDate: new Date(Date.now() + 86_400_000),
+    });
+
+    const placed = await orderService.createOrder(userId, {
+      shippingAddress,
+      paymentMethod: 'stripe',
+      couponCode: 'MUG50',
+      items: [
+        { productId: mug.id, quantity: 1 },
+        { productId: lamp.id, quantity: 1 },
+      ],
+    });
+
+    const order = await orders.findById(placed.id);
+    expect(order?.discount).toBe(mug.price / 2);
+    expect(order?.items.map((item) => item.discount)).toEqual([mug.price / 2, 0]);
   });
 
   it('lifts the limits of a coupon', async () => {

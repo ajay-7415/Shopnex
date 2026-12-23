@@ -143,6 +143,50 @@ describe('OrderPricingCalculator (Domain Service Unit Tests)', () => {
     });
   });
 
+  describe('shareCouponDiscount', () => {
+    const half: ICoupon = { ...baseCoupon, discountAmount: 50, maxDiscountAmount: undefined };
+    const lines = [
+      { productId: 'mug', categoryId: 'kitchen', itemTotal: 30 },
+      { productId: 'lamp', categoryId: 'home', itemTotal: 70 },
+    ];
+
+    it.each([
+      ['an unlimited coupon', {}, [15, 35]],
+      ['a coupon for one product', { applicableProducts: ['mug'] }, [15, 0]],
+      ['a coupon for one category', { applicableCategories: ['home'] }, [0, 35]],
+    ])('shares %s over the lines it applies to', (_name, limits, perLine) => {
+      expect(OrderPricingCalculator.shareCouponDiscount({ ...half, ...limits }, lines)).toEqual({
+        total: perLine[0] + perLine[1],
+        perLine,
+      });
+    });
+
+    it('caps a fixed discount at the value of the matching items', () => {
+      const coupon: ICoupon = {
+        ...half,
+        discountType: 'fixed',
+        applicableProducts: ['mug'],
+      };
+      expect(OrderPricingCalculator.shareCouponDiscount(coupon, lines).total).toBe(30);
+    });
+
+    it('refuses a coupon whose product and category match only on different items', () => {
+      const coupon = { ...half, applicableProducts: ['mug'], applicableCategories: ['home'] };
+      expect(() => OrderPricingCalculator.shareCouponDiscount(coupon, lines)).toThrow(
+        'not applicable to the items in your cart',
+      );
+    });
+
+    it('loses no cent when the discount does not divide evenly', () => {
+      const thirds = ['a', 'b', 'c'].map((productId) => ({ productId, itemTotal: 5 }));
+      const coupon: ICoupon = { ...half, discountType: 'fixed', discountAmount: 10 };
+      expect(OrderPricingCalculator.shareCouponDiscount(coupon, thirds)).toEqual({
+        total: 10,
+        perLine: [3.33, 3.34, 3.33],
+      });
+    });
+  });
+
   describe('calculateItemTotal', () => {
     it('should calculate item total with rounded decimal precision', () => {
       expect(OrderPricingCalculator.calculateItemTotal(19.99, 3)).toBe(59.97);

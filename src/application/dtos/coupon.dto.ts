@@ -1,4 +1,5 @@
 import { DiscountType, ICoupon } from '../../domain/entities/Coupon';
+import { CouponLine } from '../../domain/services/OrderPricingCalculator';
 
 export interface CreateCouponDto {
   code: string;
@@ -36,6 +37,8 @@ export interface ValidateCouponDto {
   cartSubtotal: number;
   itemCategoryIds?: string[];
   itemProductIds?: string[];
+  /** Without them, a limited coupon can only be previewed as if every item qualified. */
+  items?: CouponLine[];
 }
 
 export interface CouponValidationResult {

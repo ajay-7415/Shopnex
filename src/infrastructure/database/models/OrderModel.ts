@@ -11,6 +11,7 @@ export interface IOrderItemDocument {
   quantity: number;
   image?: string;
   itemTotal: number;
+  discount?: number;
 }
 
 export interface IShippingAddressDocument {
@@ -90,6 +91,10 @@ const OrderItemSchema = new Schema(
     itemTotal: {
       type: Number,
       required: true,
+      min: 0,
+    },
+    discount: {
+      type: Number,
       min: 0,
     },
   },

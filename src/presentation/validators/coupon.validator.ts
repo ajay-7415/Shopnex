@@ -50,6 +50,17 @@ export const validateCouponSchema = z.object({
     cartSubtotal: z.number().min(0, 'Cart subtotal cannot be negative'),
     itemCategoryIds: z.array(z.string()).optional(),
     itemProductIds: z.array(z.string()).optional(),
+    items: z
+      .array(
+        z.object({
+          productId: z.string().min(1),
+          categoryId: z.string().nullable().optional(),
+          itemTotal: z.number().min(0),
+        }),
+      )
+      .min(1)
+      .max(100)
+      .optional(),
   }),
 });
 

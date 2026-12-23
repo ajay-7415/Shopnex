@@ -7,6 +7,14 @@ export interface OrderPricingResult {
   totalAmount: number;
 }
 
+export interface CouponLine {
+  productId: string;
+  categoryId?: string | null;
+  itemTotal: number;
+}
+
+const toCents = (amount: number) => Math.round(amount * 100);
+
 /**
  * Domain service encapsulating pure calculation and validation rules
  * for e-commerce order pricing, discounts, taxes, and shipping fees.
@@ -88,6 +96,43 @@ export class OrderPricingCalculator {
     }
 
     return Number(Math.min(discount, subtotal).toFixed(2));
+  }
+
+  /**
+   * The coupon discount, and each line's part of it in the order of `lines`. A coupon limited to
+   * products or categories reduces only the lines it names, never the rest of the order.
+   */
+  public static shareCouponDiscount(
+    coupon: ICoupon,
+    lines: readonly CouponLine[],
+  ): { total: number; perLine: number[] } {
+    const eligibleCents = lines.map((line) =>
+      this.appliesTo(coupon, line) ? toCents(line.itemTotal) : null,
+    );
+    if (eligibleCents.every((cents) => cents === null)) {
+      throw new ValidationError('This coupon is not applicable to the items in your cart');
+    }
+
+    const totalCents = eligibleCents.reduce<number>((sum, cents) => sum + (cents ?? 0), 0);
+    const discountCents = toCents(this.calculateCouponDiscount(coupon, totalCents / 100));
+    // Rounding the running total instead of each line keeps the sum exact to the cent.
+    const discountUpTo = (cents: number) =>
+      totalCents > 0 ? Math.round((discountCents * cents) / totalCents) : 0;
+    let runningCents = 0;
+    const perLine = eligibleCents.map((cents) => {
+      const before = discountUpTo(runningCents);
+      runningCents += cents ?? 0;
+      return (discountUpTo(runningCents) - before) / 100;
+    });
+    return { total: discountCents / 100, perLine };
+  }
+
+  private static appliesTo(coupon: ICoupon, line: CouponLine): boolean {
+    const { applicableProducts: products, applicableCategories: categories } = coupon;
+    return (
+      (!products?.length || products.includes(line.productId)) &&
+      (!categories?.length || (!!line.categoryId && categories.includes(line.categoryId)))
+    );
   }
 
   /**
