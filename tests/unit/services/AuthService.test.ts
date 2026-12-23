@@ -19,6 +19,7 @@ jest.setTimeout(30000);
 const sha256 = (value: string) => crypto.createHash('sha256').update(value).digest('hex');
 
 describe('AuthService (Unit Tests)', () => {
+  const welcome = jest.fn();
   let authService: AuthService;
   let sendPasswordReset: jest.Mock;
   let mockUserRepo: jest.Mocked<IUserRepository>;
@@ -56,7 +57,7 @@ describe('AuthService (Unit Tests)', () => {
     };
 
     sendPasswordReset = jest.fn().mockResolvedValue(true);
-    authService = new AuthService(mockUserRepo, { sendPasswordReset });
+    authService = new AuthService(mockUserRepo, { sendPasswordReset }, { welcome });
   });
 
   describe('register', () => {
@@ -77,6 +78,7 @@ describe('AuthService (Unit Tests)', () => {
       expect(result.tokens.refreshToken).toBeDefined();
       expect(mockUserRepo.create).toHaveBeenCalled();
       expect(mockUserRepo.update).toHaveBeenCalled();
+      expect(welcome).toHaveBeenCalledWith(mockUser);
     });
 
     it('should throw ConflictError if email already exists', async () => {

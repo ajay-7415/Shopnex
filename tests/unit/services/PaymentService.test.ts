@@ -15,6 +15,7 @@ import {
 } from '../../../src/shared/errors';
 
 describe('PaymentService (Unit Tests)', () => {
+  const orderConfirmed = jest.fn();
   let paymentService: PaymentService;
   let mockPaymentRepo: jest.Mocked<IPaymentRepository>;
   let mockOrderRepo: jest.Mocked<IOrderRepository>;
@@ -116,6 +117,7 @@ describe('PaymentService (Unit Tests)', () => {
       mockStripeProvider,
       { processOnce: async (_eventId, operation) => operation() },
       { run: (operation) => operation() },
+      { orderConfirmed },
     );
   });
 
@@ -260,6 +262,32 @@ describe('PaymentService (Unit Tests)', () => {
       });
 
       expect(mockOrderRepo.update).toHaveBeenCalledTimes(updates);
+    });
+
+    it('confirms an order once, although Stripe reports its payment twice', async () => {
+      mockPaymentRepo.findByStripeSessionId.mockResolvedValue(mockPayment);
+      mockPaymentRepo.findByPaymentIntentId.mockResolvedValue(mockPayment);
+      const paid = { ...mockOrder, paymentStatus: PaymentStatus.PAID };
+      mockOrderRepo.findById.mockResolvedValueOnce(mockOrder).mockResolvedValue(paid);
+      mockOrderRepo.update.mockResolvedValue(paid);
+      const deliver = (id: string, type: string, object: object) => {
+        mockStripeProvider.constructWebhookEvent.mockReturnValue({
+          id,
+          type,
+          data: { object },
+        } as never);
+        return paymentService.handleSignedWebhook(Buffer.from(''), 'signature');
+      };
+
+      await deliver('evt_1', 'checkout.session.completed', {
+        id: 'cs_test_123',
+        payment_status: 'paid',
+        payment_intent: 'pi_test_123',
+      });
+      await deliver('evt_2', 'payment_intent.succeeded', { id: 'pi_test_123' });
+
+      expect(orderConfirmed).toHaveBeenCalledTimes(1);
+      expect(orderConfirmed).toHaveBeenCalledWith(paid);
     });
 
     it('should handle payment_intent.succeeded', async () => {

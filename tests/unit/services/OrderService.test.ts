@@ -15,6 +15,8 @@ import { ICoupon } from '../../../src/domain/entities/Coupon';
 import { IOrder } from '../../../src/domain/entities/Order';
 
 describe('OrderService (Unit Tests)', () => {
+  const orderConfirmed = jest.fn();
+  const orderStatusChanged = jest.fn();
   let orderService: OrderService;
   let mockOrderRepo: jest.Mocked<IOrderRepository>;
   const findPaymentForOrder = jest.fn();
@@ -174,6 +176,7 @@ describe('OrderService (Unit Tests)', () => {
         { findByOrderId: findPaymentForOrder.mockResolvedValue(null) },
         { expireCheckoutSession: expireCheckoutSession.mockResolvedValue(undefined) },
       ),
+      { orderConfirmed, orderStatusChanged },
     );
   });
 
@@ -347,6 +350,19 @@ describe('OrderService (Unit Tests)', () => {
       expect(mockOrderRepo.create).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      ['cod', 1],
+      ['stripe', 0],
+    ] as const)('emails a confirmation for a new %s order %i times', async (method, times) => {
+      await orderService.createOrder(userId, {
+        shippingAddress: mockShippingAddress,
+        paymentMethod: method,
+        items: [{ productId: 'prod-1', quantity: 1 }],
+      });
+
+      expect(orderConfirmed).toHaveBeenCalledTimes(times);
+    });
+
     it('should throw ValidationError if coupon is expired', async () => {
       const expiredCoupon: ICoupon = {
         id: 'coup-1',
@@ -513,6 +529,7 @@ describe('OrderService (Unit Tests)', () => {
       });
 
       expect(result.orderStatus).toBe(OrderStatus.CANCELLED);
+      expect(orderStatusChanged).toHaveBeenCalledWith(result);
       expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 12, undefined);
     });
 
@@ -559,6 +576,7 @@ describe('OrderService (Unit Tests)', () => {
         mockOrder.id,
         expect.objectContaining({ trackingNumber: 'TRK-2' }),
       );
+      expect(orderStatusChanged).not.toHaveBeenCalled();
     });
 
     it('should reject status change if order is already DELIVERED', async () => {

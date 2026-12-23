@@ -44,6 +44,7 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
       { findByOrderId: async () => null },
       { expireCheckoutSession: async () => undefined },
     ),
+    { orderConfirmed: () => {}, orderStatusChanged: () => {} },
   );
 
   const createProduct = (sku: string, stock = 10) =>

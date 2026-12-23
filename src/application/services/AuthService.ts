@@ -20,6 +20,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../shared/errors';
+import { CustomerNotifier } from './CustomerNotifier';
 import { env } from '../../config/env';
 import { IUser } from '../../domain/entities/User';
 import { UserRole } from '../../domain/enums/UserRole';
@@ -41,6 +42,8 @@ export class AuthService {
     @inject('UserRepository') private readonly userRepository: IUserRepository,
     @inject('IEmailService')
     private readonly emailService: Pick<IEmailService, 'sendPasswordReset'>,
+    @inject(CustomerNotifier)
+    private readonly notifier: Pick<CustomerNotifier, 'welcome'>,
   ) {}
 
   /**
@@ -120,6 +123,7 @@ export class AuthService {
     });
 
     const tokens = await this.startSession(user);
+    this.notifier.welcome(user);
 
     return this.formatAuthResponse(user, tokens);
   }
