@@ -289,7 +289,7 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `REDIS_PORT`               | Port of the Redis caching instance                                  | `6379`                              |   Yes    |
 | `REDIS_PASSWORD`           | Password for Redis authentication (optional)                        | `""`                                |    No    |
 | `REDIS_TLS`                | Connect to Redis over TLS (managed Redis endpoints)                 | `false`                             |    No    |
-| `JWT_SECRET`               | Key that signs tokens; at least 32 characters in production/staging | `secret-key-32chars`                |   Yes    |
+| `JWT_SECRET`               | Key that signs tokens; at least 32 characters                       | `secret-key-32chars`                |   Yes    |
 | `JWT_ACCESS_EXPIRY`        | Lifetime of short-lived access JWT tokens                           | `15m`                               |   Yes    |
 | `JWT_REFRESH_EXPIRY`       | Lifetime of long-lived refresh JWT tokens                           | `7d`                                |   Yes    |
 | `FRONTEND_URL`             | Storefront URL for links in emails and after checkout               | `https://shopnex.store`             |    No    |

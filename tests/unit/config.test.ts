@@ -14,14 +14,13 @@ describe('Environment validation', () => {
     return (await import('../../src/config/env')).env;
   };
 
-  it.each(['production', 'staging'])('requires a 32 character JWT secret in %s', async (mode) => {
-    await expect(load(mode, 'x'.repeat(31))).rejects.toThrow('at least 32 characters');
-    await expect(load(mode, 'x'.repeat(32))).resolves.toMatchObject({ NODE_ENV: mode });
-  });
-
-  it('accepts a shorter secret in development', async () => {
-    await expect(load('development', 'x'.repeat(16))).resolves.toBeDefined();
-  });
+  it.each(['production', 'staging', 'development'])(
+    'requires a 32 character JWT secret in %s',
+    async (mode) => {
+      await expect(load(mode, 'x'.repeat(31))).rejects.toThrow('at least 32 characters');
+      await expect(load(mode, 'x'.repeat(32))).resolves.toMatchObject({ NODE_ENV: mode });
+    },
+  );
 });
 
 describe('Log redaction', () => {
