@@ -207,6 +207,40 @@ describe('ProductService (Unit Tests)', () => {
       expect(updated.price).toBe(249.99);
     });
 
+    it('keeps the fields a variant update leaves out', async () => {
+      const variant = {
+        id: 'var-1',
+        sku: 'SKU-BLK',
+        name: 'Black',
+        price: 120,
+        stock: 7,
+        attributes: { color: 'black' },
+        image: 'black.jpg',
+      };
+      mockProductRepo.findById.mockResolvedValue({ ...mockProduct, variants: [variant] });
+      mockProductRepo.update.mockResolvedValue(mockProduct);
+
+      await productService.updateProduct('prod-123', { variants: [{ id: 'var-1', price: 99 }] });
+
+      expect(mockProductRepo.update).toHaveBeenCalledWith(
+        'prod-123',
+        expect.objectContaining({ stock: 7, variants: [{ ...variant, price: 99 }] }),
+      );
+    });
+
+    it.each([
+      [ProductStatus.PUBLISHED, 0, ProductStatus.OUT_OF_STOCK],
+      [ProductStatus.OUT_OF_STOCK, 4, ProductStatus.PUBLISHED],
+      [ProductStatus.DRAFT, 4, undefined],
+    ])('moves a %s product with stock set to %i to %s', async (status, stock, expected) => {
+      mockProductRepo.findById.mockResolvedValue({ ...mockProduct, status });
+      mockProductRepo.update.mockResolvedValue(mockProduct);
+
+      await productService.updateProduct('prod-123', { stock });
+
+      expect(mockProductRepo.update.mock.calls[0][1].status).toBe(expected);
+    });
+
     it('should update product stock', async () => {
       mockProductRepo.findById.mockResolvedValue(mockProduct);
       mockProductRepo.updateStock.mockResolvedValue({

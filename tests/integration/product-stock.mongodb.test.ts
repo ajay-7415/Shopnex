@@ -59,6 +59,22 @@ describeWithMongo('Product stock in MongoDB', () => {
     });
   });
 
+  it('keeps variant ids when a product is updated, so carts still match', async () => {
+    const product = await repository.create({
+      name: 'Variant ids',
+      slug: 'variant-ids',
+      sku: 'VARIANT-IDS',
+      price: 10,
+      variants: [{ name: 'Blue', sku: 'IDS-BLUE', price: 10, stock: 4 }],
+    });
+
+    const updated = await repository.update(product.id, {
+      variants: [{ ...product.variants[0], price: 12 }],
+    });
+
+    expect(updated!.variants).toEqual([{ ...product.variants[0], price: 12 }]);
+  });
+
   it.each([ProductStatus.DRAFT, ProductStatus.ARCHIVED])(
     'preserves %s when stock changes',
     async (status) => {

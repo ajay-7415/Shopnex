@@ -189,7 +189,12 @@ export class ProductRepository implements IProductRepository {
     if (data.status !== undefined) updateDoc.status = data.status;
     if (data.tags !== undefined) updateDoc.tags = data.tags;
     if (data.images !== undefined) updateDoc.images = data.images;
-    if (data.variants !== undefined) updateDoc.variants = data.variants;
+    if (data.variants !== undefined) {
+      // Carts and orders refer to variants by id, so an update must not replace the ids.
+      updateDoc.variants = data.variants.map(({ id: variantId, ...variant }) =>
+        variantId ? { ...variant, _id: variantId } : variant,
+      );
+    }
     if (data.attributes !== undefined) updateDoc.attributes = data.attributes;
     if (data.isFeatured !== undefined) updateDoc.isFeatured = data.isFeatured;
     if (data.isActive !== undefined) updateDoc.isActive = data.isActive;

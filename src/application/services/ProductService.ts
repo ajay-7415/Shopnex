@@ -2,7 +2,7 @@ import { injectable, inject } from 'tsyringe';
 import { IProductRepository } from '../interfaces/IProductRepository';
 import { ICategoryRepository } from '../interfaces/ICategoryRepository';
 import { IProduct, IProductVariant } from '../../domain/entities/Product';
-import { ProductStatus } from '../../domain/enums/ProductStatus';
+import { ProductStatus, STOREFRONT_PRODUCT_STATUSES } from '../../domain/enums/ProductStatus';
 import {
   CreateProductDto,
   UpdateProductDto,
@@ -185,16 +185,34 @@ export class ProductService {
     }
 
     if (dto.variants !== undefined) {
-      updates.variants = dto.variants.map((v, i) => ({
-        id: v.id,
-        sku: v.sku ? v.sku.trim().toUpperCase() : `${updates.sku || product.sku}-V${i + 1}`,
-        name: v.name || `Variant ${i + 1}`,
-        price: v.price ?? product.price,
-        compareAtPrice: v.compareAtPrice,
-        stock: v.stock ?? 0,
-        attributes: v.attributes || {},
-        image: v.image,
-      }));
+      updates.variants = dto.variants.map((v, i) => {
+        // Fields left out of an existing variant keep their current value.
+        const current = v.id ? product.variants.find(({ id }) => id === v.id) : undefined;
+        return {
+          id: v.id,
+          sku: v.sku
+            ? v.sku.trim().toUpperCase()
+            : (current?.sku ?? `${updates.sku || product.sku}-V${i + 1}`),
+          name: v.name || current?.name || `Variant ${i + 1}`,
+          price: v.price ?? current?.price ?? product.price,
+          compareAtPrice: v.compareAtPrice ?? current?.compareAtPrice,
+          stock: v.stock ?? current?.stock ?? 0,
+          attributes: v.attributes ?? current?.attributes ?? {},
+          image: v.image ?? current?.image,
+        };
+      });
+      if (updates.variants.length > 0 && dto.stock === undefined) {
+        updates.stock = updates.variants.reduce((total, { stock }) => total + stock, 0);
+      }
+    }
+
+    // Keep the sellable status in step with stock, as stock updates do.
+    if (
+      updates.stock !== undefined &&
+      dto.status === undefined &&
+      STOREFRONT_PRODUCT_STATUSES.includes(product.status)
+    ) {
+      updates.status = updates.stock > 0 ? ProductStatus.PUBLISHED : ProductStatus.OUT_OF_STOCK;
     }
 
     const updated = await this.productRepository.update(id, updates);
