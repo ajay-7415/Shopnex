@@ -88,6 +88,7 @@ jobs:
           JWT_SECRET: super-secret-ci-testing-jwt-key-32chars
           MONGODB_URI: mongodb://localhost:27017/shopnex_test
           SHOPNEX_TEST_MONGODB_URI: mongodb://127.0.0.1:27018/?replicaSet=rs0
+          SHOPNEX_TEST_REDIS_URL: redis://localhost:6379
           REDIS_HOST: localhost
           REDIS_PORT: 6379
 

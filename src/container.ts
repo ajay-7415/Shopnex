@@ -30,6 +30,7 @@ import { NodemailerService } from './infrastructure/email/NodemailerService';
 import { AnalyticsRepository } from './infrastructure/database/repositories/AnalyticsRepository';
 import { AnalyticsService } from './application/services/AnalyticsService';
 import { RedisCacheService } from './infrastructure/cache/RedisCacheService';
+import { RedisRateLimitCounter } from './infrastructure/rateLimit/RedisRateLimitCounter';
 import { InventoryService } from './application/services/InventoryService';
 import { MongoJobStore } from './infrastructure/jobs/MongoJobStore';
 import { NotificationService } from './application/services/NotificationService';
@@ -98,6 +99,8 @@ container.register(
 container.register(AnalyticsService, { useClass: AnalyticsService });
 container.registerSingleton(RedisCacheService);
 container.register('ICacheService', { useToken: RedisCacheService });
+container.registerSingleton(RedisRateLimitCounter);
+container.register('IRateLimitCounter', { useToken: RedisRateLimitCounter });
 container.register(InventoryService, { useClass: InventoryService });
 container.register(ReturnService, { useClass: ReturnService });
 container.register(AuditService, { useClass: AuditService });

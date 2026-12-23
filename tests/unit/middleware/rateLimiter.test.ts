@@ -22,6 +22,7 @@ function buildApp(keyBy: 'ip' | 'user', max = 2) {
   });
   app.use(
     createRateLimiter({
+      name: 'test',
       windowMs: 60_000,
       max,
       message: 'Slow down',
@@ -80,7 +81,7 @@ describe('rateLimiter middleware', () => {
 
   it('does not count requests in the test environment by default', async () => {
     const app = express();
-    app.use(createRateLimiter({ windowMs: 60_000, max: 1, message: 'x' }));
+    app.use(createRateLimiter({ name: 'test', windowMs: 60_000, max: 1, message: 'x' }));
     app.get('/ping', (_req, res) => {
       res.json({ ok: true });
     });

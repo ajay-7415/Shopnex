@@ -3,10 +3,13 @@ import rateLimit, { ipKeyGenerator, type RateLimitRequestHandler } from 'express
 import { env } from '../../config/env';
 import { CONSTANTS } from '../../config/constants';
 import { RateLimitError } from '../../shared/errors';
+import { SharedRateLimitStore } from './sharedRateLimitStore';
 
 export type RateLimitKey = 'ip' | 'user';
 
 export interface RateLimiterOptions {
+  /** Identifies the limit in the shared counter. Limiters with the same name share their counts. */
+  name: string;
   /** Length of the counting window in milliseconds. */
   windowMs: number;
   /** Requests allowed per key inside one window. */
@@ -48,6 +51,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimitRequest
     limit: options.max,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    store: new SharedRateLimitStore(options.name),
     keyGenerator: (req) => rateLimitKey(req, keyBy),
     handler: (_req, _res, next) => {
       next(new RateLimitError(options.message));
@@ -62,6 +66,7 @@ export function createRateLimiter(options: RateLimiterOptions): RateLimitRequest
  * abuse and scraping. Uses the global RATE_LIMIT_* environment settings.
  */
 export const apiRateLimiter = createRateLimiter({
+  name: 'api',
   windowMs: env.RATE_LIMIT_WINDOW_MS,
   max: env.RATE_LIMIT_MAX_REQUESTS,
   message: 'Too many requests from this IP. Please try again later.',
@@ -74,6 +79,7 @@ export const apiRateLimiter = createRateLimiter({
  * refresh, forgot-password, reset-password) to prevent brute-force attacks.
  */
 export const authRateLimiter = createRateLimiter({
+  name: 'auth',
   windowMs: CONSTANTS.RATE_LIMITS.AUTH.windowMs,
   max: CONSTANTS.RATE_LIMITS.AUTH.max,
   message: 'Too many authentication attempts from this IP. Please try again in 15 minutes.',
@@ -85,6 +91,7 @@ export const authRateLimiter = createRateLimiter({
  * brute-force the current password from many IPs.
  */
 export const accountRateLimiter = createRateLimiter({
+  name: 'account',
   windowMs: CONSTANTS.RATE_LIMITS.ACCOUNT.windowMs,
   max: CONSTANTS.RATE_LIMITS.ACCOUNT.max,
   message: 'Too many attempts for this account. Please try again later.',
@@ -96,6 +103,7 @@ export const accountRateLimiter = createRateLimiter({
  * flood the payment provider with sessions.
  */
 export const paymentRateLimiter = createRateLimiter({
+  name: 'payment',
   windowMs: CONSTANTS.RATE_LIMITS.PAYMENT.windowMs,
   max: CONSTANTS.RATE_LIMITS.PAYMENT.max,
   message: 'Too many payment attempts. Please try again later.',
@@ -107,6 +115,7 @@ export const paymentRateLimiter = createRateLimiter({
  * still run on every request; this only caps floods of unsigned traffic.
  */
 export const webhookRateLimiter = createRateLimiter({
+  name: 'webhook',
   windowMs: CONSTANTS.RATE_LIMITS.WEBHOOK.windowMs,
   max: CONSTANTS.RATE_LIMITS.WEBHOOK.max,
   message: 'Too many webhook requests.',
@@ -116,6 +125,7 @@ export const webhookRateLimiter = createRateLimiter({
  * Per-account limiter for image uploads.
  */
 export const uploadRateLimiter = createRateLimiter({
+  name: 'upload',
   windowMs: CONSTANTS.RATE_LIMITS.UPLOAD.windowMs,
   max: CONSTANTS.RATE_LIMITS.UPLOAD.max,
   message: 'Too many uploads. Please try again later.',
