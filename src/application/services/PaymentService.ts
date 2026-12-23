@@ -133,7 +133,8 @@ export class PaymentService {
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object;
-        if (session.payment_status !== 'paid') break;
+        // A session whose total is zero completes without a payment.
+        if (!['paid', 'no_payment_required'].includes(session.payment_status)) break;
         const payment = await this.paymentRepository.findByStripeSessionId(session.id);
 
         if (!payment) {

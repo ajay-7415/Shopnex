@@ -247,6 +247,21 @@ describe('PaymentService (Unit Tests)', () => {
       });
     });
 
+    it.each([
+      ['no_payment_required', 1],
+      ['unpaid', 0],
+    ])('treats a completed session with status %s correctly', async (payment_status, updates) => {
+      mockPaymentRepo.findByStripeSessionId.mockResolvedValue(mockPayment);
+      mockOrderRepo.findById.mockResolvedValue(mockOrder);
+
+      await paymentService.handleWebhook({
+        type: 'checkout.session.completed',
+        data: { object: { id: 'cs_test_123', payment_status, payment_intent: null } },
+      });
+
+      expect(mockOrderRepo.update).toHaveBeenCalledTimes(updates);
+    });
+
     it('should handle payment_intent.succeeded', async () => {
       const event = {
         type: 'payment_intent.succeeded',
