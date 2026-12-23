@@ -9,6 +9,7 @@ import { CartRepository } from './infrastructure/database/repositories/CartRepos
 import { CouponRepository } from './infrastructure/database/repositories/CouponRepository';
 import { OrderRepository } from './infrastructure/database/repositories/OrderRepository';
 import { PaymentRepository } from './infrastructure/database/repositories/PaymentRepository';
+import { StripeConnection } from './infrastructure/payment/StripeConnection';
 import { StripeProvider } from './infrastructure/payment/StripeProvider';
 import { AuthService } from './application/services/AuthService';
 import { UserService } from './application/services/UserService';
@@ -71,6 +72,7 @@ container.register('AnalyticsRepository', { useClass: AnalyticsRepository });
 container.register('IStorageProvider', { useClass: CloudinaryProvider });
 container.register(CloudinaryProvider, { useClass: CloudinaryProvider });
 // Shared so each request reuses the provider's connections instead of opening its own.
+container.registerSingleton(StripeConnection);
 container.registerSingleton(StripeProvider);
 container.register('ISessionRepository', { useClass: MongoSessionRepository });
 container.register(SessionService, { useClass: SessionService });
