@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "audit:deps": "npm audit --audit-level=high",
     "seed": "tsx src/infrastructure/database/seeds/seed.ts",
+    "simulate:checkout": "tsx tests/simulation/cli.ts",
     "docs:generate": "npm run build && node scripts/export-openapi.cjs"
   },
   "dependencies": {
