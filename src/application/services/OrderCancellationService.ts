@@ -28,7 +28,8 @@ export class OrderCancellationService {
 
   /** Call inside the transaction that read `order`. */
   async cancel(order: IOrder, changes: Partial<IOrder>, comment: string): Promise<IOrder> {
-    if (order.paymentStatus === PaymentStatus.PAID) {
+    // A fully discounted order is paid without money changing hands, so there is nothing to refund.
+    if (order.paymentStatus === PaymentStatus.PAID && order.totalAmount > 0) {
       throw new ValidationError('Refund the paid order before releasing stock');
     }
 
@@ -49,13 +50,9 @@ export class OrderCancellationService {
   }
 
   private async closeCheckout(order: IOrder): Promise<void> {
-    // A refunded order's checkout has completed, so there is no session left to expire.
-    if (
-      order.paymentMethod !== PaymentMethod.STRIPE ||
-      order.paymentStatus === PaymentStatus.REFUNDED
-    ) {
-      return;
-    }
+    // The checkout of a paid or refunded order has completed: there is no session left to expire.
+    const isCompleted = [PaymentStatus.PAID, PaymentStatus.REFUNDED].includes(order.paymentStatus);
+    if (order.paymentMethod !== PaymentMethod.STRIPE || isCompleted) return;
     const payment = await this.paymentRepository.findByOrderId(order.id);
     if (payment?.stripeSessionId) {
       await this.stripeProvider.expireCheckoutSession(payment.stripeSessionId);

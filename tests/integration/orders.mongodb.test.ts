@@ -226,5 +226,9 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
     });
     expect(await orders.findUnpaidOnlineIds(later, 100)).not.toContain(id);
     await expect(orders.hasPurchased(userId, product.id)).resolves.toBe(true);
+
+    // A free order stays paid when cancelled, but nothing was bought.
+    await orders.update(id, { orderStatus: OrderStatus.CANCELLED });
+    await expect(orders.hasPurchased(userId, product.id)).resolves.toBe(false);
   });
 });

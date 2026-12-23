@@ -473,6 +473,24 @@ describe('OrderService (Unit Tests)', () => {
       expect(mockCouponRepo.decrementUsedCount).toHaveBeenCalledWith('SAVE10');
     });
 
+    it('cancels a fully discounted order without a refund', async () => {
+      mockOrderRepo.findById.mockResolvedValue({
+        ...mockOrder,
+        orderStatus: OrderStatus.PROCESSING,
+        paymentStatus: PaymentStatus.PAID,
+        totalAmount: 0,
+        couponCode: 'FREE',
+      });
+      findPaymentForOrder.mockResolvedValue({ stripeSessionId: 'cs_completed' });
+      expireCheckoutSession.mockRejectedValue(new Error('Checkout has completed'));
+
+      const result = await orderService.cancelOrder(userId, 'order-1', {});
+
+      expect(result.orderStatus).toBe(OrderStatus.CANCELLED);
+      expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 12, undefined);
+      expect(mockCouponRepo.decrementUsedCount).toHaveBeenCalledWith('FREE');
+    });
+
     it('should throw ValidationError when attempting to cancel shipped order', async () => {
       mockOrderRepo.findById.mockResolvedValue({
         ...mockOrder,

@@ -188,6 +188,7 @@ export class OrderRepository implements IOrderRepository {
       userId: new mongoose.Types.ObjectId(userId),
       'items.productId': new mongoose.Types.ObjectId(productId),
       paymentStatus: PaymentStatus.PAID,
+      orderStatus: { $ne: OrderStatus.CANCELLED },
     });
     return order !== null;
   }
