@@ -92,7 +92,8 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
       // Supply the OS module directly so Jest's VM can build MongoDB handshake metadata.
       runtimeAdapters: { os },
     });
-    await Promise.all([CartModel.init(), CouponModel.init(), OrderModel.init()]);
+    // An index build blocks writes made while a transaction is open, so finish them all first.
+    await Promise.all(Object.values(mongoose.connection.models).map((model) => model.init()));
   }, 30_000);
 
   afterAll(async () => {
