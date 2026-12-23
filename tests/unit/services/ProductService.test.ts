@@ -212,6 +212,35 @@ describe('ProductService (Unit Tests)', () => {
       expect(updated.price).toBe(249.99);
     });
 
+    it('gives a new variant a SKU that no kept variant uses', async () => {
+      const kept = { id: 'var-2', sku: 'SKU-HEADPHONE-01-V2', name: 'Two', price: 1, stock: 1 };
+      mockProductRepo.findById.mockResolvedValue({ ...mockProduct, variants: [kept] });
+      mockProductRepo.update.mockResolvedValue(mockProduct);
+
+      await productService.updateProduct('prod-123', {
+        variants: [{ id: 'var-2' }, { name: 'New' }, { name: 'Newer' }],
+      });
+
+      const skus = mockProductRepo.update.mock.calls[0][1].variants!.map(({ sku }) => sku);
+      expect(skus[0]).toBe(kept.sku);
+      expect(new Set(skus).size).toBe(3);
+    });
+
+    it('rejects variants that share a SKU', async () => {
+      const variants = [
+        { sku: 'same', name: 'A', price: 1, stock: 1 },
+        { sku: 'SAME ', name: 'B', price: 1, stock: 1 },
+      ];
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+
+      await expect(productService.updateProduct('prod-123', { variants })).rejects.toThrow(
+        "Variant SKU 'SAME' is used more than once",
+      );
+      await expect(
+        productService.createProduct({ name: 'New', price: 1, variants }),
+      ).rejects.toThrow("Variant SKU 'SAME' is used more than once");
+    });
+
     it('keeps the fields a variant update leaves out', async () => {
       const variant = {
         id: 'var-1',

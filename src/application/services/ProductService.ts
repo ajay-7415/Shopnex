@@ -3,6 +3,7 @@ import { IProductRepository } from '../interfaces/IProductRepository';
 import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { ICategoryRepository } from '../interfaces/ICategoryRepository';
 import { IProduct, IProductVariant } from '../../domain/entities/Product';
+import { assignVariantSkus } from '../../domain/services/variantSkus';
 import { assertCanSetTotalStock, totalStock } from '../../domain/services/variantStock';
 import { ProductStatus, STOREFRONT_PRODUCT_STATUSES } from '../../domain/enums/ProductStatus';
 import {
@@ -58,8 +59,12 @@ export class ProductService {
       sku = `${sku}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
     }
 
+    const variantSkus = assignVariantSkus(
+      sku,
+      (dto.variants || []).map((v) => v.sku),
+    );
     const variants: IProductVariant[] = (dto.variants || []).map((v, i) => ({
-      sku: v.sku ? v.sku.trim().toUpperCase() : `${sku}-V${i + 1}`,
+      sku: variantSkus[i],
       name: v.name,
       price: v.price,
       compareAtPrice: v.compareAtPrice,
@@ -188,14 +193,19 @@ export class ProductService {
     }
 
     if (dto.variants !== undefined) {
+      // Fields left out of an existing variant keep their current value.
+      const existing = dto.variants.map((v) =>
+        v.id ? product.variants.find(({ id }) => id === v.id) : undefined,
+      );
+      const skus = assignVariantSkus(
+        updates.sku || product.sku,
+        dto.variants.map((v, i) => v.sku || existing[i]?.sku),
+      );
       updates.variants = dto.variants.map((v, i) => {
-        // Fields left out of an existing variant keep their current value.
-        const current = v.id ? product.variants.find(({ id }) => id === v.id) : undefined;
+        const current = existing[i];
         return {
           id: v.id,
-          sku: v.sku
-            ? v.sku.trim().toUpperCase()
-            : (current?.sku ?? `${updates.sku || product.sku}-V${i + 1}`),
+          sku: skus[i],
           name: v.name || current?.name || `Variant ${i + 1}`,
           price: v.price ?? current?.price ?? product.price,
           compareAtPrice:
