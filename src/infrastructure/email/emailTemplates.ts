@@ -1,3 +1,4 @@
+import { frontendUrl } from '../../config/frontendUrl';
 import { OrderEmailData } from '../../application/interfaces/IEmailService';
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -57,7 +58,7 @@ export const renderWelcomeTemplate = (name: string): string => {
     `
     <h2>Welcome aboard, ${escapeHtml(name)}!</h2>
     <p>We are delighted to have you join our marketplace community. You can now browse thousands of curated products, curate your wishlist, and enjoy seamless one-click checkouts.</p>
-    <p><a href="https://shopnex.store" class="button">Explore Products</a></p>
+    <p><a href="${frontendUrl('/')}" class="button">Explore Products</a></p>
     <p>If you have any questions, our support team is available 24/7.</p>
   `,
   );
@@ -148,7 +149,7 @@ export const renderOrderStatusTemplate = (
       ${escapeHtml(status.toUpperCase())}
     </div>
     <p>You can track real-time delivery status in your order dashboard.</p>
-    <p><a href="https://shopnex.store/orders/${encodeURIComponent(orderNumber)}" class="button">View Order</a></p>
+    <p><a href="${frontendUrl(`/orders/${encodeURIComponent(orderNumber)}`)}" class="button">View Order</a></p>
   `,
   );
 };

@@ -1,5 +1,6 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { injectable } from 'tsyringe';
+import { frontendUrl } from '../../config/frontendUrl';
 import { env } from '../../config/env';
 import {
   IEmailService,
@@ -101,9 +102,7 @@ export class NodemailerService implements IEmailService {
   }
 
   async sendPasswordReset(email: string, resetToken: string): Promise<boolean> {
-    const frontendUrl = env.FRONTEND_URL ?? env.APP_URL;
-    const resetUrl = `${frontendUrl}/reset-password?token=${resetToken}`;
-    const html = renderPasswordResetTemplate(resetUrl);
+    const html = renderPasswordResetTemplate(frontendUrl(`/reset-password?token=${resetToken}`));
     return this.sendEmail({
       to: email,
       subject: 'Password Reset Request - Shopnex',
