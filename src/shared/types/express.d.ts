@@ -9,6 +9,7 @@ declare namespace Express {
     user?: {
       id: string;
       email: string;
+      firstName: string;
       role: import('../../domain/enums/UserRole').UserRole;
     };
   }

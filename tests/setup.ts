@@ -13,6 +13,7 @@ container.registerInstance('AccessUserRepository', {
     return {
       id,
       email: isAdmin ? 'admin@example.com' : 'customer@example.com',
+      firstName: isAdmin ? 'Avery' : 'Casey',
       isActive: true,
       role: isAdmin ? UserRole.ADMIN : UserRole.CUSTOMER,
     };

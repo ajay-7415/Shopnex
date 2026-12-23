@@ -142,6 +142,9 @@ describe('Review Endpoints (Integration Tests)', () => {
       expect(response.status).toBe(201);
       expect(response.body.success).toBe(true);
       expect(response.body.data.title).toBe('Fantastic sound');
+      expect(mockReviewRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ userName: 'Casey' }),
+      );
     });
 
     it('should reject unauthenticated review submission (401)', async () => {

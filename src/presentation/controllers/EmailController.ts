@@ -14,7 +14,7 @@ export class EmailController {
   sendTestEmail = async (req: Request, res: Response): Promise<void> => {
     const userEmail =
       (req.user as any)?.email || (req.body && req.body.email) || 'admin@shopnex.store';
-    const userName = (req.user as any)?.firstName || 'Admin';
+    const userName = req.user?.firstName || 'Admin';
 
     if (!(await this.emailService.sendWelcomeEmail(userEmail, userName))) {
       throw new ExternalServiceError('Email', 'Test notification email could not be sent');

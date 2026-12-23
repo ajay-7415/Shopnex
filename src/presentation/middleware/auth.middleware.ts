@@ -53,6 +53,6 @@ export async function authenticate(
   if (user.passwordChangedAt && issuedAt < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
     return next(new AuthenticationError('Password has changed. Please log in again.'));
   }
-  req.user = { id: user.id, email: user.email, role: user.role };
+  req.user = { id: user.id, email: user.email, firstName: user.firstName, role: user.role };
   next();
 }
