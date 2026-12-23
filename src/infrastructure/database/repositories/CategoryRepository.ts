@@ -4,6 +4,8 @@ import { injectable } from 'tsyringe';
 import { ICategoryRepository } from '../../../application/interfaces/ICategoryRepository';
 import { ICategory } from '../../../domain/entities/Category';
 import { CategoryQueryDto } from '../../../application/dtos/category.dto';
+import { STOREFRONT_PRODUCT_STATUSES } from '../../../domain/enums/ProductStatus';
+import { ProductModel } from '../models/ProductModel';
 import { CategoryModel, ICategoryDocument } from '../models/CategoryModel';
 
 @injectable()
@@ -144,6 +146,22 @@ export class CategoryRepository implements ICategoryRepository {
     }
     const count = await CategoryModel.countDocuments(filter);
     return count > 0;
+  }
+
+  async countProducts(categoryIds?: string[]): Promise<Map<string, number>> {
+    const counts = await ProductModel.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
+      {
+        $match: {
+          categoryId: categoryIds
+            ? { $in: categoryIds.map((id) => new mongoose.Types.ObjectId(id)) }
+            : { $ne: null },
+          isActive: true,
+          status: { $in: STOREFRONT_PRODUCT_STATUSES },
+        },
+      },
+      { $group: { _id: '$categoryId', count: { $sum: 1 } } },
+    ]);
+    return new Map(counts.map(({ _id, count }) => [_id.toString(), count]));
   }
 
   async updateChildrenParent(oldParentId: string, newParentId: string | null): Promise<void> {

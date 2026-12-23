@@ -63,6 +63,7 @@ describe('Category Endpoints (Integration Tests)', () => {
       update: jest.fn(),
       delete: jest.fn(),
       existsBySlug: jest.fn(),
+      countProducts: jest.fn().mockResolvedValue(new Map()),
       updateChildrenParent: jest.fn(),
       updateChildrenLevel: jest.fn(),
     };

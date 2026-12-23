@@ -47,6 +47,12 @@ describe('CategoryService (Unit Tests)', () => {
       update: jest.fn(),
       delete: jest.fn(),
       existsBySlug: jest.fn(),
+      countProducts: jest.fn().mockResolvedValue(
+        new Map([
+          ['cat-root-1', 5],
+          ['cat-child-1', 3],
+        ]),
+      ),
       updateChildrenParent: jest.fn(),
       updateChildrenLevel: jest.fn(),
     };
@@ -189,6 +195,20 @@ describe('CategoryService (Unit Tests)', () => {
       expect(tree[0].id).toBe('cat-root-1');
       expect(tree[0].children).toHaveLength(1);
       expect(tree[0].children[0].id).toBe('cat-child-1');
+    });
+
+    it('reports live product counts instead of the stored ones', async () => {
+      const stored = { ...mockRootCategory, productCount: 0 };
+      mockCategoryRepo.findAllRaw.mockResolvedValue([stored]);
+      mockCategoryRepo.findAll.mockResolvedValue({ categories: [stored], total: 1 });
+      mockCategoryRepo.findById.mockResolvedValue(stored);
+
+      const [root] = await categoryService.getCategoryTree();
+      const { categories } = await categoryService.listCategories({});
+
+      expect(root.productCount).toBe(5);
+      expect(categories[0].productCount).toBe(5);
+      expect((await categoryService.getCategoryById('cat-root-1')).productCount).toBe(5);
     });
   });
 

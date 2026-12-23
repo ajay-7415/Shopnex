@@ -79,6 +79,7 @@ describe('Product Endpoints (Integration Tests)', () => {
       update: jest.fn(),
       delete: jest.fn(),
       existsBySlug: jest.fn(),
+      countProducts: jest.fn(),
       updateChildrenParent: jest.fn(),
       updateChildrenLevel: jest.fn(),
     };

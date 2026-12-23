@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import mongoose from 'mongoose';
 import { WishlistService } from '../../src/application/services/WishlistService';
 import { ProductStatus } from '../../src/domain/enums/ProductStatus';
+import { CategoryRepository } from '../../src/infrastructure/database/repositories/CategoryRepository';
 import { ProductRepository } from '../../src/infrastructure/database/repositories/ProductRepository';
 import { WishlistRepository } from '../../src/infrastructure/database/repositories/WishlistRepository';
 
@@ -41,6 +42,20 @@ describeWithMongo('Catalog in MongoDB', () => {
     } finally {
       await mongoose.disconnect();
     }
+  });
+
+  it('counts the products shoppers can see in each category', async () => {
+    const categories = new CategoryRepository();
+    const lamps = await categories.create({ name: 'Lamps', slug: 'lamps' });
+    const chairs = await categories.create({ name: 'Chairs', slug: 'chairs' });
+    await createProduct('LAMP-1', { categoryId: lamps.id });
+    await createProduct('LAMP-2', { categoryId: lamps.id, status: ProductStatus.OUT_OF_STOCK });
+    await createProduct('LAMP-3', { categoryId: lamps.id, status: ProductStatus.DRAFT });
+    await createProduct('LAMP-4', { categoryId: lamps.id, isActive: false });
+    await createProduct('CHAIR-1', { categoryId: chairs.id });
+
+    expect([...(await categories.countProducts([lamps.id]))]).toEqual([[lamps.id, 2]]);
+    expect((await categories.countProducts()).get(chairs.id)).toBe(1);
   });
 
   it('keeps the id of a deleted product in a wishlist, so it can be removed', async () => {

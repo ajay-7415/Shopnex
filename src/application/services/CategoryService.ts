@@ -57,6 +57,11 @@ export class CategoryService {
   }
 
   async getCategoryById(id: string): Promise<ICategory> {
+    const category = await this.requireCategory(id);
+    return (await this.withProductCounts([category]))[0];
+  }
+
+  private async requireCategory(id: string): Promise<ICategory> {
     const category = await this.categoryRepository.findById(id);
     if (!category) {
       throw new NotFoundError('Category');
@@ -64,12 +69,21 @@ export class CategoryService {
     return category;
   }
 
+  private async withProductCounts(categories: ICategory[]): Promise<ICategory[]> {
+    if (categories.length === 0) return categories;
+    const counts = await this.categoryRepository.countProducts(categories.map(({ id }) => id));
+    return categories.map((category) => ({
+      ...category,
+      productCount: counts.get(category.id) ?? 0,
+    }));
+  }
+
   async getCategoryBySlug(slug: string): Promise<ICategory> {
     const category = await this.categoryRepository.findBySlug(slug);
     if (!category) {
       throw new NotFoundError('Category');
     }
-    return category;
+    return (await this.withProductCounts([category]))[0];
   }
 
   async listCategories(query: CategoryQueryDto) {
@@ -81,14 +95,17 @@ export class CategoryService {
     });
 
     return {
-      categories,
+      categories: await this.withProductCounts(categories),
       meta: buildPaginationMeta(pagination.page, pagination.limit, total),
     };
   }
 
   async getCategoryTree(onlyActive = true): Promise<CategoryTreeDto[]> {
     const filter = onlyActive ? { isActive: true } : {};
-    const allCategories = await this.categoryRepository.findAllRaw(filter);
+    const [allCategories, productCounts] = await Promise.all([
+      this.categoryRepository.findAllRaw(filter),
+      this.categoryRepository.countProducts(),
+    ]);
 
     const categoryMap = new Map<string, CategoryTreeDto>();
     const roots: CategoryTreeDto[] = [];
@@ -105,7 +122,7 @@ export class CategoryService {
         level: cat.level,
         isActive: cat.isActive,
         displayOrder: cat.displayOrder,
-        productCount: cat.productCount ?? 0,
+        productCount: productCounts.get(cat.id) ?? 0,
         children: [],
         createdAt: cat.createdAt,
         updatedAt: cat.updatedAt,
@@ -137,7 +154,7 @@ export class CategoryService {
   }
 
   async updateCategory(id: string, dto: UpdateCategoryDto): Promise<ICategory> {
-    const category = await this.getCategoryById(id);
+    const category = await this.requireCategory(id);
 
     const updates: Partial<ICategory> = {};
 
@@ -196,7 +213,7 @@ export class CategoryService {
   }
 
   async deleteCategory(id: string): Promise<void> {
-    const category = await this.getCategoryById(id);
+    const category = await this.requireCategory(id);
 
     // Children take the place of the deleted category, one level up with their subtrees.
     await this.categoryRepository.updateChildrenLevel(id, category.level - 1);

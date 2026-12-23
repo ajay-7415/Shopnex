@@ -11,6 +11,8 @@ export interface ICategoryRepository {
   update(id: string, data: Partial<ICategory>): Promise<ICategory | null>;
   delete(id: string): Promise<boolean>;
   existsBySlug(slug: string, excludeId?: string): Promise<boolean>;
+  /** Counts the products shoppers can see directly in each category, by category id. */
+  countProducts(categoryIds?: string[]): Promise<Map<string, number>>;
   updateChildrenParent(oldParentId: string, newParentId: string | null): Promise<void>;
   updateChildrenLevel(parentId: string, parentLevel: number): Promise<void>;
 }
