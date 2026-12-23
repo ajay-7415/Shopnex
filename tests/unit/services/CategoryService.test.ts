@@ -266,6 +266,7 @@ describe('CategoryService (Unit Tests)', () => {
 
       await categoryService.deleteCategory('cat-root-1');
 
+      expect(mockCategoryRepo.updateChildrenLevel).toHaveBeenCalledWith('cat-root-1', -1);
       expect(mockCategoryRepo.updateChildrenParent).toHaveBeenCalledWith('cat-root-1', null);
       expect(mockCategoryRepo.delete).toHaveBeenCalledWith('cat-root-1');
     });

@@ -198,7 +198,8 @@ export class CategoryService {
   async deleteCategory(id: string): Promise<void> {
     const category = await this.getCategoryById(id);
 
-    // Reassign children to category's parent
+    // Children take the place of the deleted category, one level up with their subtrees.
+    await this.categoryRepository.updateChildrenLevel(id, category.level - 1);
     await this.categoryRepository.updateChildrenParent(id, category.parentId || null);
 
     const deleted = await this.categoryRepository.delete(id);
