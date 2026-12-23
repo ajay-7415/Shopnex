@@ -149,6 +149,9 @@ const UserSchema = new Schema<IUserDocument>(
   },
 );
 
+// The admin list, newest first.
+UserSchema.index({ createdAt: -1 });
+
 // Hash password before save
 UserSchema.pre<IUserDocument>('save', async function () {
   if (!this.isModified('password') || !this.password) {

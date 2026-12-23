@@ -68,6 +68,7 @@ describeWithMongo('Catalog in MongoDB', () => {
     ['newest', {}, { createdAt: -1 }],
     ['top rated', {}, { averageRating: -1 }],
     ['cheapest', {}, { price: 1 }],
+    ['alphabetical', {}, { name: 1 }],
     ['newest in a category', { categoryId: new mongoose.Types.ObjectId() }, { createdAt: -1 }],
     ['featured', { isFeatured: true }, { createdAt: -1 }],
   ] as const)('lists %s products without sorting in memory', async (_name, filter, sort) => {

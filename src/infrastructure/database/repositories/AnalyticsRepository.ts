@@ -108,17 +108,12 @@ export class AnalyticsRepository implements IAnalyticsRepository {
   }
 
   async getOrderStatusDistribution(): Promise<OrderStatusMetric[]> {
-    const [results, totalOrders] = await Promise.all([
-      OrderModel.aggregate([
-        {
-          $group: {
-            _id: '$orderStatus',
-            count: { $sum: 1 },
-          },
-        },
-      ]),
-      OrderModel.countDocuments(),
+    const results = await OrderModel.aggregate<{ _id: string; count: number }>([
+      // Lets MongoDB count from the status index instead of loading every order.
+      { $sort: { orderStatus: 1 } },
+      { $group: { _id: '$orderStatus', count: { $sum: 1 } } },
     ]);
+    const totalOrders = results.reduce((sum, { count }) => sum + count, 0);
 
     return results.map((r) => {
       const percentage = totalOrders > 0 ? Number(((r.count / totalOrders) * 100).toFixed(2)) : 0;
