@@ -21,11 +21,11 @@ export interface UpdateCouponDto {
   discountType?: DiscountType;
   discountAmount?: number;
   minOrderAmount?: number;
-  maxDiscountAmount?: number;
+  maxDiscountAmount?: number | null;
   startDate?: string | Date;
   expiryDate?: string | Date;
-  usageLimit?: number;
-  perUserLimit?: number;
+  usageLimit?: number | null;
+  perUserLimit?: number | null;
   isActive?: boolean;
   applicableCategories?: string[];
   applicableProducts?: string[];

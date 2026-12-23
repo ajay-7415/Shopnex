@@ -7,12 +7,13 @@ export interface ICoupon {
   discountType: DiscountType;
   discountAmount: number;
   minOrderAmount?: number;
-  maxDiscountAmount?: number;
+  // null means unlimited
+  maxDiscountAmount?: number | null;
   startDate?: Date;
   expiryDate: Date;
-  usageLimit?: number;
+  usageLimit?: number | null;
   usedCount: number;
-  perUserLimit?: number;
+  perUserLimit?: number | null;
   isActive: boolean;
   applicableCategories?: string[];
   applicableProducts?: string[];

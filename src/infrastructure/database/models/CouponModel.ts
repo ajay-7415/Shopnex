@@ -7,12 +7,12 @@ export interface ICouponDocument extends Document {
   discountType: DiscountType;
   discountAmount: number;
   minOrderAmount?: number;
-  maxDiscountAmount?: number;
+  maxDiscountAmount?: number | null;
   startDate?: Date;
   expiryDate: Date;
-  usageLimit?: number;
+  usageLimit?: number | null;
   usedCount: number;
-  perUserLimit?: number;
+  perUserLimit?: number | null;
   isActive: boolean;
   applicableCategories?: mongoose.Types.ObjectId[];
   applicableProducts?: mongoose.Types.ObjectId[];

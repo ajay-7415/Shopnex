@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import * as os from 'node:os';
 import mongoose from 'mongoose';
 import { CartService } from '../../src/application/services/CartService';
+import { CouponService } from '../../src/application/services/CouponService';
+import { updateCouponSchema } from '../../src/presentation/validators/coupon.validator';
 import { OrderCancellationService } from '../../src/application/services/OrderCancellationService';
 import { OrderService } from '../../src/application/services/OrderService';
 import { ProductService } from '../../src/application/services/ProductService';
@@ -177,6 +179,29 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
     expect(await usedCount()).toBe(0);
     await expect(products.findById(product.id)).resolves.toMatchObject({ stock: 10 });
     await expect(placeOrder(product.id, 'ONCE')).resolves.toMatchObject({ couponCode: 'ONCE' });
+  });
+
+  it('lifts the limits of a coupon', async () => {
+    const { id } = await coupons.create({
+      code: 'LIMITED',
+      discountType: 'percentage',
+      discountAmount: 10,
+      maxDiscountAmount: 5,
+      usageLimit: 1,
+      perUserLimit: 1,
+      expiryDate: new Date(Date.now() + 86_400_000),
+      isActive: true,
+    });
+    const body = updateCouponSchema.shape.body.parse({
+      maxDiscountAmount: null,
+      usageLimit: null,
+      perUserLimit: null,
+    });
+    await new CouponService(coupons, orders).updateCoupon(id, body);
+
+    const product = await createProduct('LIMITED-ITEM');
+    await expect(placeOrder(product.id, 'LIMITED')).resolves.toMatchObject({ discount: 10 });
+    await expect(placeOrder(product.id, 'LIMITED')).resolves.toMatchObject({ discount: 10 });
   });
 
   it('lists the newest orders of a customer or status without sorting in memory', async () => {
