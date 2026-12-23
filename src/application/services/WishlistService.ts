@@ -33,7 +33,7 @@ export class WishlistService {
     const items = (data.items || []).map((item: any) => {
       const p = item.product;
       return {
-        productId: p?.id || p?._id?.toString() || '',
+        productId: item.productId || p?.id || p?._id?.toString() || '',
         product: p
           ? {
               id: p.id || p._id?.toString(),

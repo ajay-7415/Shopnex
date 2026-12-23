@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { injectable } from 'tsyringe';
 import { IWishlistRepository } from '../../../application/interfaces/IWishlistRepository';
 import { IWishlist } from '../../../domain/entities/Wishlist';
+import { ProductModel } from '../models/ProductModel';
 import { WishlistModel } from '../models/WishlistModel';
 
 @injectable()
@@ -18,19 +19,23 @@ export class WishlistRepository implements IWishlistRepository {
   async findPopulatedByUserId(userId: string): Promise<any | null> {
     const doc = await WishlistModel.findOne({
       userId: new mongoose.Types.ObjectId(userId),
-    })
-      .populate({
-        path: 'items.productId',
-        select: 'id name slug price images stock status',
-      })
-      .lean();
-
+    }).lean();
     if (!doc) return null;
+
+    // Not populate(), which drops the id of a deleted product, leaving no way to remove it.
+    const products = await ProductModel.find({
+      _id: { $in: doc.items.map((item) => item.productId) },
+    })
+      .select('name slug price images stock status')
+      .lean();
+    const productsById = new Map(products.map((product) => [product._id.toString(), product]));
+
     return {
       id: doc._id.toString(),
       userId: doc.userId.toString(),
       items: (doc.items || []).map((item: any) => ({
-        product: item.productId,
+        productId: item.productId.toString(),
+        product: productsById.get(item.productId.toString()) ?? null,
         addedAt: item.addedAt,
       })),
       createdAt: doc.createdAt,
