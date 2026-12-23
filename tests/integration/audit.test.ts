@@ -1,3 +1,6 @@
+import { once } from 'node:events';
+import { request as httpRequest, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../../src/app';
@@ -13,6 +16,7 @@ describe('Staff audit trail (Integration)', () => {
   // The shared test user lookup treats ...022 as an admin and anyone else as a customer.
   const admin = sign('507f1f77bcf86cd799439022', 'admin');
   const customer = sign('507f1f77bcf86cd799439011', 'customer');
+  const cache = { flush: async () => undefined, isHealthy: async () => ({ healthy: true }) };
   const repo = new InMemoryAuditLogRepository();
   let app: ReturnType<typeof createApp>;
 
@@ -20,10 +24,7 @@ describe('Staff audit trail (Integration)', () => {
 
   beforeAll(() => {
     container.registerInstance('IAuditLogRepository', repo);
-    container.registerInstance('ICacheService', {
-      flush: async () => undefined,
-      isHealthy: async () => ({ healthy: true }),
-    });
+    container.registerInstance('ICacheService', cache);
     app = createApp();
   });
 
@@ -50,6 +51,47 @@ describe('Staff audit trail (Integration)', () => {
       requestId: 'trace-123',
       changes: { reason: 'stale prices', password: '[REDACTED]' },
     });
+  });
+
+  it('records a change even if the client disconnects before the answer', async () => {
+    let finishFlush!: () => void;
+    const flushStarted = new Promise<void>((started) => {
+      container.registerInstance('ICacheService', {
+        flush: () =>
+          new Promise<void>((done) => {
+            finishFlush = done;
+            started();
+          }),
+      });
+    });
+    const server = app.listen(0, '127.0.0.1');
+    try {
+      await once(server, 'listening');
+      const disconnected = new Promise<void>((resolve) => {
+        server.once('request', (_req, res: ServerResponse) => res.once('close', resolve));
+      });
+      const { port } = server.address() as AddressInfo;
+      const client = httpRequest({
+        host: '127.0.0.1',
+        port,
+        method: 'POST',
+        path: '/api/v1/cache/flush',
+        headers: { authorization: `Bearer ${admin}` },
+      });
+      client.on('error', () => undefined);
+      client.end();
+
+      await flushStarted;
+      client.destroy();
+      await disconnected;
+      finishFlush();
+      await flush();
+    } finally {
+      server.close();
+      container.registerInstance('ICacheService', cache);
+    }
+
+    expect(repo.logs.map(({ action }) => action)).toEqual(['POST /api/v1/cache/flush']);
   });
 
   it('ignores reads, failed requests and customers', async () => {

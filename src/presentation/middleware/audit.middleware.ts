@@ -16,15 +16,17 @@ export function resourceTypeOf(path: string): string {
 }
 
 /**
- * Records every successful change made by staff. It listens for the response
- * to finish, so it sees the user that `authenticate` attached further down the
- * stack, the matched route pattern, and the final status code.
+ * Records every successful change made by staff. It runs when the handler ends
+ * the response, so it sees the user that `authenticate` attached further down
+ * the stack, the matched route pattern, and the final status code. The `finish`
+ * event would be too late: it never comes if the client disconnects first,
+ * although the change has been made.
  */
 export function auditTrail(req: Request, res: Response, next: NextFunction): void {
   if (!MUTATING.has(req.method)) return next();
 
   const body: unknown = req.body;
-  res.on('finish', () => {
+  const record = (): void => {
     const user = req.user;
     if (!user || !STAFF.has(user.role) || res.statusCode >= 400) return;
 
@@ -46,6 +48,12 @@ export function auditTrail(req: Request, res: Response, next: NextFunction): voi
           ? (body as Record<string, unknown>)
           : null,
     });
-  });
+  };
+
+  const end = res.end;
+  res.end = ((...args: Parameters<typeof end>) => {
+    record();
+    return end.apply(res, args);
+  }) as typeof end;
   next();
 }
