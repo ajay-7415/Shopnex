@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { inject, injectable } from 'tsyringe';
 import { IReturnRepository } from '../interfaces/IReturnRepository';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
@@ -30,7 +31,8 @@ export interface PagedReturns {
 export class ReturnService {
   constructor(
     @inject('IReturnRepository') private readonly returns: IReturnRepository,
-    @inject('IOrderRepository') private readonly orders: Pick<IOrderRepository, 'findById'>,
+    @inject('IOrderRepository')
+    private readonly orders: Pick<IOrderRepository, 'findById' | 'update'>,
     @inject('IProductRepository')
     private readonly products: Pick<IProductRepository, 'findById' | 'updateStock'>,
     @inject('IPaymentRepository')
@@ -54,6 +56,9 @@ export class ReturnService {
       }
       ReturnPolicy.assertEligible(order);
 
+      // Two requests only read each other's returns, which MongoDB does not see as a conflict.
+      // Writing the order makes the later one retry, and then it counts the earlier one.
+      await this.orders.update(order.id, { checkoutRevision: randomUUID() });
       const earlier = await this.returns.findByOrderId(order.id);
       const items = ReturnPolicy.buildItems(order, dto.items, earlier);
       const created = await this.returns.create({

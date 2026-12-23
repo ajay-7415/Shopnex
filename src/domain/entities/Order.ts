@@ -38,6 +38,7 @@ export interface IOrder {
   paymentMethod: string;
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
+  /** Rewritten by checkout and return requests, so that simultaneous ones conflict and retry. */
   checkoutRevision?: string;
   subtotal: number;
   discount: number;
