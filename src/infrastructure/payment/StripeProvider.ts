@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import Stripe from 'stripe';
 import { inject, injectable } from 'tsyringe';
 import { env } from '../../config/env';
@@ -16,6 +15,8 @@ export interface ICreateCheckoutSessionParams {
   successUrl?: string;
   cancelUrl?: string;
   previousSessionId?: string | null;
+  /** When the order was placed. No checkout of it can be older. */
+  orderedAt?: Date;
 }
 
 export interface ICheckoutSessionResult {
@@ -30,6 +31,9 @@ export interface IRefundResult {
   status: string;
   totalRefunded?: number;
 }
+
+/** Stripe removes keys after at least a day, so a lost session is hardly older. */
+const IDEMPOTENCY_KEY_LIFETIME_MS = 25 * 60 * 60_000;
 
 @injectable()
 export class StripeProvider {
@@ -90,14 +94,35 @@ export class StripeProvider {
       success_url: successUrl,
       cancel_url: cancelUrl,
     };
-    // Stripe refuses a key that comes back with other parameters. A customer who retries from
-    // another device has other return addresses, so they get their own session. Nobody ever
-    // saw the page of the session whose answer was lost, so it cannot be paid as well.
-    const fingerprint = createHash('sha256').update(JSON.stringify(request)).digest('hex');
-    const session = await sessions.create(request, {
-      idempotencyKey: `checkout:${params.orderId}:${params.previousSessionId ?? 'initial'}:${fingerprint.slice(0, 16)}`,
+    try {
+      const session = await sessions.create(request, {
+        idempotencyKey: `checkout:${params.orderId}:${params.previousSessionId ?? 'initial'}`,
+      });
+      return this.checkoutResult(session);
+    } catch (error) {
+      if (!(error instanceof Stripe.errors.StripeIdempotencyError)) throw error;
+      // An earlier request with this key did create a session, but its answer was lost, and
+      // this one differs, for example in the return address of another device. A second
+      // session could be paid as well, so continue with the first.
+      const lostSessionId = await this.findNewestSession(params);
+      if (!lostSessionId || lostSessionId === params.previousSessionId) throw error;
+      return this.createCheckoutSession({ ...params, previousSessionId: lostSessionId });
+    }
+  }
+
+  private async findNewestSession({
+    orderId,
+    orderedAt,
+  }: ICreateCheckoutSessionParams): Promise<string | undefined> {
+    const earliest = Math.max(orderedAt?.getTime() ?? 0, Date.now() - IDEMPOTENCY_KEY_LIFETIME_MS);
+    const sessions = this.getClient().checkout.sessions.list({
+      created: { gte: Math.floor(earliest / 1000) },
+      limit: 100,
     });
-    return this.checkoutResult(session);
+    for await (const session of sessions) {
+      if (session.client_reference_id === orderId) return session.id;
+    }
+    return undefined;
   }
 
   async expireCheckoutSession(sessionId: string): Promise<void> {

@@ -92,6 +92,7 @@ export class PaymentService {
       successUrl: dto.successUrl,
       cancelUrl: dto.cancelUrl,
       previousSessionId: payment?.stripeSessionId,
+      orderedAt: order.createdAt,
     });
 
     if (payment && payment.stripeSessionId !== session.sessionId) {

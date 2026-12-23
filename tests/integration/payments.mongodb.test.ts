@@ -166,14 +166,37 @@ describeWithReplicaSet('Payments, refunds and returns in MongoDB', () => {
     await expect(returns.findByOrderId(orderId)).resolves.toHaveLength(1);
   });
 
-  it('opens a checkout from another device after the first answer was lost', async () => {
-    const { id } = await createOrder();
-    fates = ['lost'];
-    await expect(openCheckout(id)).rejects.toBeInstanceOf(Stripe.errors.StripeConnectionError);
+  describe('when the answer to a new checkout was lost', () => {
+    const FROM_THE_APP = 'https://app.shop.test/thanks';
+    const loseCheckout = async () => {
+      const { id } = await createOrder();
+      fates = ['lost'];
+      await expect(openCheckout(id)).rejects.toBeInstanceOf(Stripe.errors.StripeConnectionError);
+      return { id, lost: [...stripe.sessions.keys()][0] };
+    };
 
-    const { sessionId } = await openCheckout(id, 'https://app.shop.test/thanks');
-    await expect(openCheckout(id)).resolves.toMatchObject({ sessionId });
-    await expect(payments.findByOrderId(id)).resolves.toMatchObject({ stripeSessionId: sessionId });
+    it('continues the same checkout from another device, so it can be paid only once', async () => {
+      const { id, lost } = await loseCheckout();
+
+      const { sessionId } = await openCheckout(id, FROM_THE_APP);
+      for (const session of stripe.sessions.keys()) stripe.pay(session);
+      await deliverAll();
+
+      expect(sessionId).toBe(lost);
+      expect(stripe.charges.size).toBe(1);
+      await expect(orders.findById(id)).resolves.toMatchObject({
+        paymentStatus: PaymentStatus.PAID,
+      });
+    });
+
+    it('opens a new checkout once the lost one has expired', async () => {
+      const { id, lost } = await loseCheckout();
+      stripe.sessions.get(lost)!.status = 'expired';
+
+      const { sessionId } = await openCheckout(id, FROM_THE_APP);
+      expect(sessionId).not.toBe(lost);
+      expect(stripe.sessions.get(sessionId)).toMatchObject({ status: 'open' });
+    });
   });
 
   it('remembers a refund that is reported before its payment', async () => {
