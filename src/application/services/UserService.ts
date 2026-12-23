@@ -11,7 +11,8 @@ import {
 } from '../dtos/user.dto';
 import { SessionService } from './SessionService';
 import { UserRole } from '../../domain/enums/UserRole';
-import { AuthorizationError, NotFoundError } from '../../shared/errors';
+import { CONSTANTS } from '../../config/constants';
+import { AuthorizationError, NotFoundError, ValidationError } from '../../shared/errors';
 import { parsePagination, buildPaginationMeta } from '../../shared/utils/pagination';
 
 @injectable()
@@ -58,6 +59,12 @@ export class UserService {
   }
 
   async addAddress(userId: string, dto: CreateAddressDto): Promise<IUserAddress[]> {
+    if ((await this.getAddresses(userId)).length >= CONSTANTS.MAX_ADDRESSES) {
+      throw new ValidationError(
+        `You can save at most ${CONSTANTS.MAX_ADDRESSES} addresses. Delete one first.`,
+      );
+    }
+
     const addresses = await this.userRepository.addAddress(userId, dto);
     if (!addresses) {
       throw new NotFoundError('User');

@@ -25,6 +25,9 @@ export const CONSTANTS = {
   /** Most lines in one cart or order; each one is a write in the checkout transaction */
   MAX_ORDER_ITEMS: 100,
 
+  /** Most saved addresses per customer */
+  MAX_ADDRESSES: 20,
+
   /** Failed logins allowed before an account is locked, and for how long */
   LOGIN_LOCKOUT: {
     MAX_ATTEMPTS: 5,

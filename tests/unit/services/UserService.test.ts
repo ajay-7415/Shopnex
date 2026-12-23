@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { UserService } from '../../../src/application/services/UserService';
 import { IUserRepository } from '../../../src/application/interfaces/IUserRepository';
-import { AuthorizationError, NotFoundError } from '../../../src/shared/errors';
+import { AuthorizationError, NotFoundError, ValidationError } from '../../../src/shared/errors';
 import { UserRole } from '../../../src/domain/enums/UserRole';
 import { IUser, IUserAddress } from '../../../src/domain/entities/User';
 
@@ -123,7 +123,23 @@ describe('UserService (Unit Tests)', () => {
       expect(addresses[0].street).toBe('123 Main St');
     });
 
+    it('limits how many addresses one customer can save', async () => {
+      const address = { street: 'S', city: 'C', state: 'S', postalCode: '1', country: 'US' };
+      const withAddresses = (count: number) => ({
+        ...mockUser,
+        addresses: Array.from({ length: count }, () => mockAddress),
+      });
+      mockUserRepo.addAddress.mockResolvedValue([mockAddress]);
+
+      mockUserRepo.findById.mockResolvedValue(withAddresses(19));
+      await userService.addAddress('user-123', address);
+      mockUserRepo.findById.mockResolvedValue(withAddresses(20));
+      await expect(userService.addAddress('user-123', address)).rejects.toThrow(ValidationError);
+      expect(mockUserRepo.addAddress).toHaveBeenCalledTimes(1);
+    });
+
     it('should add a new address', async () => {
+      mockUserRepo.findById.mockResolvedValue(mockUser);
       const newAddress = {
         street: '456 Oak St',
         city: 'Boston',
