@@ -18,7 +18,10 @@ import { OrderModel } from '../../src/infrastructure/database/models/OrderModel'
 import { CartRepository } from '../../src/infrastructure/database/repositories/CartRepository';
 import { CategoryRepository } from '../../src/infrastructure/database/repositories/CategoryRepository';
 import { CouponRepository } from '../../src/infrastructure/database/repositories/CouponRepository';
-import { OrderRepository } from '../../src/infrastructure/database/repositories/OrderRepository';
+import {
+  COUPON_COLLATION,
+  OrderRepository,
+} from '../../src/infrastructure/database/repositories/OrderRepository';
 import { ProductRepository } from '../../src/infrastructure/database/repositories/ProductRepository';
 
 // These need transactions, so the server must be a replica set.
@@ -202,6 +205,20 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
     const product = await createProduct('LIMITED-ITEM');
     await expect(placeOrder(product.id, 'LIMITED')).resolves.toMatchObject({ discount: 10 });
     await expect(placeOrder(product.id, 'LIMITED')).resolves.toMatchObject({ discount: 10 });
+  });
+
+  it('counts coupons that older orders stored as they were typed', async () => {
+    const product = await createProduct('LEGACY-ITEM');
+    const { id } = await placeOrder(product.id);
+    await orders.update(id, { couponCode: 'Legacy10' });
+
+    await expect(orders.countCouponRedemptions(userId, 'LEGACY10')).resolves.toBe(1);
+    await expect(orders.countCouponRedemptions(userId, 'LEGACY1')).resolves.toBe(0);
+
+    const plan = await OrderModel.find({ userId, couponCode: 'LEGACY10' })
+      .collation(COUPON_COLLATION)
+      .explain('queryPlanner');
+    expect(JSON.stringify(plan)).toContain('userId_1_createdAt_-1');
   });
 
   it('lists the newest orders of a customer or status without sorting in memory', async () => {

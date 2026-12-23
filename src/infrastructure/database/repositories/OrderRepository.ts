@@ -8,6 +8,12 @@ import { OrderStatus } from '../../../domain/enums/OrderStatus';
 import { OrderModel, IOrderDocument } from '../models/OrderModel';
 import { OrderQueryDto } from '../../../application/dtos/order.dto';
 
+/**
+ * Ignores case, because older orders hold coupon codes as the customer typed them.
+ * The index on userId still applies: collations only affect strings.
+ */
+export const COUPON_COLLATION = { locale: 'en', strength: 2 };
+
 @injectable()
 export class OrderRepository implements IOrderRepository {
   private toEntity(doc: IOrderDocument): IOrder {
@@ -161,7 +167,7 @@ export class OrderRepository implements IOrderRepository {
       userId: new mongoose.Types.ObjectId(userId),
       couponCode,
       orderStatus: { $ne: OrderStatus.CANCELLED },
-    });
+    }).collation(COUPON_COLLATION);
   }
 
   async findUnpaidOnlineIds(
