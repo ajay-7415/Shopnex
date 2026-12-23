@@ -170,6 +170,50 @@ describe('Payment Endpoints (Integration Tests)', () => {
       expect(response.body.data.checkoutUrl).toContain('checkout.stripe.com');
     });
 
+    describe('return links', () => {
+      const { FRONTEND_URL, CORS_ORIGIN } = env;
+
+      beforeEach(() => {
+        env.FRONTEND_URL = 'https://shop.example.com';
+        env.CORS_ORIGIN = '*, https://m.shop.example.com';
+        mockOrderRepo.findById.mockResolvedValue(mockOrder);
+        mockPaymentRepo.findByOrderId.mockResolvedValue(null);
+      });
+
+      afterEach(() => {
+        Object.assign(env, { FRONTEND_URL, CORS_ORIGIN });
+      });
+
+      const checkout = (urls: { successUrl?: string; cancelUrl?: string }) =>
+        request(app)
+          .post('/api/v1/payments/checkout-session')
+          .set('Authorization', `Bearer ${customerToken}`)
+          .send({ orderId, ...urls });
+
+      it('may lead to the storefront and to other allowed web apps', async () => {
+        const urls = {
+          successUrl: 'https://shop.example.com/done?session_id={CHECKOUT_SESSION_ID}',
+          cancelUrl: 'https://m.shop.example.com/cart',
+        };
+        await checkout(urls).expect(201);
+        expect(mockStripeProvider.createCheckoutSession).toHaveBeenCalledWith(
+          expect.objectContaining(urls),
+        );
+      });
+
+      it.each([
+        'https://evil.example/phish',
+        'https://shop.example.com.evil.example/',
+        'https://shop.example.com@evil.example/',
+        'http://shop.example.com/',
+        'javascript:alert(1)',
+      ])('may not lead to %s', async (url) => {
+        await checkout({ successUrl: url }).expect(400);
+        await checkout({ cancelUrl: url }).expect(400);
+        expect(mockStripeProvider.createCheckoutSession).not.toHaveBeenCalled();
+      });
+    });
+
     it('should reject without token (401)', async () => {
       const response = await request(app)
         .post('/api/v1/payments/checkout-session')
