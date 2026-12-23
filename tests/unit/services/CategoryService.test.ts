@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { CategoryService } from '../../../src/application/services/CategoryService';
 import { ICategoryRepository } from '../../../src/application/interfaces/ICategoryRepository';
+import { RedisCacheService } from '../../../src/infrastructure/cache/RedisCacheService';
 import { NotFoundError, ConflictError, ValidationError } from '../../../src/shared/errors';
 import { ICategory } from '../../../src/domain/entities/Category';
 
@@ -57,7 +58,7 @@ describe('CategoryService (Unit Tests)', () => {
       updateChildrenLevel: jest.fn(),
     };
 
-    categoryService = new CategoryService(mockCategoryRepo);
+    categoryService = new CategoryService(mockCategoryRepo, new RedisCacheService());
   });
 
   describe('createCategory', () => {
@@ -195,6 +196,36 @@ describe('CategoryService (Unit Tests)', () => {
       expect(tree[0].id).toBe('cat-root-1');
       expect(tree[0].children).toHaveLength(1);
       expect(tree[0].children[0].id).toBe('cat-child-1');
+    });
+
+    it('reuses the tree until a category is created, updated or deleted', async () => {
+      mockCategoryRepo.findAllRaw.mockResolvedValue([mockRootCategory, mockChildCategory]);
+      mockCategoryRepo.findById.mockResolvedValue(mockChildCategory);
+      mockCategoryRepo.create.mockResolvedValue(mockRootCategory);
+      mockCategoryRepo.update.mockResolvedValue(mockChildCategory);
+      mockCategoryRepo.delete.mockResolvedValue(true);
+      const loads = () => mockCategoryRepo.findAllRaw.mock.calls.length;
+
+      const first = await categoryService.getCategoryTree();
+      const second = await categoryService.getCategoryTree();
+      expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+      expect(loads()).toBe(1);
+
+      // The admin view, with inactive categories, is kept apart.
+      await categoryService.getCategoryTree(false);
+      expect(loads()).toBe(2);
+
+      const changes = [
+        () => categoryService.createCategory({ name: 'New' }),
+        () => categoryService.updateCategory('cat-child-1', { description: 'Changed' }),
+        () => categoryService.deleteCategory('cat-child-1'),
+      ];
+      for (const change of changes) {
+        const before = loads();
+        await change();
+        await categoryService.getCategoryTree();
+        expect(loads()).toBe(before + 1);
+      }
     });
 
     it('reports live product counts instead of the stored ones', async () => {

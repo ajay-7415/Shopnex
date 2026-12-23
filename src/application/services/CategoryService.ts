@@ -1,4 +1,5 @@
 import { injectable, inject } from 'tsyringe';
+import { ICacheService } from '../interfaces/ICacheService';
 import { ICategoryRepository } from '../interfaces/ICategoryRepository';
 import { ICategory } from '../../domain/entities/Category';
 import {
@@ -11,11 +12,16 @@ import { NotFoundError, ConflictError, ValidationError } from '../../shared/erro
 import { toSlug } from '../../shared/utils/slugify';
 import { parsePagination, buildPaginationMeta } from '../../shared/utils/pagination';
 
+/** Also how long the tree may show old product counts, which do not clear it. */
+const TREE_TTL_SECONDS = 60;
+
 @injectable()
 export class CategoryService {
   constructor(
     @inject('ICategoryRepository')
     private readonly categoryRepository: ICategoryRepository,
+    @inject('ICacheService')
+    private readonly cache: Pick<ICacheService, 'get' | 'set' | 'delPattern'>,
   ) {}
 
   async createCategory(dto: CreateCategoryDto): Promise<ICategory> {
@@ -44,7 +50,7 @@ export class CategoryService {
       parentId = parent.id;
     }
 
-    return this.categoryRepository.create({
+    const created = await this.categoryRepository.create({
       name: dto.name,
       slug,
       description: dto.description,
@@ -54,6 +60,8 @@ export class CategoryService {
       displayOrder: dto.displayOrder ?? 0,
       isActive: dto.isActive ?? true,
     });
+    await this.clearTree();
+    return created;
   }
 
   async getCategoryById(id: string): Promise<ICategory> {
@@ -101,6 +109,20 @@ export class CategoryService {
   }
 
   async getCategoryTree(onlyActive = true): Promise<CategoryTreeDto[]> {
+    const key = `categories:tree:${onlyActive ? 'active' : 'all'}`;
+    const cached = await this.cache.get<CategoryTreeDto[]>(key);
+    if (cached) return cached;
+
+    const tree = await this.buildCategoryTree(onlyActive);
+    await this.cache.set(key, tree, TREE_TTL_SECONDS);
+    return tree;
+  }
+
+  private async clearTree(): Promise<void> {
+    await this.cache.delPattern('categories:tree:*');
+  }
+
+  private async buildCategoryTree(onlyActive: boolean): Promise<CategoryTreeDto[]> {
     const filter = onlyActive ? { isActive: true } : {};
     const [allCategories, productCounts] = await Promise.all([
       this.categoryRepository.findAllRaw(filter),
@@ -209,6 +231,7 @@ export class CategoryService {
       await this.categoryRepository.updateChildrenLevel(id, updates.level);
     }
 
+    await this.clearTree();
     return updated;
   }
 
@@ -223,6 +246,7 @@ export class CategoryService {
     if (!deleted) {
       throw new NotFoundError('Category');
     }
+    await this.clearTree();
   }
 
   private async isDescendantOf(targetId: string, ancestorId: string): Promise<boolean> {
