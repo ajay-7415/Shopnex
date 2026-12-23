@@ -172,6 +172,22 @@ describe('Wishlist Endpoints (Integration Tests)', () => {
   });
 
   describe('POST /api/v1/wishlist/products/:productId/move-to-cart', () => {
+    it('passes on the chosen variant', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+
+      await request(app)
+        .post(`/api/v1/wishlist/products/${productId}/move-to-cart`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({ variantId: 'var-1' })
+        .expect(200);
+
+      expect(mockCartService.addItem).toHaveBeenCalledWith(customerId, {
+        productId,
+        variantId: 'var-1',
+        quantity: 1,
+      });
+    });
+
     it('should move item from wishlist to cart (200)', async () => {
       mockProductRepo.findById.mockResolvedValue(mockProduct);
       mockWishlistRepo.findPopulatedByUserId.mockResolvedValue({

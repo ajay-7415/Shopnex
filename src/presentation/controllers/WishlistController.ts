@@ -36,7 +36,7 @@ export class WishlistController {
     const userId = req.user!.id;
     const productId = req.params.productId as string;
 
-    const result = await this.wishlistService.moveToCart(userId, productId);
+    const result = await this.wishlistService.moveToCart(userId, productId, req.body?.variantId);
     sendSuccess(res, result, 'Product moved to cart');
   };
 

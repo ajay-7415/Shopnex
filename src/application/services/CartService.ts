@@ -83,6 +83,9 @@ export class CartService {
       availableStock = variant.stock;
       if (variant.image) itemImage = variant.image;
       if (variant.attributes) itemAttributes = variant.attributes;
+    } else if (product.variants?.length) {
+      // Checkout requires a variant, so without one this item could never be ordered.
+      throw new ValidationError(`Select a variant of '${product.name}'`);
     }
 
     let cart = await this.cartRepository.findByUserId(userId);

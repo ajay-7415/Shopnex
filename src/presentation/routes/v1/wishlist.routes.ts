@@ -3,7 +3,7 @@ import { container } from 'tsyringe';
 import { WishlistController } from '../../controllers/WishlistController';
 import { authenticate } from '../../middleware/auth.middleware';
 import { validate } from '../../middleware/validate.middleware';
-import { productIdParamSchema } from '../../validators/wishlist.validator';
+import { moveToCartSchema, productIdParamSchema } from '../../validators/wishlist.validator';
 import { asyncHandler } from '../../../shared/utils';
 
 const wishlistRouter = Router();
@@ -31,7 +31,7 @@ wishlistRouter.delete(
 
 wishlistRouter.post(
   '/products/:productId/move-to-cart',
-  validate(productIdParamSchema),
+  validate(moveToCartSchema),
   asyncHandler((req, res) => getController().moveToCart(req, res)),
 );
 

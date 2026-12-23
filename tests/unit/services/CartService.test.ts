@@ -40,6 +40,8 @@ describe('CartService (Unit Tests)', () => {
     updatedAt: new Date(),
   };
 
+  const simpleProduct: IProduct = { ...mockProduct, variants: [] };
+
   const mockEmptyCart: ICart = {
     id: 'cart-123',
     userId: 'user-123',
@@ -118,7 +120,7 @@ describe('CartService (Unit Tests)', () => {
 
   describe('addItem', () => {
     it('should add item to cart and calculate totals', async () => {
-      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockProductRepo.findById.mockResolvedValue(simpleProduct);
       mockCartRepo.findByUserId.mockResolvedValue(null);
 
       const result = await cartService.addItem('user-123', {
@@ -152,6 +154,16 @@ describe('CartService (Unit Tests)', () => {
       expect(result.subtotal).toBe(110);
     });
 
+    it('asks for a variant, because checkout rejects the product without one', async () => {
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockCartRepo.findByUserId.mockResolvedValue(null);
+
+      await expect(
+        cartService.addItem('user-123', { productId: 'prod-123', quantity: 1 }),
+      ).rejects.toThrow("Select a variant of 'Wireless Headphones'");
+      expect(mockCartRepo.save).not.toHaveBeenCalled();
+    });
+
     it('should throw NotFoundError if product does not exist or inactive', async () => {
       mockProductRepo.findById.mockResolvedValue(null);
 
@@ -161,7 +173,7 @@ describe('CartService (Unit Tests)', () => {
     });
 
     it('should throw ValidationError if requested quantity exceeds available stock', async () => {
-      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockProductRepo.findById.mockResolvedValue(simpleProduct);
       mockCartRepo.findByUserId.mockResolvedValue(null);
 
       await expect(
@@ -170,7 +182,7 @@ describe('CartService (Unit Tests)', () => {
     });
 
     it('should increment existing item in cart if already present', async () => {
-      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      mockProductRepo.findById.mockResolvedValue(simpleProduct);
       const existingCart: ICart = {
         ...mockEmptyCart,
         items: [

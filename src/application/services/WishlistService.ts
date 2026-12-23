@@ -81,6 +81,7 @@ export class WishlistService {
   async moveToCart(
     userId: string,
     productId: string,
+    variantId?: string,
   ): Promise<{ wishlist: WishlistResponseDto; cart: any }> {
     const product = await this.productRepository.findById(productId);
     if (!product) {
@@ -89,6 +90,7 @@ export class WishlistService {
 
     const cart = await this.cartService.addItem(userId, {
       productId,
+      ...(variantId ? { variantId } : {}),
       quantity: 1,
     });
 
