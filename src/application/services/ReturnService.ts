@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { inject, injectable } from 'tsyringe';
 import { IReturnRepository } from '../interfaces/IReturnRepository';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
@@ -30,7 +31,8 @@ export interface PagedReturns {
 export class ReturnService {
   constructor(
     @inject('IReturnRepository') private readonly returns: IReturnRepository,
-    @inject('IOrderRepository') private readonly orders: Pick<IOrderRepository, 'findById'>,
+    @inject('IOrderRepository')
+    private readonly orders: Pick<IOrderRepository, 'findById' | 'update'>,
     @inject('IProductRepository')
     private readonly products: Pick<IProductRepository, 'findById' | 'updateStock'>,
     @inject('IPaymentRepository')
@@ -54,6 +56,9 @@ export class ReturnService {
       }
       ReturnPolicy.assertEligible(order);
 
+      // Write the order first, so simultaneous requests conflict and retry one after another.
+      // Otherwise none would see the others' claims, and one item could be refunded many times.
+      await this.orders.update(order.id, { returnRevision: randomUUID() });
       const earlier = await this.returns.findByOrderId(order.id);
       const items = ReturnPolicy.buildItems(order, dto.items, earlier);
       const created = await this.returns.create({

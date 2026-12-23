@@ -19,6 +19,7 @@ export class OrderRepository implements IOrderRepository {
   private toEntity(doc: IOrderDocument): IOrder {
     const json = doc.toJSON() as unknown as IOrder;
     delete json.checkoutRevision;
+    delete json.returnRevision;
     json.id = doc._id.toString();
     json.userId = doc.userId ? doc.userId.toString() : '';
 

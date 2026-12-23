@@ -80,7 +80,7 @@ const order: IOrder = {
 
 describe('ReturnService', () => {
   let repo: FakeReturnRepository;
-  let orders: { findById: jest.Mock };
+  let orders: { findById: jest.Mock; update: jest.Mock };
   let products: { findById: jest.Mock; updateStock: jest.Mock };
   let payments: { findByOrderId: jest.Mock };
   let paymentService: { processRefund: jest.Mock };
@@ -96,7 +96,7 @@ describe('ReturnService', () => {
 
   beforeEach(() => {
     repo = new FakeReturnRepository();
-    orders = { findById: jest.fn().mockResolvedValue({ ...order }) };
+    orders = { findById: jest.fn().mockResolvedValue({ ...order }), update: jest.fn() };
     products = {
       findById: jest.fn().mockResolvedValue({ id: 'p1', stock: 4, variants: [] }),
       updateStock: jest.fn().mockResolvedValue({}),
