@@ -240,6 +240,8 @@ describe('CategoryService (Unit Tests)', () => {
       expect(root.productCount).toBe(5);
       expect(categories[0].productCount).toBe(5);
       expect((await categoryService.getCategoryById('cat-root-1')).productCount).toBe(5);
+      // Counting reads every product, so the result is shared for a while.
+      expect(mockCategoryRepo.countProducts).toHaveBeenCalledTimes(1);
     });
   });
 

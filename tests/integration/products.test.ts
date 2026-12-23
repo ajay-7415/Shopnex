@@ -128,6 +128,10 @@ describe('Product Endpoints (Integration Tests)', () => {
       expect(gzipped.headers['content-encoding']).toBe('gzip');
       expect(gzipped.headers.vary).toContain('Accept-Encoding');
       expect(gzipped.body).toEqual(plain.body);
+
+      const product = { ...mockProduct, description: 'x'.repeat(2000) };
+      mockProductRepo.findAll.mockResolvedValue({ products: [product], total: 1 });
+      expect((await get('gzip')).headers['content-encoding']).toBeUndefined();
     });
 
     it('GET /api/v1/products should return paginated list of products', async () => {

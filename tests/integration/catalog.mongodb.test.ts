@@ -59,8 +59,9 @@ describeWithMongo('Catalog in MongoDB', () => {
     await createProduct('LAMP-4', { categoryId: lamps.id, isActive: false });
     await createProduct('CHAIR-1', { categoryId: chairs.id });
 
-    expect([...(await categories.countProducts([lamps.id]))]).toEqual([[lamps.id, 2]]);
-    expect((await categories.countProducts()).get(chairs.id)).toBe(1);
+    const counts = await categories.countProducts();
+    expect(counts.get(lamps.id)).toBe(2);
+    expect(counts.get(chairs.id)).toBe(1);
   });
 
   it.each([

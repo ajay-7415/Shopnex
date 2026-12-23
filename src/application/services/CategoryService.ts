@@ -12,8 +12,9 @@ import { NotFoundError, ConflictError, ValidationError } from '../../shared/erro
 import { toSlug } from '../../shared/utils/slugify';
 import { parsePagination, buildPaginationMeta } from '../../shared/utils/pagination';
 
-/** Also how long the tree may show old product counts, which do not clear it. */
 const TREE_TTL_SECONDS = 60;
+/** How long product counts may be out of date. Product changes do not clear them. */
+const COUNTS_TTL_SECONDS = 60;
 
 @injectable()
 export class CategoryService {
@@ -79,10 +80,10 @@ export class CategoryService {
 
   private async withProductCounts(categories: ICategory[]): Promise<ICategory[]> {
     if (categories.length === 0) return categories;
-    const counts = await this.categoryRepository.countProducts(categories.map(({ id }) => id));
+    const counts = await this.productCounts();
     return categories.map((category) => ({
       ...category,
-      productCount: counts.get(category.id) ?? 0,
+      productCount: counts[category.id] ?? 0,
     }));
   }
 
@@ -118,6 +119,16 @@ export class CategoryService {
     return tree;
   }
 
+  private async productCounts(): Promise<Record<string, number>> {
+    const key = 'categories:product-counts';
+    const cached = await this.cache.get<Record<string, number>>(key);
+    if (cached) return cached;
+
+    const counts = Object.fromEntries(await this.categoryRepository.countProducts());
+    await this.cache.set(key, counts, COUNTS_TTL_SECONDS);
+    return counts;
+  }
+
   private async clearTree(): Promise<void> {
     await this.cache.delPattern('categories:tree:*');
   }
@@ -126,7 +137,7 @@ export class CategoryService {
     const filter = onlyActive ? { isActive: true } : {};
     const [allCategories, productCounts] = await Promise.all([
       this.categoryRepository.findAllRaw(filter),
-      this.categoryRepository.countProducts(),
+      this.productCounts(),
     ]);
 
     const categoryMap = new Map<string, CategoryTreeDto>();
@@ -144,7 +155,7 @@ export class CategoryService {
         level: cat.level,
         isActive: cat.isActive,
         displayOrder: cat.displayOrder,
-        productCount: productCounts.get(cat.id) ?? 0,
+        productCount: productCounts[cat.id] ?? 0,
         children: [],
         createdAt: cat.createdAt,
         updatedAt: cat.updatedAt,

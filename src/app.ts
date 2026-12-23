@@ -57,7 +57,9 @@ export function createApp(): express.Application {
     }),
   );
 
-  app.use(compression());
+  // Smaller bodies take longer to compress than the bytes saved are worth.
+  app.use(compression({ threshold: '4kb' }));
+
   app.use(cors(buildCorsOptions(env.CORS_ORIGIN, env.FRONTEND_URL)));
 
   // ─── 3. Body parsing & NoSQL sanitization ──────────────────────────────────

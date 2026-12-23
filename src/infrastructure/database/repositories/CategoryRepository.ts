@@ -148,13 +148,11 @@ export class CategoryRepository implements ICategoryRepository {
     return count > 0;
   }
 
-  async countProducts(categoryIds?: string[]): Promise<Map<string, number>> {
+  async countProducts(): Promise<Map<string, number>> {
     const counts = await ProductModel.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
       {
         $match: {
-          categoryId: categoryIds
-            ? { $in: categoryIds.map((id) => new mongoose.Types.ObjectId(id)) }
-            : { $ne: null },
+          categoryId: { $ne: null },
           isActive: true,
           status: { $in: STOREFRONT_PRODUCT_STATUSES },
         },
