@@ -5,7 +5,8 @@ import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { IWebhookReceiptStore } from '../interfaces/IWebhookReceiptStore';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
 import { NotificationService } from './NotificationService';
-import { StripeProvider } from '../../infrastructure/payment/StripeProvider';
+import { IPayment } from '../../domain/entities/Payment';
+import { IRefundResult, StripeProvider } from '../../infrastructure/payment/StripeProvider';
 import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { PaymentStatus } from '../../domain/enums/PaymentStatus';
 import { isAdminRole } from '../../domain/enums/UserRole';
@@ -18,6 +19,8 @@ import {
 } from '../dtos/payment.dto';
 import { AppError, NotFoundError, AuthorizationError, ValidationError } from '../../shared/errors';
 import { logger } from '../../shared/logger/Logger';
+
+const toCents = (amount: number) => Math.round(amount * 100);
 
 @injectable()
 export class PaymentService {
@@ -225,33 +228,9 @@ export class PaymentService {
       throw new NotFoundError('Payment');
     }
 
-    if (payment.status !== PaymentStatus.PAID) {
-      throw new AppError(
-        'Only completed/paid payments can be refunded',
-        400,
-        'INVALID_PAYMENT_STATUS',
-      );
-    }
-
-    const paidCents = Math.round(payment.amount * 100);
-    const refundedCents = Math.round((payment.refundAmount ?? 0) * 100);
-    const remainingCents = paidCents - refundedCents;
-    const requestedCents = dto.amount === undefined ? remainingCents : Math.round(dto.amount * 100);
-    if (requestedCents <= 0 || requestedCents > remainingCents) {
-      throw new ValidationError('Refund amount must be positive and within the remaining balance');
-    }
-
-    const piId = payment.stripePaymentIntentId || payment.transactionId;
-    if (!piId?.startsWith('pi_')) {
-      throw new ValidationError('Payment has no Stripe payment intent');
-    }
-    const refundResult = idempotencyKey
-      ? await this.stripeProvider.createRefund(
-          piId,
-          requestedCents / 100,
-          `refund:${payment.id}:${idempotencyKey}`,
-        )
-      : await this.stripeProvider.createRefund(piId, requestedCents / 100);
+    const refundResult =
+      (idempotencyKey && (await this.findEarlierRefund(payment, dto, idempotencyKey))) ||
+      (await this.requestRefund(payment, dto, idempotencyKey));
     if (refundResult.status !== 'succeeded') {
       throw new AppError(
         'Stripe has not confirmed the refund. Check the refund status in Stripe before retrying.',
@@ -266,7 +245,7 @@ export class PaymentService {
       if (latest.refundId === refundResult.refundId) return latest;
       const totalRefunded = Math.max(
         latest.refundAmount ?? 0,
-        refundResult.totalRefunded ?? (refundedCents + requestedCents) / 100,
+        refundResult.totalRefunded ?? (payment.refundAmount ?? 0) + refundResult.amount,
       );
       return this.recordRefund(
         payment.id,
@@ -276,6 +255,66 @@ export class PaymentService {
         refundResult.refundId,
       );
     });
+  }
+
+  /**
+   * A webhook may already have recorded the refund whose answer was lost. Checking the
+   * remaining balance first would then refuse the retry and leave a return unfinished.
+   */
+  private async findEarlierRefund(
+    payment: IPayment,
+    dto: RefundPaymentDto,
+    idempotencyKey: string,
+  ): Promise<IRefundResult | null> {
+    if (!payment.stripePaymentIntentId) return null;
+    const earlier = await this.stripeProvider.findRefund(
+      payment.stripePaymentIntentId,
+      this.refundKey(payment, idempotencyKey),
+    );
+    if (earlier && dto.amount !== undefined && toCents(dto.amount) !== toCents(earlier.amount)) {
+      throw new AppError(
+        'This Idempotency-Key was already used for a refund of a different amount',
+        409,
+        'IDEMPOTENCY_KEY_REUSED',
+      );
+    }
+    return earlier;
+  }
+
+  private async requestRefund(
+    payment: IPayment,
+    dto: RefundPaymentDto,
+    idempotencyKey?: string,
+  ): Promise<IRefundResult> {
+    if (payment.status !== PaymentStatus.PAID) {
+      throw new AppError(
+        'Only completed/paid payments can be refunded',
+        400,
+        'INVALID_PAYMENT_STATUS',
+      );
+    }
+
+    const remainingCents = toCents(payment.amount) - toCents(payment.refundAmount ?? 0);
+    const requestedCents = dto.amount === undefined ? remainingCents : toCents(dto.amount);
+    if (requestedCents <= 0 || requestedCents > remainingCents) {
+      throw new ValidationError('Refund amount must be positive and within the remaining balance');
+    }
+
+    const piId = payment.stripePaymentIntentId || payment.transactionId;
+    if (!piId?.startsWith('pi_')) {
+      throw new ValidationError('Payment has no Stripe payment intent');
+    }
+    return idempotencyKey
+      ? this.stripeProvider.createRefund(
+          piId,
+          requestedCents / 100,
+          this.refundKey(payment, idempotencyKey),
+        )
+      : this.stripeProvider.createRefund(piId, requestedCents / 100);
+  }
+
+  private refundKey(payment: IPayment, idempotencyKey: string): string {
+    return `refund:${payment.id}:${idempotencyKey}`;
   }
 
   private async recordPaidOrder(orderId: string): Promise<void> {

@@ -154,6 +154,11 @@ export class FakeStripe {
     return true;
   }
 
+  /** Stripe keeps idempotency keys for a day. */
+  forgetIdempotencyKeys(): void {
+    this.replies.clear();
+  }
+
   // ─── HTTP ───────────────────────────────────────────────────────────────────
 
   private async fetch(url: string, init: RequestInit): Promise<Response> {

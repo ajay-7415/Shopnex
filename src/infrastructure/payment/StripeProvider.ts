@@ -25,6 +25,7 @@ export interface ICheckoutSessionResult {
 
 export interface IRefundResult {
   refundId: string;
+  amount: number;
   status: string;
   totalRefunded?: number;
 }
@@ -139,6 +140,19 @@ export class StripeProvider {
     }
   }
 
+  /**
+   * Finds the refund that an earlier request with the same key created. Stripe forgets
+   * idempotency keys after a day and replays the old status until then, but the refund
+   * itself keeps its key and shows its current status.
+   */
+  async findRefund(paymentIntentId: string, idempotencyKey: string): Promise<IRefundResult | null> {
+    const refunds = this.getClient().refunds.list({ payment_intent: paymentIntentId, limit: 100 });
+    for await (const refund of refunds) {
+      if (refund.metadata?.idempotencyKey === idempotencyKey) return this.refundResult(refund);
+    }
+    return null;
+  }
+
   async createRefund(
     paymentIntentId: string,
     amount?: number,
@@ -146,22 +160,26 @@ export class StripeProvider {
   ): Promise<IRefundResult> {
     const refundData: Stripe.RefundCreateParams = {
       payment_intent: paymentIntentId,
+      ...(idempotencyKey ? { metadata: { idempotencyKey } } : {}),
     };
 
     if (amount && amount > 0) {
       refundData.amount = Math.round(amount * 100);
     }
 
-    const stripe = this.getClient();
-    const refund = await stripe.refunds.create(refundData, { idempotencyKey });
+    const refund = await this.getClient().refunds.create(refundData, { idempotencyKey });
+    logger.info(`Stripe refund created: ${refund.id} for payment intent ${paymentIntentId}`);
+    return this.refundResult(refund);
+  }
+
+  private async refundResult(refund: Stripe.Refund): Promise<IRefundResult> {
     const charge =
       typeof refund.charge === 'string'
-        ? await stripe.charges.retrieve(refund.charge)
+        ? await this.getClient().charges.retrieve(refund.charge)
         : refund.charge;
-    logger.info(`Stripe refund created: ${refund.id} for payment intent ${paymentIntentId}`);
-
     return {
       refundId: refund.id,
+      amount: refund.amount / 100,
       status: refund.status ?? 'unknown',
       totalRefunded: charge ? charge.amount_refunded / 100 : undefined,
     };

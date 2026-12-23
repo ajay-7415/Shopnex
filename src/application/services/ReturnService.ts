@@ -9,7 +9,6 @@ import { CreateReturnDto, ReturnListQueryDto } from '../dtos/return.dto';
 import { IReturnItem, IReturnRequest, ReturnStatus } from '../../domain/entities/ReturnRequest';
 import { ReturnPolicy } from '../../domain/services/ReturnPolicy';
 import { PaymentMethod } from '../../domain/enums/PaymentMethod';
-import { PaymentStatus } from '../../domain/enums/PaymentStatus';
 import { AuthorizationError, NotFoundError, ValidationError } from '../../shared/errors';
 import { PaymentService } from './PaymentService';
 import { NotificationService } from './NotificationService';
@@ -149,9 +148,7 @@ export class ReturnService {
     }
 
     const payment = await this.payments.findByOrderId(order.id);
-    if (!payment || payment.status !== PaymentStatus.PAID) {
-      throw new ValidationError('The order has no paid card payment left to refund');
-    }
+    if (!payment) throw new ValidationError('The order has no paid card payment to refund');
     const refunded = await this.paymentService.processRefund(
       payment.id,
       { amount: current.refundAmount, reason: `Return ${current.returnNumber}` },

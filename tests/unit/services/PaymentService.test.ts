@@ -371,6 +371,7 @@ describe('PaymentService (Unit Tests)', () => {
       mockPaymentRepo.findById.mockResolvedValue(paidPayment);
       mockStripeProvider.createRefund.mockResolvedValue({
         refundId: 're_test_123',
+        amount: 115,
         status: 'succeeded',
       });
       mockPaymentRepo.update.mockResolvedValue({

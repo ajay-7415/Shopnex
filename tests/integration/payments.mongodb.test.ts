@@ -2,12 +2,13 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import * as os from 'node:os';
 import mongoose from 'mongoose';
+import Stripe from 'stripe';
 import { NotificationService } from '../../src/application/services/NotificationService';
 import { PaymentService } from '../../src/application/services/PaymentService';
 import { ReturnService } from '../../src/application/services/ReturnService';
 import { env } from '../../src/config/env';
 import { IOrder } from '../../src/domain/entities/Order';
-import { ReturnReason } from '../../src/domain/entities/ReturnRequest';
+import { ReturnReason, ReturnStatus } from '../../src/domain/entities/ReturnRequest';
 import { OrderStatus } from '../../src/domain/enums/OrderStatus';
 import { PaymentStatus } from '../../src/domain/enums/PaymentStatus';
 import { MongoTransactionRunner } from '../../src/infrastructure/database/MongoTransactionRunner';
@@ -33,6 +34,7 @@ describeWithReplicaSet('Payments, refunds and returns in MongoDB', () => {
   const returns = new ReturnRepository();
   const transactions = new MongoTransactionRunner();
   let fates: NetworkFate[];
+  let refundIsSlow: boolean;
   let stripe: FakeStripe;
   let paymentService: PaymentService;
   let returnService: ReturnService;
@@ -50,9 +52,16 @@ describeWithReplicaSet('Payments, refunds and returns in MongoDB', () => {
     await Promise.all(Object.values(mongoose.connection.models).map((model) => model.init()));
   }, 30_000);
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Every FakeStripe numbers its objects from one, so nothing may be left of the last test.
+    const models = Object.values(mongoose.connection.models);
+    await Promise.all(models.map((model) => model.collection.deleteMany({})));
     fates = [];
-    stripe = new FakeStripe({ onRequest: async () => fates.shift() ?? 'ok' });
+    refundIsSlow = false;
+    stripe = new FakeStripe({
+      onRequest: async () => fates.shift() ?? 'ok',
+      refundIsSlow: () => refundIsSlow,
+    });
     const client = stripe.createClient();
     const notifications = new NotificationService(new MongoJobStore());
     paymentService = new PaymentService(
@@ -155,5 +164,69 @@ describeWithReplicaSet('Payments, refunds and returns in MongoDB', () => {
 
     expect(results.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
     await expect(returns.findByOrderId(orderId)).resolves.toHaveLength(1);
+  });
+
+  describe('when a refund is repeated with the same key', () => {
+    const refund = (orderId: string, amount?: number) =>
+      paymentService.processRefund(orderId, { amount }, 'refund-1');
+    /** The search for an earlier refund gets through, then the answer to the new one is lost. */
+    const loseTheAnswer = async (request: Promise<unknown>) => {
+      await expect(request).rejects.toBeInstanceOf(Stripe.errors.StripeConnectionError);
+    };
+
+    it('finishes a return although a webhook recorded its refund first', async () => {
+      const orderId = await createDeliveredOrder();
+      const { id } = await requestReturn(orderId, 2);
+      await returnService.approve(id);
+      await returnService.receive(id, false);
+
+      fates = ['ok', 'lost'];
+      await loseTheAnswer(returnService.refund(id));
+      await deliverAll();
+      // Only $13.20 is left on the payment now, less than the return is worth.
+      await expect(payments.findByOrderId(orderId)).resolves.toMatchObject({ refundAmount: 40 });
+
+      await expect(returnService.refund(id)).resolves.toMatchObject({
+        status: ReturnStatus.REFUNDED,
+        refundReference: stripe.refunds[0].id,
+      });
+      expect(stripe.refunds).toHaveLength(1);
+    });
+
+    it('pays once even after Stripe has forgotten the key', async () => {
+      const orderId = await createPaidOrder();
+      fates = ['ok', 'lost'];
+      await loseTheAnswer(refund(orderId, 10));
+      stripe.forgetIdempotencyKeys();
+
+      await expect(refund(orderId, 10)).resolves.toMatchObject({ refundAmount: 10 });
+      expect(stripe.refunds).toHaveLength(1);
+    });
+
+    it('answers again after the full amount was refunded', async () => {
+      const orderId = await createPaidOrder();
+      await refund(orderId);
+      await expect(refund(orderId)).resolves.toMatchObject({
+        status: PaymentStatus.REFUNDED,
+        refundAmount: 53.2,
+      });
+      expect(stripe.refunds).toHaveLength(1);
+    });
+
+    it('confirms a refund that Stripe was still processing', async () => {
+      const orderId = await createPaidOrder();
+      refundIsSlow = true;
+      await expect(refund(orderId, 10)).rejects.toMatchObject({ code: 'REFUND_NOT_CONFIRMED' });
+      stripe.refunds[0].status = 'succeeded';
+
+      await expect(refund(orderId, 10)).resolves.toMatchObject({ refundAmount: 10 });
+    });
+
+    it('refuses the key for a different amount', async () => {
+      const orderId = await createPaidOrder();
+      await refund(orderId, 10);
+      await expect(refund(orderId, 11)).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+      expect(stripe.refunds).toHaveLength(1);
+    });
   });
 });

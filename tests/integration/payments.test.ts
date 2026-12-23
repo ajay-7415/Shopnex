@@ -128,8 +128,10 @@ describe('Payment Endpoints (Integration Tests)', () => {
       constructWebhookEvent: jest.fn((payload: Buffer) => JSON.parse(payload.toString('utf8'))),
       createRefund: jest.fn().mockResolvedValue({
         refundId: 're_test_refund_123',
+        amount: 50,
         status: 'succeeded',
       }),
+      findRefund: jest.fn().mockResolvedValue(null),
     } as any;
 
     container.registerInstance('IPaymentRepository', mockPaymentRepo);
