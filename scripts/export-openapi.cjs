@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const { dump } = require('js-yaml');
 
-process.env.JWT_SECRET ??= 'shopnex-openapi-generation-only';
+process.env.JWT_SECRET ??= 'shopnex-openapi-generation-only-not-a-secret';
 require('../dist/container');
 const { createSwaggerSpec } = require('../dist/config/swagger');
 const { v1Routes } = require('../dist/presentation/routes/v1');
