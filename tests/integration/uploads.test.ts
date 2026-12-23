@@ -26,6 +26,9 @@ describe('Upload Endpoints (Integration Tests)', () => {
     { expiresIn: '15m' },
   );
 
+  const jpeg = Buffer.from('ffd8ffe000104a464946', 'hex');
+  const png = Buffer.from('89504e470d0a1a0a0000000d', 'hex');
+
   const mockUploadResult = {
     url: 'https://res.cloudinary.com/demo/image/upload/v1/products/sample.jpg',
     publicId: 'products/sample_123',
@@ -54,7 +57,7 @@ describe('Upload Endpoints (Integration Tests)', () => {
       const response = await request(app)
         .post('/api/v1/uploads/image')
         .set('Authorization', `Bearer ${customerToken}`)
-        .attach('image', Buffer.from('fake-image-data'), 'test-image.jpg');
+        .attach('image', jpeg, 'test-image.jpg');
 
       expect(response.status).toBe(201);
       expect(response.body.success).toBe(true);
@@ -65,9 +68,40 @@ describe('Upload Endpoints (Integration Tests)', () => {
     it('should reject unauthenticated upload (401)', async () => {
       const response = await request(app)
         .post('/api/v1/uploads/image')
-        .attach('image', Buffer.from('fake-image-data'), 'test-image.jpg');
+        .attach('image', jpeg, 'test-image.jpg');
 
       expect(response.status).toBe(401);
+    });
+
+    it.each(['<svg onload="alert(1)"></svg>', '', 'GIF'])(
+      'rejects content that is not an image, whatever its name says: %j',
+      async (content) => {
+        const response = await request(app)
+          .post('/api/v1/uploads/image')
+          .set('Authorization', `Bearer ${customerToken}`)
+          .attach('image', Buffer.from(content), 'photo.png');
+
+        expect(response.status).toBe(400);
+        expect(mockStorageProvider.upload).not.toHaveBeenCalled();
+      },
+    );
+
+    it('returns 413 for a file over the size limit', async () => {
+      const response = await request(app)
+        .post('/api/v1/uploads/image')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .attach('image', Buffer.concat([jpeg, Buffer.alloc(5 * 1024 * 1024)]), 'big.jpg');
+
+      expect(response.status).toBe(413);
+    });
+
+    it('returns 400 for a file in an unexpected field', async () => {
+      const response = await request(app)
+        .post('/api/v1/uploads/image')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .attach('avatar', jpeg, 'photo.jpg');
+
+      expect(response.status).toBe(400);
     });
 
     it('should reject non-image file formats (400)', async () => {
@@ -86,8 +120,8 @@ describe('Upload Endpoints (Integration Tests)', () => {
       const response = await request(app)
         .post('/api/v1/uploads/images')
         .set('Authorization', `Bearer ${customerToken}`)
-        .attach('images', Buffer.from('image-1'), 'image1.png')
-        .attach('images', Buffer.from('image-2'), 'image2.png');
+        .attach('images', png, 'image1.png')
+        .attach('images', png, 'image2.png');
 
       expect(response.status).toBe(201);
       expect(response.body.success).toBe(true);

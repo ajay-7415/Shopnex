@@ -4,7 +4,12 @@ import { UploadController } from '../../controllers/UploadController';
 import { authenticate } from '../../middleware/auth.middleware';
 import { authorize } from '../../middleware/rbac.middleware';
 import { UserRole } from '../../../domain/enums/UserRole';
-import { uploadSingle, uploadMultiple } from '../../middleware/upload.middleware';
+import { uploadRateLimiter } from '../../middleware/rateLimiter.middleware';
+import {
+  uploadSingle,
+  uploadMultiple,
+  verifyImageContent,
+} from '../../middleware/upload.middleware';
 import { asyncHandler } from '../../../shared/utils';
 
 const uploadRouter = Router();
@@ -14,14 +19,18 @@ const getController = () => container.resolve(UploadController);
 uploadRouter.post(
   '/image',
   authenticate,
+  uploadRateLimiter,
   uploadSingle,
+  verifyImageContent,
   asyncHandler((req, res) => getController().uploadSingle(req, res)),
 );
 
 uploadRouter.post(
   '/images',
   authenticate,
+  uploadRateLimiter,
   uploadMultiple,
+  verifyImageContent,
   asyncHandler((req, res) => getController().uploadMultiple(req, res)),
 );
 
