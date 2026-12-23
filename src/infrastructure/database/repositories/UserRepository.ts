@@ -41,7 +41,6 @@ export class UserRepository implements IUserRepository {
     const entity = this.toEntity(user);
     if (credential === 'password') entity.password = user.password;
     if (credential === 'passwordChangedAt') entity.passwordChangedAt = user.passwordChangedAt;
-    if (credential === 'refreshToken') entity.refreshToken = user.refreshToken;
     return entity;
   }
 
@@ -113,6 +112,14 @@ export class UserRepository implements IUserRepository {
   async delete(id: string): Promise<boolean> {
     const result = await UserModel.findByIdAndDelete(id);
     return !!result;
+  }
+
+  async consumeRefreshToken(id: string, token: string): Promise<boolean> {
+    const { modifiedCount } = await UserModel.updateOne(
+      { _id: id, refreshToken: token },
+      { $set: { refreshToken: null } },
+    );
+    return modifiedCount === 1;
   }
 
   async addAddress(

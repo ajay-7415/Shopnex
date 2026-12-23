@@ -54,6 +54,7 @@ describe('AuthService (Unit Tests)', () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      consumeRefreshToken: jest.fn(),
       addAddress: jest.fn(),
       updateAddress: jest.fn(),
       deleteAddress: jest.fn(),
@@ -236,16 +237,15 @@ describe('AuthService (Unit Tests)', () => {
       const validToken = jwt.sign({ id: 'user-123' }, process.env.JWT_SECRET || 'secret', {
         expiresIn: '7d',
       });
-      const userWithToken: IUser = { ...mockUser, refreshToken: validToken };
-
-      mockUserRepo.findById.mockResolvedValue(userWithToken);
+      mockUserRepo.findById.mockResolvedValue(mockUser);
+      mockUserRepo.consumeRefreshToken.mockResolvedValue(true);
 
       const tokens = await authService.refreshToken({ refreshToken: validToken });
 
       expect(tokens.accessToken).toBeDefined();
       expect(tokens.refreshToken).toBeDefined();
       // A pre-session token is accepted once and the device moves onto a session.
-      expect(mockUserRepo.update).toHaveBeenCalledWith('user-123', { refreshToken: null });
+      expect(mockUserRepo.consumeRefreshToken).toHaveBeenCalledWith('user-123', validToken);
       expect((jwt.decode(tokens.refreshToken) as jwt.JwtPayload).sid).toEqual(expect.any(String));
     });
 

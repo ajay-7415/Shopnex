@@ -141,7 +141,7 @@ export class AuthService {
   async refreshToken(dto: RefreshTokenDTO, context: SessionContext = {}): Promise<AuthTokens> {
     const claims = this.sessions.decodeRefresh(dto.refreshToken);
     const userId = claims?.id ?? this.legacyUserId(dto.refreshToken);
-    const user = await this.userRepository.findById(userId, 'refreshToken');
+    const user = await this.userRepository.findById(userId);
     if (!user) {
       throw new AuthenticationError('Invalid or expired refresh token');
     }
@@ -155,10 +155,9 @@ export class AuthService {
 
     // Tokens issued before device sessions existed: accept the one stored on
     // the user once, then move the device onto a session.
-    if (!user.refreshToken || user.refreshToken !== dto.refreshToken) {
+    if (!(await this.userRepository.consumeRefreshToken(user.id, dto.refreshToken))) {
       throw new AuthenticationError('Invalid or expired refresh token');
     }
-    await this.userRepository.update(user.id, { refreshToken: null });
     return this.sessions.start(user, context);
   }
 

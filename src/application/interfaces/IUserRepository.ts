@@ -40,7 +40,7 @@ export interface PaginatedUsersResult {
 }
 
 /** Fields left out of a user record unless they are asked for. */
-export type UserCredential = 'password' | 'refreshToken' | 'passwordChangedAt';
+export type UserCredential = 'password' | 'passwordChangedAt';
 
 export interface IUserRepository {
   findById(id: string, credential?: UserCredential): Promise<IUser | null>;
@@ -55,6 +55,8 @@ export interface IUserRepository {
   create(data: CreateUserData): Promise<IUser>;
   update(id: string, data: UpdateUserData): Promise<IUser | null>;
   delete(id: string): Promise<boolean>;
+  /** Clears the stored refresh token only if it is still this one. Returns whether it was. */
+  consumeRefreshToken(id: string, token: string): Promise<boolean>;
   addAddress(userId: string, address: Omit<IUserAddress, 'id'>): Promise<IUserAddress[] | null>;
   updateAddress(
     userId: string,

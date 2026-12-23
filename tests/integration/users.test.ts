@@ -70,6 +70,7 @@ describe('User Endpoints (Integration Tests)', () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      consumeRefreshToken: jest.fn(),
       addAddress: jest.fn(),
       updateAddress: jest.fn(),
       deleteAddress: jest.fn(),
