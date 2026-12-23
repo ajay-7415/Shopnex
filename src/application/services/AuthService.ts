@@ -2,6 +2,7 @@ import { injectable, inject } from 'tsyringe';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import { ILoginAttemptStore } from '../interfaces/ILoginAttemptStore';
 import { IUserRepository } from '../interfaces/IUserRepository';
 import {
   RegisterDTO,
@@ -35,7 +36,7 @@ const PLACEHOLDER_HASH = '$2b$12$MGRfe3MqFpWLXWVLELljnOticI8DrlouwD7nFNHBD.HCVuI
 
 const { MAX_ATTEMPTS, LOCK_MS } = CONSTANTS.LOGIN_LOCKOUT;
 
-/** Mentions the lockout every time, because saying it only for a locked account would give it away. */
+/** Mentions the pause every time, because saying it only during one would give the account away. */
 const LOGIN_FAILED = `Invalid email or password. Sign-in pauses for ${LOCK_MS / 60_000} minutes after ${MAX_ATTEMPTS} failed attempts.`;
 
 const sha256 = (value: string): string => crypto.createHash('sha256').update(value).digest('hex');
@@ -53,6 +54,7 @@ export class AuthService {
       SessionService,
       'start' | 'decodeRefresh' | 'rotate' | 'end' | 'endAll'
     >,
+    @inject('ILoginAttemptStore') private readonly loginAttempts: ILoginAttemptStore,
   ) {}
 
   /**
@@ -98,31 +100,28 @@ export class AuthService {
 
   /**
    * Login user with email & password.
-   * Enforces 5 failed attempts lockout.
+   * Pauses after too many failed attempts; see ILoginAttemptStore.
    */
   async login(dto: LoginDTO, context: SessionContext = {}): Promise<AuthResponse> {
-    const user = await this.userRepository.findByEmail(dto.email);
-    const isLocked = !!user?.lockUntil && new Date(user.lockUntil).getTime() > Date.now();
+    const [user, isAllowed] = await Promise.all([
+      this.userRepository.findByEmail(dto.email),
+      this.loginAttempts.reserve(dto.email, context.ip),
+    ]);
 
-    // An unknown email, a locked account and a wrong password take as long to check and get the
+    // An unknown email, too many attempts and a wrong password take as long to check and get the
     // same answer. Otherwise anyone could tell which emails are registered.
-    if (!user?.password || isLocked) {
+    if (!user?.password || !isAllowed) {
       await bcrypt.compare(dto.password, PLACEHOLDER_HASH);
       throw new AuthenticationError(LOGIN_FAILED);
     }
     if (!(await bcrypt.compare(dto.password, user.password))) {
-      await this.userRepository.incrementLoginAttempts(user.id);
       throw new AuthenticationError(LOGIN_FAILED);
     }
+    await this.loginAttempts.succeed(dto.email, context.ip);
 
     // Reveal the account state only to someone who knows the password.
     if (!user.isActive) {
       throw new AuthenticationError('Your account has been deactivated. Please contact support.');
-    }
-
-    // Reset login attempts on successful login
-    if (user.loginAttempts && user.loginAttempts > 0) {
-      await this.userRepository.resetLoginAttempts(user.id);
     }
 
     const tokens = await this.sessions.start(user, context);
@@ -227,9 +226,8 @@ export class AuthService {
       passwordResetToken: null,
       passwordResetExpires: null,
       refreshToken: null,
-      loginAttempts: 0,
-      lockUntil: null,
     });
+    await this.loginAttempts.clear(user.email);
     // A reset means the password may have leaked: sign every device out.
     await this.sessions.endAll(user.id, 'password_changed');
   }

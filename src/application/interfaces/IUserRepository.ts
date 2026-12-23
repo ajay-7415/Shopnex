@@ -24,8 +24,6 @@ export interface UpdateUserData {
   passwordResetExpires?: Date | null;
   emailVerificationToken?: string | null;
   emailVerificationExpires?: Date | null;
-  loginAttempts?: number;
-  lockUntil?: Date | null;
 }
 
 export interface UserQueryFilters {
@@ -65,6 +63,4 @@ export interface IUserRepository {
   ): Promise<IUserAddress[] | null>;
   deleteAddress(userId: string, addressId: string): Promise<IUserAddress[] | null>;
   setDefaultAddress(userId: string, addressId: string): Promise<IUserAddress[] | null>;
-  incrementLoginAttempts(id: string): Promise<void>;
-  resetLoginAttempts(id: string): Promise<void>;
 }

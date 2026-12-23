@@ -25,8 +25,6 @@ export interface IUser {
   refreshToken?: string | null;
   passwordResetToken?: string | null;
   passwordResetExpires?: Date | null;
-  loginAttempts?: number;
-  lockUntil?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

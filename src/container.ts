@@ -36,6 +36,7 @@ import { MongoJobStore } from './infrastructure/jobs/MongoJobStore';
 import { NotificationService } from './application/services/NotificationService';
 import { EmailJobHandlers } from './application/jobs/EmailJobHandlers';
 import { MongoSessionRepository } from './infrastructure/sessions/MongoSessionRepository';
+import { MongoLoginAttemptStore } from './infrastructure/loginAttempts/MongoLoginAttemptStore';
 import { SessionService } from './application/services/SessionService';
 import { EmailVerificationService } from './application/services/EmailVerificationService';
 import { ReturnRepository } from './infrastructure/database/repositories/ReturnRepository';
@@ -74,6 +75,7 @@ container.register(CloudinaryProvider, { useClass: CloudinaryProvider });
 // Shared so each request reuses the provider's connections instead of opening its own.
 container.registerSingleton(StripeProvider);
 container.register('ISessionRepository', { useClass: MongoSessionRepository });
+container.register('ILoginAttemptStore', { useClass: MongoLoginAttemptStore });
 container.register(SessionService, { useClass: SessionService });
 container.register(EmailVerificationService, { useClass: EmailVerificationService });
 container.register(AuthService, { useClass: AuthService });

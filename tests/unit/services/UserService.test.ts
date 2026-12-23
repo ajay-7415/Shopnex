@@ -48,8 +48,6 @@ describe('UserService (Unit Tests)', () => {
       updateAddress: jest.fn(),
       deleteAddress: jest.fn(),
       setDefaultAddress: jest.fn(),
-      incrementLoginAttempts: jest.fn(),
-      resetLoginAttempts: jest.fn(),
     };
 
     userService = new UserService(mockUserRepo, { endAll });

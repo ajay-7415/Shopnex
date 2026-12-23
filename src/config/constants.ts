@@ -29,9 +29,14 @@ export const CONSTANTS = {
   /** Most saved addresses per customer */
   MAX_ADDRESSES: 20,
 
-  /** Failed logins allowed before an account is locked, and for how long */
+  /**
+   * Failed logins allowed for one account before signing in pauses, and for how long: from one
+   * network, and from all networks together. The second is high enough that keeping a customer
+   * out takes at least ten networks.
+   */
   LOGIN_LOCKOUT: {
     MAX_ATTEMPTS: 5,
+    MAX_ATTEMPTS_ALL_NETWORKS: 50,
     LOCK_MS: 15 * 60 * 1000,
   },
 

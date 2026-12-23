@@ -11,6 +11,7 @@ import { UserModel } from '../../src/infrastructure/database/models/UserModel';
 import { UserRepository } from '../../src/infrastructure/database/repositories/UserRepository';
 import { AuthService } from '../../src/application/services/AuthService';
 import { SessionService } from '../../src/application/services/SessionService';
+import { InMemoryLoginAttemptStore } from '../../src/infrastructure/loginAttempts/InMemoryLoginAttemptStore';
 import { InMemorySessionRepository } from '../../src/infrastructure/sessions/InMemorySessionRepository';
 
 describe('Auth Endpoints (Integration Tests)', () => {
@@ -45,8 +46,6 @@ describe('Auth Endpoints (Integration Tests)', () => {
       updateAddress: jest.fn(),
       deleteAddress: jest.fn(),
       setDefaultAddress: jest.fn(),
-      incrementLoginAttempts: jest.fn(),
-      resetLoginAttempts: jest.fn(),
     };
 
     container.registerInstance('UserRepository', mockUserRepo);
@@ -78,6 +77,7 @@ describe('Auth Endpoints (Integration Tests)', () => {
       { passwordReset: async () => undefined },
       { issue: async () => undefined },
       new SessionService(new InMemorySessionRepository()),
+      new InMemoryLoginAttemptStore(),
     );
 
     const { tokens } = await auth.login({ email: mockUser.email, password });

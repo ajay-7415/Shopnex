@@ -75,8 +75,6 @@ describe('User Endpoints (Integration Tests)', () => {
       updateAddress: jest.fn(),
       deleteAddress: jest.fn(),
       setDefaultAddress: jest.fn(),
-      incrementLoginAttempts: jest.fn(),
-      resetLoginAttempts: jest.fn(),
     };
 
     container.registerInstance('IUserRepository', mockUserRepo);

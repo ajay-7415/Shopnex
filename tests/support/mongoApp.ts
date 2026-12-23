@@ -9,6 +9,7 @@ import { UserRole } from '../../src/domain/enums/UserRole';
 import { UserModel } from '../../src/infrastructure/database/models/UserModel';
 import { UserRepository } from '../../src/infrastructure/database/repositories/UserRepository';
 import { MongoJobStore } from '../../src/infrastructure/jobs/MongoJobStore';
+import { MongoLoginAttemptStore } from '../../src/infrastructure/loginAttempts/MongoLoginAttemptStore';
 import { StripeProvider } from '../../src/infrastructure/payment/StripeProvider';
 import { MongoSessionRepository } from '../../src/infrastructure/sessions/MongoSessionRepository';
 
@@ -41,6 +42,7 @@ export async function startMongoApp(): Promise<Application> {
   // Undo the in-memory stand-ins of tests/setup.ts.
   container.register('AccessUserRepository', { useClass: UserRepository });
   container.register('ISessionRepository', { useClass: MongoSessionRepository });
+  container.register('ILoginAttemptStore', { useClass: MongoLoginAttemptStore });
   container.register('IJobStore', { useClass: MongoJobStore });
   // Webhook signatures are still checked for real; that needs no network.
   const stripe = container.resolve(StripeProvider);

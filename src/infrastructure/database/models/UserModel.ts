@@ -25,12 +25,9 @@ export interface IUserDocument extends Document {
   passwordResetExpires?: Date | null;
   emailVerificationToken?: string | null;
   emailVerificationExpires?: Date | null;
-  loginAttempts: number;
-  lockUntil?: Date | null;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidatePassword: string): Promise<boolean>;
-  isLocked(): boolean;
 }
 
 const AddressSchema = new Schema(
@@ -119,14 +116,6 @@ const UserSchema = new Schema<IUserDocument>(
       type: Date,
       select: false,
     },
-    loginAttempts: {
-      type: Number,
-      default: 0,
-    },
-    lockUntil: {
-      type: Date,
-      default: null,
-    },
   },
   {
     timestamps: true,
@@ -143,6 +132,9 @@ const UserSchema = new Schema<IUserDocument>(
         delete ret.passwordResetExpires;
         delete ret.emailVerificationToken;
         delete ret.emailVerificationExpires;
+        // Accounts from before LoginAttempt still hold these.
+        delete ret.loginAttempts;
+        delete ret.lockUntil;
         return ret;
       },
     },
@@ -163,11 +155,6 @@ UserSchema.pre<IUserDocument>('save', async function () {
 UserSchema.methods.comparePassword = async function (candidatePassword: string): Promise<boolean> {
   if (!this.password) return false;
   return bcrypt.compare(candidatePassword, this.password);
-};
-
-// Check if account is currently locked out
-UserSchema.methods.isLocked = function (): boolean {
-  return !!(this.lockUntil && this.lockUntil.getTime() > Date.now());
 };
 
 export const UserModel = mongoose.model<IUserDocument>('User', UserSchema);

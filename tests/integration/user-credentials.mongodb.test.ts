@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import * as os from 'node:os';
 import mongoose from 'mongoose';
-import { UserModel } from '../../src/infrastructure/database/models/UserModel';
 import { MongoSessionRepository } from '../../src/infrastructure/sessions/MongoSessionRepository';
 import { UserRepository } from '../../src/infrastructure/database/repositories/UserRepository';
 
@@ -36,33 +35,6 @@ describeWithMongo('User credentials in MongoDB', () => {
       lastName: 'User',
     });
     userId = user.id;
-  });
-
-  const lockState = async () => {
-    const user = await UserModel.findById(userId);
-    return { attempts: user!.loginAttempts, lockUntil: user!.lockUntil };
-  };
-
-  it('counts parallel failed logins and locks the account', async () => {
-    await Promise.all(Array.from({ length: 5 }, () => users.incrementLoginAttempts(userId)));
-
-    const { attempts, lockUntil } = await lockState();
-    expect(attempts).toBe(5);
-    expect(lockUntil!.getTime()).toBeGreaterThan(Date.now());
-
-    await users.incrementLoginAttempts(userId);
-    expect((await lockState()).lockUntil).toEqual(lockUntil);
-  });
-
-  it('starts a new count once a lock has expired', async () => {
-    await UserModel.updateOne(
-      { _id: userId },
-      { loginAttempts: 5, lockUntil: new Date(Date.now() - 1000) },
-    );
-
-    await users.incrementLoginAttempts(userId);
-
-    expect(await lockState()).toEqual({ attempts: 1, lockUntil: null });
   });
 
   it('records password changes without exposing them on ordinary reads', async () => {

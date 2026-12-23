@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import { AuthService } from '../../../src/application/services/AuthService';
 import { SessionService } from '../../../src/application/services/SessionService';
 import { EmailVerificationService } from '../../../src/application/services/EmailVerificationService';
+import { InMemoryLoginAttemptStore } from '../../../src/infrastructure/loginAttempts/InMemoryLoginAttemptStore';
 import { InMemorySessionRepository } from '../../../src/infrastructure/sessions/InMemorySessionRepository';
 import { IUserRepository } from '../../../src/application/interfaces/IUserRepository';
 import { CONSTANTS } from '../../../src/config/constants';
@@ -28,6 +29,7 @@ describe('AuthService (Unit Tests)', () => {
   let verifyEmail: jest.Mock;
   let sessionRepo: InMemorySessionRepository;
   let sessions: SessionService;
+  let loginAttempts: InMemoryLoginAttemptStore;
   let emailVerification: EmailVerificationService;
   let mockUserRepo: jest.Mocked<IUserRepository>;
 
@@ -59,8 +61,6 @@ describe('AuthService (Unit Tests)', () => {
       updateAddress: jest.fn(),
       deleteAddress: jest.fn(),
       setDefaultAddress: jest.fn(),
-      incrementLoginAttempts: jest.fn(),
-      resetLoginAttempts: jest.fn(),
     };
 
     passwordReset = jest.fn().mockResolvedValue(undefined);
@@ -69,7 +69,14 @@ describe('AuthService (Unit Tests)', () => {
     sessionRepo = new InMemorySessionRepository();
     sessions = new SessionService(sessionRepo);
     emailVerification = new EmailVerificationService(mockUserRepo, { welcome, verifyEmail });
-    authService = new AuthService(mockUserRepo, { passwordReset }, emailVerification, sessions);
+    loginAttempts = new InMemoryLoginAttemptStore();
+    authService = new AuthService(
+      mockUserRepo,
+      { passwordReset },
+      emailVerification,
+      sessions,
+      loginAttempts,
+    );
   });
 
   describe('register', () => {
@@ -154,18 +161,26 @@ describe('AuthService (Unit Tests)', () => {
       ).rejects.toThrow(AuthenticationError);
     });
 
-    it('should increment login attempts and throw on wrong password', async () => {
-      const hashedPassword = await bcrypt.hash('CorrectPassword123!', 10);
-      mockUserRepo.findByEmail.mockResolvedValue({ ...mockUser, password: hashedPassword });
+    it('checks at most five guesses, even when many are sent at once', async () => {
+      const password = await bcrypt.hash('Password123!', 4);
+      mockUserRepo.findByEmail.mockResolvedValue({ ...mockUser, password });
+      const compare = jest.spyOn(bcrypt, 'compare');
 
-      await expect(
-        authService.login({
-          email: 'test@example.com',
-          password: 'WrongPassword!',
-        }),
-      ).rejects.toThrow(AuthenticationError);
+      const guesses = Array.from({ length: 20 }, () =>
+        authService.login({ email: mockUser.email, password: 'WrongPassword1' }),
+      );
 
-      expect(mockUserRepo.incrementLoginAttempts).toHaveBeenCalledWith('user-123');
+      for (const { status } of await Promise.allSettled(guesses)) expect(status).toBe('rejected');
+      expect(compare.mock.calls.filter(([, hash]) => hash === password)).toHaveLength(5);
+    });
+
+    it('does not count correct passwords', async () => {
+      const password = await bcrypt.hash('Password123!', 4);
+      mockUserRepo.findByEmail.mockResolvedValue({ ...mockUser, password });
+
+      for (let signIn = 0; signIn < 7; signIn++) {
+        await authService.login({ email: mockUser.email, password: 'Password123!' });
+      }
     });
 
     it('answers a locked account, a wrong password and an unknown email alike', async () => {
@@ -174,12 +189,10 @@ describe('AuthService (Unit Tests)', () => {
       const user = { ...mockUser, password: await bcrypt.hash('Password123!', 4) };
       const compare = jest.spyOn(bcrypt, 'compare');
 
-      // Even the right password must not get through or stand out while the account is locked.
-      const lockUntil = new Date(Date.now() + 10 * 60 * 1000);
-      mockUserRepo.findByEmail.mockResolvedValue({ ...user, lockUntil });
-      const locked = await failure('Password123!');
-      expect(mockUserRepo.incrementLoginAttempts).not.toHaveBeenCalled();
       mockUserRepo.findByEmail.mockResolvedValue(user);
+      // Even the right password must not get through or stand out during a pause.
+      const reserve = jest.spyOn(loginAttempts, 'reserve').mockResolvedValueOnce(false);
+      const locked = await failure('Password123!');
       const wrongPassword = await failure('WrongPassword1');
       mockUserRepo.findByEmail.mockResolvedValue(null);
       const unknownEmail = await failure('Password123!');
@@ -188,6 +201,7 @@ describe('AuthService (Unit Tests)', () => {
       expect(locked).toEqual(wrongPassword);
       expect(locked).toEqual(unknownEmail);
       expect(compare).toHaveBeenCalledTimes(3);
+      expect(reserve).toHaveBeenCalledTimes(3);
     });
 
     it('should reject login if account is deactivated', async () => {
@@ -487,10 +501,18 @@ describe('AuthService (Unit Tests)', () => {
         expect.objectContaining({
           password: 'NewPassword123!',
           refreshToken: null,
-          loginAttempts: 0,
-          lockUntil: null,
         }),
       );
+    });
+
+    it('ends a sign-in pause when the password is reset', async () => {
+      for (let attempt = 0; attempt < 6; attempt++)
+        await loginAttempts.reserve(mockUser.email, null);
+      mockUserRepo.findByResetToken.mockResolvedValue(mockUser);
+
+      await authService.resetPassword({ token: 'some-valid-token', password: 'NewPassword123!' });
+
+      await expect(loginAttempts.reserve(mockUser.email, null)).resolves.toBe(true);
     });
 
     it('should reject invalid or expired reset token', async () => {

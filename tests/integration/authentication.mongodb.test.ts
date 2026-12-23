@@ -9,6 +9,7 @@ import { IJobStore } from '../../src/application/interfaces/IJobQueue';
 import { env } from '../../src/config/env';
 import { container } from '../../src/container';
 import { UserRole } from '../../src/domain/enums/UserRole';
+import { UserModel } from '../../src/infrastructure/database/models/UserModel';
 import { JobModel } from '../../src/infrastructure/jobs/JobModel';
 import { SessionModel } from '../../src/infrastructure/sessions/MongoSessionRepository';
 import {
@@ -24,11 +25,18 @@ import {
 describeWithReplicaSet('Authentication in MongoDB', () => {
   let app: Application;
 
+  const { TRUST_PROXY } = env;
+
   beforeAll(async () => {
+    // Lets a test choose the client's address.
+    env.TRUST_PROXY = true;
     app = await startMongoApp();
   });
 
-  afterAll(stopMongoApp);
+  afterAll(async () => {
+    env.TRUST_PROXY = TRUST_PROXY;
+    await stopMongoApp();
+  });
 
   const me = (accessToken: string) =>
     request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${accessToken}`);
@@ -80,6 +88,38 @@ describeWithReplicaSet('Authentication in MongoDB', () => {
     await me(account.accessToken).expect(401);
     await post('/login', { email, password: account.password }).expect(401);
     await post('/login', { email, password }).expect(200);
+  });
+
+  it('pauses sign-in for the network that guesses, not for the customer', async () => {
+    const { id, email, password } = await createAccount();
+    // Accounts from before the counts moved out of the user still hold them.
+    await UserModel.collection.updateOne(
+      { email },
+      { $set: { loginAttempts: 5, lockUntil: new Date(Date.now() + 60_000) } },
+    );
+    const login = (ip: string, attempt: string, as = email) =>
+      request(app)
+        .post('/api/v1/auth/login')
+        .set('X-Forwarded-For', ip)
+        .send({ email: as, password: attempt });
+
+    const guesses = await Promise.all(
+      Array.from({ length: 8 }, () => login('198.51.100.1', 'WrongPassword1')),
+    );
+    const paused = await login('198.51.100.1', password).expect(401);
+    const unknown = await login('198.51.100.1', password, 'nobody@example.com').expect(401);
+    for (const { status, body } of [...guesses, unknown]) {
+      expect({ status, body }).toEqual({ status: 401, body: paused.body });
+    }
+
+    const { body } = await login('203.0.113.7', password).expect(200);
+    const profile = await request(app)
+      .get('/api/v1/users/me')
+      .set('Authorization', `Bearer ${body.data.tokens.accessToken}`)
+      .expect(200);
+    expect(profile.body.data).toMatchObject({ id, email });
+    expect(profile.body.data).not.toHaveProperty('loginAttempts');
+    expect(profile.body.data).not.toHaveProperty('lockUntil');
   });
 
   it('applies a new role, a deactivation and a deletion to tokens already handed out', async () => {
