@@ -1,11 +1,18 @@
 import { literalSearch } from '../../../shared/utils/literalSearch';
 import mongoose from 'mongoose';
 import { injectable } from 'tsyringe';
-import { IProductRepository } from '../../../application/interfaces/IProductRepository';
+import {
+  IProductRepository,
+  LowStockProduct,
+} from '../../../application/interfaces/IProductRepository';
 import { IProduct } from '../../../domain/entities/Product';
 import { ProductQueryDto } from '../../../application/dtos/product.dto';
 import { ProductStatus, STOREFRONT_PRODUCT_STATUSES } from '../../../domain/enums/ProductStatus';
 import { ProductModel, IProductDocument } from '../models/ProductModel';
+
+const LOW_STOCK_FILTER = {
+  $expr: { $lte: ['$stock', { $ifNull: ['$lowStockThreshold', 5] }] },
+};
 
 @injectable()
 export class ProductRepository implements IProductRepository {
@@ -115,7 +122,7 @@ export class ProductRepository implements IProductRepository {
     }
 
     if (query.lowStockOnly) {
-      filter.$expr = { $lte: ['$stock', { $ifNull: ['$lowStockThreshold', 5] }] };
+      Object.assign(filter, LOW_STOCK_FILTER);
     }
 
     if (query.minPrice !== undefined || query.maxPrice !== undefined) {
@@ -156,6 +163,14 @@ export class ProductRepository implements IProductRepository {
       products: docs.map((d) => this.toEntity(d)),
       total,
     };
+  }
+
+  async findLowStock(): Promise<LowStockProduct[]> {
+    const docs = await ProductModel.find({ isActive: true, ...LOW_STOCK_FILTER })
+      .select('name sku stock lowStockThreshold price isActive')
+      .sort({ _id: 1 })
+      .lean();
+    return docs.map(({ _id, ...product }) => ({ ...product, id: _id.toString() }));
   }
 
   async findFeatured(limit = 10): Promise<IProduct[]> {

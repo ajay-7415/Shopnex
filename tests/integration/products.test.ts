@@ -61,6 +61,7 @@ describe('Product Endpoints (Integration Tests)', () => {
       findBySlug: jest.fn(),
       findBySku: jest.fn(),
       findAll: jest.fn(),
+      findLowStock: jest.fn(),
       findFeatured: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),

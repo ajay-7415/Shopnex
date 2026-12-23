@@ -81,6 +81,28 @@ describeWithMongo('Catalog in MongoDB', () => {
     expect(JSON.stringify(winningPlan)).not.toMatch(/"(SORT|COLLSCAN)"/);
   });
 
+  it('finds every active product at or below its low stock threshold', async () => {
+    const low = await createProduct('LOW-1', { stock: 2, lowStockThreshold: 2 });
+    await createProduct('LOW-2', { stock: 3, lowStockThreshold: 2 });
+    await createProduct('LOW-3', { stock: 0, isActive: false });
+
+    const found = await products.findLowStock();
+
+    const skus = found.map(({ sku }) => sku);
+    expect(skus).toContain('LOW-1');
+    expect(skus).not.toContain('LOW-2');
+    expect(skus).not.toContain('LOW-3');
+    expect(found.find(({ sku }) => sku === 'LOW-1')).toEqual({
+      id: low.id,
+      name: 'LOW-1',
+      sku: 'LOW-1',
+      stock: 2,
+      lowStockThreshold: 2,
+      price: 10,
+      isActive: true,
+    });
+  });
+
   it('keeps the id of a deleted product in a wishlist, so it can be removed', async () => {
     const wishlists = new WishlistRepository();
     const service = new WishlistService(wishlists, products, {} as never);

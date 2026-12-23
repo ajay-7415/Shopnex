@@ -49,6 +49,9 @@ describe('InventoryService (Unit Tests)', () => {
           total: matching.length,
         };
       }),
+      findLowStock: jest.fn(async () =>
+        sampleProducts.filter((p) => p.isActive && p.stock <= p.lowStockThreshold),
+      ),
       findById: jest.fn((id: string) => {
         const found = sampleProducts.find((p) => p.id === id);
         return Promise.resolve(found || null);

@@ -1,6 +1,5 @@
 import { injectable, inject } from 'tsyringe';
-import { IProductRepository } from '../interfaces/IProductRepository';
-import { IProduct } from '../../domain/entities/Product';
+import { IProductRepository, LowStockProduct } from '../interfaces/IProductRepository';
 import {
   InventoryItemDto,
   InventoryQueryDto,
@@ -19,7 +18,7 @@ export class InventoryService {
     private readonly productRepository: IProductRepository,
   ) {}
 
-  private mapToInventoryItem(product: IProduct): InventoryItemDto {
+  private mapToInventoryItem(product: LowStockProduct): InventoryItemDto {
     const threshold = product.lowStockThreshold ?? 5;
     let stockStatus: 'in_stock' | 'low_stock' | 'out_of_stock' = 'in_stock';
 
@@ -61,20 +60,8 @@ export class InventoryService {
   }
 
   async getLowStockAlerts(): Promise<InventoryItemDto[]> {
-    const limit = 100;
-    const items: InventoryItemDto[] = [];
-    for (let page = 1; ; page++) {
-      const { products, total } = await this.productRepository.findAll({
-        page,
-        limit,
-        lowStockOnly: true,
-        isActive: true,
-        sortBy: '_id',
-        sortOrder: 'asc',
-      });
-      items.push(...products.map((product) => this.mapToInventoryItem(product)));
-      if (products.length < limit || page * limit >= total) return items;
-    }
+    const products = await this.productRepository.findLowStock();
+    return products.map((product) => this.mapToInventoryItem(product));
   }
 
   async updateStock(productId: string, dto: UpdateInventoryStockDto): Promise<InventoryItemDto> {

@@ -41,6 +41,7 @@ describe('Inventory Endpoints (Integration Tests)', () => {
       findBySlug: jest.fn(),
       findBySku: jest.fn(),
       findAll: jest.fn(),
+      findLowStock: jest.fn(),
       findFeatured: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -91,10 +92,7 @@ describe('Inventory Endpoints (Integration Tests)', () => {
   describe('GET /api/v1/inventory/low-stock', () => {
     it('should return low stock products when requested by admin', async () => {
       const lowStockProd = { ...sampleProduct, id: '507f1f77bcf86cd799439002', stock: 2 };
-      mockProductRepo.findAll.mockResolvedValue({
-        products: [lowStockProd],
-        total: 1,
-      });
+      mockProductRepo.findLowStock.mockResolvedValue([lowStockProd]);
 
       const res = await request(app)
         .get('/api/v1/inventory/low-stock')
