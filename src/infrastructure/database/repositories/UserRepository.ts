@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import {
   IUserRepository,
   CreateUserData,
+  RefreshTokenRotation,
   UpdateUserData,
   UserCredential,
   UserQueryFilters,
@@ -37,7 +38,9 @@ export class UserRepository implements IUserRepository {
     if (!mongoose.Types.ObjectId.isValid(id)) return null;
     const query = UserModel.findById(id);
     const fields =
-      credential === 'refreshToken' ? '+refreshToken +refreshTokenFamily' : `+${credential}`;
+      credential === 'refreshToken'
+        ? '+refreshToken +refreshTokenFamily +previousRefreshToken +refreshTokenRotatedAt'
+        : `+${credential}`;
     const user = await (credential ? query.select(fields) : query);
     if (!user) return null;
     const entity = this.toEntity(user);
@@ -46,6 +49,8 @@ export class UserRepository implements IUserRepository {
     if (credential === 'refreshToken') {
       entity.refreshToken = user.refreshToken;
       entity.refreshTokenFamily = user.refreshTokenFamily;
+      entity.previousRefreshToken = user.previousRefreshToken;
+      entity.refreshTokenRotatedAt = user.refreshTokenRotatedAt;
     }
     return entity;
   }
@@ -53,7 +58,7 @@ export class UserRepository implements IUserRepository {
   async rotateRefreshToken(
     id: string,
     current: string,
-    next: { refreshToken: string; refreshTokenFamily: string },
+    next: RefreshTokenRotation,
   ): Promise<boolean> {
     const result = await UserModel.updateOne(
       { _id: id, refreshToken: current, isActive: true },

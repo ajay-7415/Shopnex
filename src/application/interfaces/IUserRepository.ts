@@ -38,16 +38,19 @@ export interface PaginatedUsersResult {
 }
 
 /** Fields left out of a user record unless they are asked for. */
+export interface RefreshTokenRotation {
+  refreshToken: string;
+  refreshTokenFamily: string;
+  previousRefreshToken: string;
+  refreshTokenRotatedAt: Date;
+}
+
 export type UserCredential = 'password' | 'refreshToken' | 'passwordChangedAt';
 
 export interface IUserRepository {
   findById(id: string, credential?: UserCredential): Promise<IUser | null>;
   /** Replaces the stored refresh token only while it still equals `current`. */
-  rotateRefreshToken(
-    id: string,
-    current: string,
-    next: { refreshToken: string; refreshTokenFamily: string },
-  ): Promise<boolean>;
+  rotateRefreshToken(id: string, current: string, next: RefreshTokenRotation): Promise<boolean>;
   /** Ends the session only if it still belongs to `family`. */
   revokeRefreshTokenFamily(id: string, family: string): Promise<void>;
   findByEmail(email: string): Promise<IUser | null>;

@@ -25,6 +25,9 @@ export interface IUser {
   refreshToken?: string | null;
   /** Identifies the login that the current refresh token descends from. */
   refreshTokenFamily?: string | null;
+  /** Hash of the token that `refreshToken` replaced, and when. */
+  previousRefreshToken?: string | null;
+  refreshTokenRotatedAt?: Date | null;
   passwordResetToken?: string | null;
   passwordResetExpires?: Date | null;
   loginAttempts?: number;

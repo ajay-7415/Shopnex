@@ -76,7 +76,12 @@ describeWithMongo('User credentials in MongoDB', () => {
 
   it('rotates a refresh token once and revokes only the matching family', async () => {
     await users.update(userId, { refreshToken: 'first', refreshTokenFamily: 'family-1' });
-    const next = { refreshToken: 'second', refreshTokenFamily: 'family-1' };
+    const next = {
+      refreshToken: 'second',
+      refreshTokenFamily: 'family-1',
+      previousRefreshToken: 'first',
+      refreshTokenRotatedAt: new Date(),
+    };
 
     const rotations = await Promise.all([
       users.rotateRefreshToken(userId, 'first', next),
@@ -85,7 +90,8 @@ describeWithMongo('User credentials in MongoDB', () => {
     expect(rotations.sort()).toEqual([false, true]);
 
     await users.revokeRefreshTokenFamily(userId, 'family-2');
-    expect((await users.findById(userId, 'refreshToken'))!.refreshToken).toBe('second');
+    expect(await users.findById(userId, 'refreshToken')).toMatchObject(next);
+    expect(await users.findById(userId)).not.toHaveProperty('previousRefreshToken');
     await users.revokeRefreshTokenFamily(userId, 'family-1');
     expect((await users.findById(userId, 'refreshToken'))!.refreshToken).toBeNull();
   });

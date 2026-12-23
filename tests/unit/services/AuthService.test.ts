@@ -214,7 +214,7 @@ describe('AuthService (Unit Tests)', () => {
     });
 
     describe('with a token issued at login', () => {
-      const session: Pick<IUser, 'refreshToken' | 'refreshTokenFamily'> = {};
+      const session: Partial<IUser> = {};
 
       beforeEach(async () => {
         const password = await bcrypt.hash('Password123!', 4);
@@ -245,12 +245,15 @@ describe('AuthService (Unit Tests)', () => {
       });
 
       it('revokes the session when a rotated token is presented again', async () => {
+        jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
         const stolen = await login();
         const renewed = await authService.refreshToken(stolen);
+        jest.setSystemTime(Date.now() + 11_000);
 
         await expect(authService.refreshToken(stolen)).rejects.toThrow(AuthenticationError);
         await expect(authService.refreshToken(renewed)).rejects.toThrow(AuthenticationError);
         expect(session.refreshToken).toBeNull();
+        jest.useRealTimers();
       });
 
       it('lets only one of two concurrent refreshes succeed', async () => {
@@ -259,7 +262,30 @@ describe('AuthService (Unit Tests)', () => {
           authService.refreshToken(tokens),
           authService.refreshToken(tokens),
         ]);
-        expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+        const renewed = results.flatMap((result) =>
+          result.status === 'fulfilled' ? [result.value] : [],
+        );
+        expect(renewed).toHaveLength(1);
+
+        // The slower request came from the same user, so the session goes on.
+        await expect(authService.refreshToken(renewed[0])).resolves.toHaveProperty('accessToken');
+      });
+
+      it('keeps the session when a second tab refreshes just after the first', async () => {
+        const tokens = await login();
+        const renewed = await authService.refreshToken(tokens);
+
+        await expect(authService.refreshToken(tokens)).rejects.toThrow(AuthenticationError);
+        await expect(authService.refreshToken(renewed)).resolves.toHaveProperty('accessToken');
+      });
+
+      it('allows no grace for a token replaced more than once', async () => {
+        const first = await login();
+        const second = await authService.refreshToken(first);
+        const third = await authService.refreshToken(second);
+
+        await expect(authService.refreshToken(first)).rejects.toThrow(AuthenticationError);
+        await expect(authService.refreshToken(third)).rejects.toThrow(AuthenticationError);
       });
 
       it('keeps the newer login when a token from an older login is presented', async () => {

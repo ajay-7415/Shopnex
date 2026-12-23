@@ -26,6 +26,8 @@ import { IUser } from '../../domain/entities/User';
 import { UserRole } from '../../domain/enums/UserRole';
 import { logger } from '../../shared/logger/Logger';
 
+/** How long after a rotation the replaced token counts as a late request, not as a stolen token. */
+const REFRESH_RACE_MS = 10_000;
 const INVALID_REFRESH_TOKEN = 'Invalid or expired refresh token';
 
 /**
@@ -176,7 +178,9 @@ export class AuthService {
   /**
    * Exchanges a refresh token for a new pair. Each refresh token works once:
    * presenting one that was already rotated means it was copied, so the whole
-   * session is revoked for both holders.
+   * session is revoked for both holders. The exception is a token that was replaced
+   * moments ago, as when two browser tabs refresh together. That request is
+   * refused too, but the session goes on.
    */
   async refreshToken(dto: RefreshTokenDTO): Promise<AuthTokens> {
     const { id, family } = this.verifyRefreshToken(dto.refreshToken);
@@ -187,7 +191,8 @@ export class AuthService {
 
     // Sessions created before tokens were hashed still hold the token itself.
     const stored = user.refreshToken;
-    const isCurrent = stored === sha256(dto.refreshToken) || stored === dto.refreshToken;
+    const presented = sha256(dto.refreshToken);
+    const isCurrent = stored === presented || stored === dto.refreshToken;
     const nextFamily = family ?? crypto.randomUUID();
     const tokens = this.generateTokens(user, nextFamily);
     const rotated =
@@ -195,10 +200,16 @@ export class AuthService {
       (await this.userRepository.rotateRefreshToken(user.id, stored, {
         refreshToken: sha256(tokens.refreshToken),
         refreshTokenFamily: nextFamily,
+        previousRefreshToken: presented,
+        refreshTokenRotatedAt: new Date(),
       }));
 
     if (!rotated) {
-      if (family) {
+      const isJustReplaced =
+        user.previousRefreshToken === presented &&
+        Date.now() - (user.refreshTokenRotatedAt?.getTime() ?? 0) < REFRESH_RACE_MS;
+      // `isCurrent` here means another request rotated the token after this one read it.
+      if (family && !isCurrent && !isJustReplaced) {
         logger.warn({ userId: user.id }, 'Superseded refresh token presented');
         await this.userRepository.revokeRefreshTokenFamily(user.id, family);
       }

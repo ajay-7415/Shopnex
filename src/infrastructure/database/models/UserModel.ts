@@ -22,6 +22,8 @@ export interface IUserDocument extends Document {
   }>;
   refreshToken?: string | null;
   refreshTokenFamily?: string | null;
+  previousRefreshToken?: string | null;
+  refreshTokenRotatedAt?: Date | null;
   passwordResetToken?: string | null;
   passwordResetExpires?: Date | null;
   loginAttempts: number;
@@ -103,6 +105,14 @@ const UserSchema = new Schema<IUserDocument>(
       type: String,
       select: false,
     },
+    previousRefreshToken: {
+      type: String,
+      select: false,
+    },
+    refreshTokenRotatedAt: {
+      type: Date,
+      select: false,
+    },
     passwordResetToken: {
       type: String,
       select: false,
@@ -133,6 +143,8 @@ const UserSchema = new Schema<IUserDocument>(
         delete ret.passwordChangedAt;
         delete ret.refreshToken;
         delete ret.refreshTokenFamily;
+        delete ret.previousRefreshToken;
+        delete ret.refreshTokenRotatedAt;
         delete ret.passwordResetToken;
         delete ret.passwordResetExpires;
         return ret;
