@@ -12,6 +12,12 @@ interface MemoryCacheEntry {
 const MAX_MEMORY_ENTRIES = 1000;
 const MAX_RECONNECT_DELAY_MS = 30_000;
 const SCAN_BATCH = 500;
+/**
+ * A cache slower than this costs more than the query it saves. Without a limit, a Redis
+ * that accepts commands but never answers would hold every request that reads the cache.
+ */
+const COMMAND_TIMEOUT_MS = 250;
+const CONNECT_TIMEOUT_MS = 5_000;
 
 @injectable()
 export class RedisCacheService implements ICacheService {
@@ -36,6 +42,8 @@ export class RedisCacheService implements ICacheService {
           enableOfflineQueue: false,
           maxRetriesPerRequest: 1,
           // Commands never wait for this: they use the memory store until Redis is ready.
+          connectTimeout: CONNECT_TIMEOUT_MS,
+          commandTimeout: COMMAND_TIMEOUT_MS,
           retryStrategy: (attempt) => Math.min(attempt * 500, MAX_RECONNECT_DELAY_MS),
         });
 
