@@ -10,6 +10,26 @@ import { ProductQueryDto } from '../../../application/dtos/product.dto';
 import { ProductStatus, STOREFRONT_PRODUCT_STATUSES } from '../../../domain/enums/ProductStatus';
 import { ProductModel, IProductDocument } from '../models/ProductModel';
 
+/** Fields that an update stores exactly as given. */
+const PLAIN_FIELDS = [
+  'name',
+  'slug',
+  'sku',
+  'description',
+  'shortDescription',
+  'price',
+  'compareAtPrice',
+  'costPrice',
+  'stock',
+  'lowStockThreshold',
+  'status',
+  'tags',
+  'images',
+  'attributes',
+  'isFeatured',
+  'isActive',
+] as const;
+
 const LOW_STOCK_FILTER = {
   $expr: { $lte: ['$stock', { $ifNull: ['$lowStockThreshold', 5] }] },
 };
@@ -191,29 +211,15 @@ export class ProductRepository implements IProductRepository {
     }
 
     const updateDoc: Record<string, any> = {};
-    if (data.name !== undefined) updateDoc.name = data.name;
-    if (data.slug !== undefined) updateDoc.slug = data.slug;
-    if (data.sku !== undefined) updateDoc.sku = data.sku;
-    if (data.description !== undefined) updateDoc.description = data.description;
-    if (data.shortDescription !== undefined) updateDoc.shortDescription = data.shortDescription;
-    if (data.price !== undefined) updateDoc.price = data.price;
-    if (data.compareAtPrice !== undefined) updateDoc.compareAtPrice = data.compareAtPrice;
-    if (data.costPrice !== undefined) updateDoc.costPrice = data.costPrice;
-    if (data.stock !== undefined) updateDoc.stock = data.stock;
-    if (data.lowStockThreshold !== undefined) updateDoc.lowStockThreshold = data.lowStockThreshold;
-    if (data.status !== undefined) updateDoc.status = data.status;
-    if (data.tags !== undefined) updateDoc.tags = data.tags;
-    if (data.images !== undefined) updateDoc.images = data.images;
+    for (const field of PLAIN_FIELDS) {
+      if (data[field] !== undefined) updateDoc[field] = data[field];
+    }
     if (data.variants !== undefined) {
       // Carts and orders refer to variants by id, so an update must not replace the ids.
       updateDoc.variants = data.variants.map(({ id: variantId, ...variant }) =>
         variantId ? { ...variant, _id: variantId } : variant,
       );
     }
-    if (data.attributes !== undefined) updateDoc.attributes = data.attributes;
-    if (data.isFeatured !== undefined) updateDoc.isFeatured = data.isFeatured;
-    if (data.isActive !== undefined) updateDoc.isActive = data.isActive;
-
     if (data.categoryId !== undefined) {
       updateDoc.categoryId =
         data.categoryId && mongoose.Types.ObjectId.isValid(data.categoryId)
