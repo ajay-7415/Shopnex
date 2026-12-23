@@ -44,6 +44,18 @@ export class ProductController {
     );
   };
 
+  /** Lists every product, drafts and archived ones included. */
+  listProductsAdmin = async (req: Request, res: Response): Promise<void> => {
+    const { query } = productQuerySchema.parse({ query: req.query });
+    const { products, meta } = await this.productService.listProducts(query);
+    sendPaginatedSuccess(res, products, meta, 'All products retrieved successfully');
+  };
+
+  getProductAdmin = async (req: Request, res: Response): Promise<void> => {
+    const product = await this.productService.getProductById(req.params.id as string);
+    sendSuccess(res, product, 'Product retrieved successfully');
+  };
+
   exportProducts = async (req: Request, res: Response): Promise<void> => {
     const { query } = productQuerySchema.parse({ query: req.query });
     const { products, meta } = await this.productService.listProducts({

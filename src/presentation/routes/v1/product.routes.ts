@@ -39,6 +39,22 @@ productRouter.get(
 );
 
 productRouter.get(
+  '/admin/all',
+  authenticate,
+  authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  validate(productQuerySchema),
+  asyncHandler((req, res) => getController().listProductsAdmin(req, res)),
+);
+
+productRouter.get(
+  '/admin/:id',
+  authenticate,
+  authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  validate(productIdParamSchema),
+  asyncHandler((req, res) => getController().getProductAdmin(req, res)),
+);
+
+productRouter.get(
   '/:id',
   validate(productIdParamSchema),
   asyncHandler((req, res) => getController().getProductById(req, res)),

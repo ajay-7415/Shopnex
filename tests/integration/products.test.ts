@@ -183,6 +183,41 @@ describe('Product Endpoints (Integration Tests)', () => {
   });
 
   describe('Admin Endpoints', () => {
+    const draft = { ...mockProduct, status: ProductStatus.DRAFT, costPrice: 40 };
+
+    it('GET /api/v1/products/admin/all lists drafts with their cost to admins', async () => {
+      mockProductRepo.findAll.mockResolvedValue({ products: [draft], total: 1 });
+
+      const res = await request(app)
+        .get('/api/v1/products/admin/all?status=DRAFT')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect(res.body.data[0]).toMatchObject({ status: 'DRAFT', costPrice: 40 });
+      const query = mockProductRepo.findAll.mock.calls[0][0];
+      expect(query.status).toBe('DRAFT');
+      expect(query.storefrontOnly).toBeUndefined();
+    });
+
+    it('GET /api/v1/products/admin/:id shows a draft that the storefront hides', async () => {
+      mockProductRepo.findById.mockResolvedValue(draft);
+
+      await request(app).get(`/api/v1/products/${draft.id}`).expect(404);
+      const res = await request(app)
+        .get(`/api/v1/products/admin/${draft.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(res.body.data.costPrice).toBe(40);
+    });
+
+    it.each(['all', 'some-id'])('keeps customers out of /products/admin/%s', async (path) => {
+      await request(app).get(`/api/v1/products/admin/${path}`).expect(401);
+      await request(app)
+        .get(`/api/v1/products/admin/${path}`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .expect(403);
+    });
+
     it('POST /api/v1/products should return 401 if unauthenticated', async () => {
       const res = await request(app).post('/api/v1/products').send({ name: 'Mouse', price: 50 });
       expect(res.status).toBe(401);
