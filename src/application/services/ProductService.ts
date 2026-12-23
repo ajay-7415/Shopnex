@@ -3,6 +3,7 @@ import { IProductRepository } from '../interfaces/IProductRepository';
 import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { ICategoryRepository } from '../interfaces/ICategoryRepository';
 import { IProduct, IProductVariant } from '../../domain/entities/Product';
+import { assertCanSetTotalStock, totalStock } from '../../domain/services/variantStock';
 import { ProductStatus, STOREFRONT_PRODUCT_STATUSES } from '../../domain/enums/ProductStatus';
 import {
   CreateProductDto,
@@ -67,13 +68,8 @@ export class ProductService {
       image: v.image,
     }));
 
-    let totalStock = dto.stock ?? 0;
-    if (variants.length > 0 && dto.stock === undefined) {
-      totalStock = variants.reduce((acc, curr) => acc + curr.stock, 0);
-    }
-
-    const status =
-      dto.status || (totalStock > 0 ? ProductStatus.PUBLISHED : ProductStatus.OUT_OF_STOCK);
+    const stock = totalStock(variants, dto.stock ?? 0);
+    const status = dto.status || (stock > 0 ? ProductStatus.PUBLISHED : ProductStatus.OUT_OF_STOCK);
 
     return this.productRepository.create({
       name: dto.name,
@@ -84,7 +80,7 @@ export class ProductService {
       price: dto.price,
       compareAtPrice: dto.compareAtPrice,
       costPrice: dto.costPrice,
-      stock: totalStock,
+      stock,
       lowStockThreshold: dto.lowStockThreshold ?? 5,
       status,
       categoryId: dto.categoryId || null,
@@ -161,7 +157,6 @@ export class ProductService {
     if (dto.price !== undefined) updates.price = dto.price;
     if (dto.compareAtPrice !== undefined) updates.compareAtPrice = dto.compareAtPrice;
     if (dto.costPrice !== undefined) updates.costPrice = dto.costPrice;
-    if (dto.stock !== undefined) updates.stock = dto.stock;
     if (dto.lowStockThreshold !== undefined) updates.lowStockThreshold = dto.lowStockThreshold;
     if (dto.status !== undefined) updates.status = dto.status;
     if (dto.tags !== undefined) updates.tags = dto.tags;
@@ -209,9 +204,10 @@ export class ProductService {
           image: v.image ?? current?.image,
         };
       });
-      if (updates.variants.length > 0 && dto.stock === undefined) {
-        updates.stock = updates.variants.reduce((total, { stock }) => total + stock, 0);
-      }
+    }
+
+    if (dto.stock !== undefined || dto.variants !== undefined) {
+      updates.stock = totalStock(updates.variants ?? product.variants, dto.stock ?? product.stock);
     }
 
     // Keep the sellable status in step with stock, as stock updates do.
@@ -239,7 +235,8 @@ export class ProductService {
   }
 
   async updateStock(id: string, dto: UpdateStockDto): Promise<IProduct> {
-    await this.getProductById(id);
+    const product = await this.getProductById(id);
+    if (!dto.variantId) assertCanSetTotalStock(product, dto.stock);
     const updated = await this.productRepository.updateStock(id, dto.stock, dto.variantId);
     if (!updated) {
       throw new NotFoundError('Product');

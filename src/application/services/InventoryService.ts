@@ -7,7 +7,8 @@ import {
   BulkInventoryUpdateDto,
   BulkInventoryUpdateResultDto,
 } from '../dtos/inventory.dto';
-import { NotFoundError } from '../../shared/errors';
+import { assertCanSetTotalStock } from '../../domain/services/variantStock';
+import { NotFoundError, ValidationError } from '../../shared/errors';
 import { logger } from '../../shared/logger/Logger';
 import { parsePagination, buildPaginationMeta } from '../../shared/utils/pagination';
 
@@ -66,6 +67,10 @@ export class InventoryService {
 
   async updateStock(productId: string, dto: UpdateInventoryStockDto): Promise<InventoryItemDto> {
     const { stock, lowStockThreshold } = dto;
+    const product = await this.productRepository.findById(productId);
+    if (!product) throw new NotFoundError('Product');
+    assertCanSetTotalStock(product, stock);
+
     const updated = await this.productRepository.updateStock(
       productId,
       stock,
@@ -90,12 +95,13 @@ export class InventoryService {
         await this.updateStock(productId, item);
         updatedCount++;
       } catch (error) {
-        if (!(error instanceof NotFoundError)) {
+        const isExpected = error instanceof NotFoundError || error instanceof ValidationError;
+        if (!isExpected) {
           logger.error({ err: error, identifier }, 'Inventory update failed');
         }
         errors.push({
           identifier,
-          message: error instanceof NotFoundError ? error.message : 'Update failed',
+          message: isExpected ? error.message : 'Update failed',
         });
       }
     }

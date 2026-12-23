@@ -236,7 +236,14 @@ export class ProductRepository implements IProductRepository {
     update.push(
       {
         $set: {
-          stock: variantObjectId ? { $sum: '$variants.stock' } : newStock,
+          // With variants, the total is always their sum, whichever stock was set.
+          stock: {
+            $cond: [
+              { $gt: [{ $size: { $ifNull: ['$variants', []] } }, 0] },
+              { $sum: '$variants.stock' },
+              newStock,
+            ],
+          },
           ...(lowStockThreshold !== undefined && { lowStockThreshold }),
         },
       },

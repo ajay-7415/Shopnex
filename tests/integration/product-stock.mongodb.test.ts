@@ -59,6 +59,23 @@ describeWithMongo('Product stock in MongoDB', () => {
     });
   });
 
+  it('keeps the total of a product with variants equal to their stock', async () => {
+    const product = await repository.create({
+      name: 'Total',
+      slug: 'total-test-product',
+      sku: 'TOTAL-TEST',
+      price: 10,
+      stock: 4,
+      status: ProductStatus.PUBLISHED,
+      variants: [{ name: 'Blue', sku: 'TOTAL-BLUE', price: 10, stock: 4 }],
+    });
+
+    await expect(repository.updateStock(product.id, 0)).resolves.toMatchObject({
+      stock: 4,
+      status: ProductStatus.PUBLISHED,
+    });
+  });
+
   it('keeps variant ids when a product is updated, so carts still match', async () => {
     const product = await repository.create({
       name: 'Variant ids',

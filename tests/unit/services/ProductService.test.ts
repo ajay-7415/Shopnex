@@ -237,7 +237,7 @@ describe('ProductService (Unit Tests)', () => {
       [ProductStatus.OUT_OF_STOCK, 4, ProductStatus.PUBLISHED],
       [ProductStatus.DRAFT, 4, undefined],
     ])('moves a %s product with stock set to %i to %s', async (status, stock, expected) => {
-      mockProductRepo.findById.mockResolvedValue({ ...mockProduct, status });
+      mockProductRepo.findById.mockResolvedValue({ ...mockProduct, variants: [], status });
       mockProductRepo.update.mockResolvedValue(mockProduct);
 
       await productService.updateProduct('prod-123', { stock });
@@ -245,8 +245,34 @@ describe('ProductService (Unit Tests)', () => {
       expect(mockProductRepo.update.mock.calls[0][1].status).toBe(expected);
     });
 
-    it('should update product stock', async () => {
+    it.each([
+      [0, 5, ProductStatus.PUBLISHED],
+      [9, 0, ProductStatus.OUT_OF_STOCK],
+    ])('ignores a stock of %i when the variants hold %i', async (stock, variantStock, status) => {
+      const variants = [{ id: 'var-1', sku: 'V1', name: 'V1', price: 10, stock: variantStock }];
+      mockProductRepo.findById.mockResolvedValue({ ...mockProduct, variants });
+      mockProductRepo.update.mockResolvedValue(mockProduct);
+      const expected = expect.objectContaining({ stock: variantStock, status });
+
+      await productService.updateProduct('prod-123', { stock });
+      expect(mockProductRepo.update).toHaveBeenLastCalledWith('prod-123', expected);
+      await productService.updateProduct('prod-123', { stock, variants });
+      expect(mockProductRepo.update).toHaveBeenLastCalledWith('prod-123', expected);
+      await productService.createProduct({ name: 'New', price: 10, stock, variants });
+      expect(mockProductRepo.create).toHaveBeenCalledWith(expected);
+    });
+
+    it('asks which variant to restock', async () => {
       mockProductRepo.findById.mockResolvedValue(mockProduct);
+
+      await expect(productService.updateStock('prod-123', { stock: 75 })).rejects.toThrow(
+        'has variants',
+      );
+      expect(mockProductRepo.updateStock).not.toHaveBeenCalled();
+    });
+
+    it('should update product stock', async () => {
+      mockProductRepo.findById.mockResolvedValue({ ...mockProduct, variants: [] });
       mockProductRepo.updateStock.mockResolvedValue({
         ...mockProduct,
         stock: 75,

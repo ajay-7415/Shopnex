@@ -124,6 +124,27 @@ describe('InventoryService (Unit Tests)', () => {
       expect(updated.stockStatus).toBe('in_stock');
     });
 
+    it('refuses a total that disagrees with the variants', async () => {
+      const variant = { id: 'v', sku: 'V', name: 'V', price: 1, stock: 4 };
+      const product = { ...sampleProducts[0], stock: 4, variants: [variant] };
+      mockProductRepository.findById.mockResolvedValue(product);
+      mockProductRepository.updateStock.mockResolvedValue(product);
+
+      const message = expect.stringContaining('has variants');
+      const { updatedCount, errors } = await inventoryService.bulkUpdateStock({
+        items: [{ productId: 'prod-1', stock: 50 }],
+      });
+      expect({ updatedCount, errors }).toEqual({
+        updatedCount: 0,
+        errors: [{ identifier: 'prod-1', message }],
+      });
+      expect(mockProductRepository.updateStock).not.toHaveBeenCalled();
+
+      // The unchanged total is accepted, so the threshold can still be edited.
+      await inventoryService.updateStock('prod-1', { stock: 4, lowStockThreshold: 2 });
+      expect(mockProductRepository.updateStock).toHaveBeenCalledWith('prod-1', 4, undefined, 2);
+    });
+
     it('should throw NotFoundError if product does not exist', async () => {
       await expect(inventoryService.updateStock('non-existent-id', { stock: 10 })).rejects.toThrow(
         NotFoundError,
