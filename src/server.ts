@@ -22,6 +22,10 @@ async function bootstrap(): Promise<void> {
   try {
     await connectDatabase();
     const server = createApp().listen(env.PORT, env.HOST);
+    // Outlive the 60 second idle timeout common to load balancers. Otherwise the server
+    // can close a connection just as the balancer reuses it, which clients see as a 502.
+    server.keepAliveTimeout = 65_000;
+    server.headersTimeout = 66_000;
     await once(server, 'listening');
 
     logger.info(
@@ -50,6 +54,9 @@ async function bootstrap(): Promise<void> {
         process.exit(1);
       }, 10_000);
 
+      // Connections that finish their last request during shutdown become idle, not closed.
+      const closeIdle = setInterval(() => server.closeIdleConnections(), 250);
+
       try {
         await new Promise<void>((resolve, reject) => {
           server.close((error) => {
@@ -61,6 +68,7 @@ async function bootstrap(): Promise<void> {
         logger.error({ err: error }, 'Failed to close HTTP server');
         process.exitCode = 1;
       } finally {
+        clearInterval(closeIdle);
         try {
           await stopOrderExpiry();
           await closeDependencies();
