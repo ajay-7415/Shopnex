@@ -35,4 +35,8 @@ COPY --chown=node:node --from=builder /app/dist ./dist
 
 EXPOSE 3000
 
+# Liveness only: a database outage must not mark every container unhealthy.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -qO /dev/null "http://127.0.0.1:${PORT}/health" || exit 1
+
 CMD ["node", "dist/server.js"]
