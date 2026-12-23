@@ -147,7 +147,7 @@ The API server will listen on `http://localhost:3000`. Interactive OpenAPI 3.0 d
 
 ## 🧪 Test
 
-Most tests run locally with mocks and need no cloud credentials. The MongoDB stock integration suite runs when `SHOPNEX_TEST_MONGODB_URI` points to a live test database.
+Most tests run locally with mocks and need no cloud credentials. The MongoDB integration suites run when `SHOPNEX_TEST_MONGODB_URI` points to a live test server. Each creates and drops its own database. The cart and order suite also needs transactions, so it runs only when the URI names a replica set (`?replicaSet=rs0`).
 
 ```bash
 # Run the full automated test suite
@@ -184,7 +184,7 @@ npm run audit:deps
 
 ## 🐳 Docker & One-Command Local Setup
 
-Install Docker with Compose v2, copy `.env.example` to `.env`, and set `JWT_SECRET` to a unique random value of at least 16 characters. Start the local stack with:
+Install Docker with Compose v2, copy `.env.example` to `.env`, and set `JWT_SECRET` to a unique random value of at least 32 characters. Start the local stack with:
 
 ```bash
 docker compose up --build
@@ -245,7 +245,7 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `REDIS_HOST`              | Hostname of the Redis caching instance                              | `localhost`                         |   Yes    |
 | `REDIS_PORT`              | Port of the Redis caching instance                                  | `6379`                              |   Yes    |
 | `REDIS_PASSWORD`          | Password for Redis authentication (optional)                        | `""`                                |    No    |
-| `JWT_SECRET`              | Secret key used for signing HS256 authentication tokens             | `secret-key-32chars`                |   Yes    |
+| `JWT_SECRET`              | Key that signs tokens; at least 32 characters in production/staging | `secret-key-32chars`                |   Yes    |
 | `JWT_ACCESS_EXPIRY`       | Lifetime of short-lived access JWT tokens                           | `15m`                               |   Yes    |
 | `JWT_REFRESH_EXPIRY`      | Lifetime of long-lived refresh JWT tokens                           | `7d`                                |   Yes    |
 | `FRONTEND_URL`            | Base URL of the frontend client application for email links         | `https://shopnex.store`             |    No    |

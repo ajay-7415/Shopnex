@@ -14,13 +14,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cash-on-delivery checkout, customer order tracking, and printable receipts for paid orders.
 - Admin CSV export for product catalog pages and a Postman checkout walkthrough.
 - Compose CI checks for repeatable demo seeding and concurrent orders competing for the same stock.
+- `UNPAID_ORDER_TTL_MINUTES` cancels Stripe orders left unpaid for that long and returns their stock. Off by default.
 
 ### Fixed
 
 - Order creation, inventory updates, coupon redemption, and cart clearing use a MongoDB transaction.
 - Stripe webhooks verify signatures and process each event once. Checkout reuses open Stripe sessions, and refunds reconcile against Stripe's cumulative total.
 - Public registration assigns the customer role. Profile updates only accept editable fields. Password resets use email, and access and refresh tokens have distinct purposes.
+- Coupons enforce their per-customer limit, and cancelled orders give their redemption back.
+- Product updates keep variant ids and omitted variant fields, and update the stock status.
+- Items added to a cart at the same time are all kept.
+- Refunded orders can be cancelled to return their stock, and orders with a zero total complete.
+- Reviews are marked as verified purchases only when the customer paid for the product.
+- Stripe webhooks are exempt from the per-IP rate limit.
+- The cache reconnects to Redis after an outage and reports itself as degraded meanwhile.
 - Demo seeding preserves existing records. Source archives exclude internal audit reports.
+
+### Changed
+
+- `JWT_SECRET` must have at least 32 characters when `NODE_ENV` is `production` or `staging`.
+- Orders only move forward in status. `REFUNDED` is set by a refund, not by a status update.
+- Reusing a rotated refresh token ends the session, and changing a password invalidates existing access tokens.
+- Admins cannot change or delete super admin accounts or grant that role.
+- `sortBy` accepts a fixed list of fields, list pages hold at most 100 entries, and JSON bodies are limited to 1 MB.
+- Rejected origins return 403, oversized uploads 413, and uploads must contain real image data.
+
+### Security
+
+- Refresh tokens are stored as hashes. Login lockout counts parallel attempts, and login and password reset no longer reveal which emails are registered.
+- Credentials are redacted from logs, and unexpected errors hide their details outside development and test.
 
 ## [1.1.0] - 2026-09-01
 
