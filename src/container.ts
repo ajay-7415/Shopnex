@@ -1,7 +1,7 @@
 import { MongoTransactionRunner } from './infrastructure/database/MongoTransactionRunner';
 import 'reflect-metadata';
 import { MongoWebhookReceiptStore } from './infrastructure/database/MongoWebhookReceiptStore';
-import { container } from 'tsyringe';
+import { container, Lifecycle } from 'tsyringe';
 import { UserRepository } from './infrastructure/database/repositories/UserRepository';
 import { CategoryRepository } from './infrastructure/database/repositories/CategoryRepository';
 import { ProductRepository } from './infrastructure/database/repositories/ProductRepository';
@@ -56,7 +56,8 @@ container.register('AnalyticsRepository', { useClass: AnalyticsRepository });
 // ─── Register Providers & Services ──────────────────────────────────────────
 container.register('IStorageProvider', { useClass: CloudinaryProvider });
 container.register(CloudinaryProvider, { useClass: CloudinaryProvider });
-container.register(StripeProvider, { useClass: StripeProvider });
+// Shared so each request reuses the provider's connections instead of opening its own.
+container.registerSingleton(StripeProvider);
 container.register(AuthService, { useClass: AuthService });
 container.register(UserService, { useClass: UserService });
 container.register(CategoryService, { useClass: CategoryService });
@@ -70,8 +71,11 @@ container.register(PaymentService, { useClass: PaymentService });
 container.register(ReviewService, { useClass: ReviewService });
 container.register(WishlistService, { useClass: WishlistService });
 container.register(UploadService, { useClass: UploadService });
-container.register('IEmailService', { useClass: NodemailerService });
-container.register(NodemailerService, { useClass: NodemailerService });
+container.register(
+  'IEmailService',
+  { useClass: NodemailerService },
+  { lifecycle: Lifecycle.Singleton },
+);
 container.register(AnalyticsService, { useClass: AnalyticsService });
 container.registerSingleton(RedisCacheService);
 container.register('ICacheService', { useToken: RedisCacheService });

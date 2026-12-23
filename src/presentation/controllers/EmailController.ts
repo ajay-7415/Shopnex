@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { inject, injectable } from 'tsyringe';
 import { IEmailService } from '../../application/interfaces/IEmailService';
+import { ExternalServiceError } from '../../shared/errors';
 import { sendSuccess } from '../../shared/utils/apiResponse';
 
 @injectable()
@@ -15,7 +16,9 @@ export class EmailController {
       (req.user as any)?.email || (req.body && req.body.email) || 'admin@shopnex.store';
     const userName = (req.user as any)?.firstName || 'Admin';
 
-    await this.emailService.sendWelcomeEmail(userEmail, userName);
+    if (!(await this.emailService.sendWelcomeEmail(userEmail, userName))) {
+      throw new ExternalServiceError('Email', 'Test notification email could not be sent');
+    }
 
     sendSuccess(
       res,

@@ -56,6 +56,17 @@ describe('Email Endpoints (Integration Tests)', () => {
       expect(mockEmailService.sendWelcomeEmail).toHaveBeenCalled();
     });
 
+    it('reports a failed delivery instead of claiming success (502)', async () => {
+      mockEmailService.sendWelcomeEmail.mockResolvedValueOnce(false);
+
+      const response = await request(app)
+        .post('/api/v1/emails/test')
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(response.status).toBe(502);
+      expect(response.body.success).toBe(false);
+    });
+
     it('should forbid customer from dispatching test email (403)', async () => {
       const response = await request(app)
         .post('/api/v1/emails/test')

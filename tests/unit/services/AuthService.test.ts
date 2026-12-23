@@ -304,6 +304,14 @@ describe('AuthService (Unit Tests)', () => {
       expect(mockUserRepo.update).toHaveBeenCalled();
     });
 
+    it('answers without waiting for the email to be delivered', async () => {
+      mockUserRepo.findByEmail.mockResolvedValue(mockUser);
+      sendPasswordReset.mockReturnValue(new Promise(() => {}));
+
+      const result = await authService.forgotPassword({ email: mockUser.email });
+      expect(result.message).toContain('password reset link has been sent');
+    });
+
     it('should return generic message if email does not exist', async () => {
       mockUserRepo.findByEmail.mockResolvedValue(null);
 

@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import { NodemailerService } from '../../../src/infrastructure/email/NodemailerService';
+import { container } from '../../../src/container';
+import { logger } from '../../../src/shared/logger/Logger';
 import { OrderEmailData } from '../../../src/application/interfaces/IEmailService';
 
 describe('NodemailerService (Unit Tests)', () => {
@@ -33,6 +35,22 @@ describe('NodemailerService (Unit Tests)', () => {
 
   beforeEach(() => {
     emailService = new NodemailerService();
+  });
+
+  it('is shared across requests so SMTP is not set up for every login', () => {
+    expect(container.resolve('IEmailService')).toBe(container.resolve('IEmailService'));
+  });
+
+  it('keeps recipient addresses out of the logs', async () => {
+    const info = jest.spyOn(logger, 'info');
+
+    await emailService.sendWelcomeEmail('alice@example.com', 'Alice');
+
+    expect(info).toHaveBeenCalledWith(
+      expect.objectContaining({ messageId: expect.any(String) }),
+      'Email sent',
+    );
+    expect(JSON.stringify(info.mock.calls)).not.toContain('alice@example.com');
   });
 
   describe('sendEmail', () => {

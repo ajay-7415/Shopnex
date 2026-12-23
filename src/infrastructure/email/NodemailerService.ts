@@ -14,24 +14,27 @@ import {
 } from './emailTemplates';
 import { logger } from '../../shared/logger/Logger';
 
+/** Fail well before nodemailer's defaults of up to ten minutes. */
+const SMTP_TIMEOUT_MS = 10_000;
+
 @injectable()
 export class NodemailerService implements IEmailService {
   private transporter: Transporter;
   private readonly fromAddress: string;
 
   constructor() {
-    this.fromAddress = process.env.EMAIL_FROM || 'Shopnex Store <noreply@shopnex.store>';
-
-    const host = process.env.SMTP_HOST;
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
+    this.fromAddress = env.EMAIL_FROM;
+    const { SMTP_HOST: host, SMTP_USER: user, SMTP_PASS: pass } = env;
 
     if (host && user && pass) {
       this.transporter = nodemailer.createTransport({
         host,
-        port: parseInt(process.env.SMTP_PORT || '587', 10),
+        port: env.SMTP_PORT,
         secure: env.SMTP_SECURE,
         auth: { user, pass },
+        connectionTimeout: SMTP_TIMEOUT_MS,
+        greetingTimeout: SMTP_TIMEOUT_MS,
+        socketTimeout: SMTP_TIMEOUT_MS,
       });
       logger.info('NodemailerService initialized with SMTP transport');
     } else {
@@ -39,7 +42,11 @@ export class NodemailerService implements IEmailService {
       this.transporter = nodemailer.createTransport({
         jsonTransport: true,
       });
-      logger.info('NodemailerService initialized in offline mock mode');
+      if (env.NODE_ENV === 'production') {
+        logger.error('SMTP credentials are missing: password reset emails will not be delivered');
+      } else {
+        logger.info('NodemailerService initialized in offline mock mode');
+      }
     }
   }
 
@@ -53,10 +60,10 @@ export class NodemailerService implements IEmailService {
         text: options.text || options.subject,
       });
 
-      logger.info(`Email sent successfully to ${options.to} [Subject: "${options.subject}"]`);
+      logger.info({ subject: options.subject, messageId: info.messageId }, 'Email sent');
       return Boolean(info);
-    } catch (err: any) {
-      logger.error(`Failed to send email to ${options.to}: ${err.message}`);
+    } catch (err) {
+      logger.error({ err, subject: options.subject }, 'Failed to send email');
       return false;
     }
   }

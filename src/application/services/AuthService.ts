@@ -251,7 +251,10 @@ export class AuthService {
       passwordResetExpires: expires,
     });
 
-    await this.emailService.sendPasswordReset(user.email, resetToken);
+    // Not awaited: waiting on SMTP would show, by timing, which emails are registered.
+    void this.emailService.sendPasswordReset(user.email, resetToken).catch((err: unknown) => {
+      logger.error({ err, userId: user.id }, 'Password reset email failed');
+    });
     return { message: 'If that email is registered, a password reset link has been sent.' };
   }
 
