@@ -1,7 +1,8 @@
 /**
  * Every background job the API knows about, with its payload shape.
  * Payloads carry ids rather than copies of data, so the handler always works
- * from the current record when it runs.
+ * from the current record when it runs. Never put a secret in one: the handler
+ * creates link tokens itself, so they exist only in the email.
  */
 export const JOB_TYPES = {
   WELCOME_EMAIL: 'email.welcome',
@@ -18,8 +19,8 @@ export interface JobPayloads {
   [JOB_TYPES.WELCOME_EMAIL]: { userId: string };
   [JOB_TYPES.ORDER_CONFIRMATION_EMAIL]: { orderId: string };
   [JOB_TYPES.ORDER_STATUS_EMAIL]: { orderId: string; status: string };
-  [JOB_TYPES.PASSWORD_RESET_EMAIL]: { email: string; resetToken: string };
-  [JOB_TYPES.EMAIL_VERIFICATION_EMAIL]: { userId: string; verificationToken: string };
+  [JOB_TYPES.PASSWORD_RESET_EMAIL]: { email: string };
+  [JOB_TYPES.EMAIL_VERIFICATION_EMAIL]: { userId: string };
   [JOB_TYPES.RETURN_STATUS_EMAIL]: { returnId: string; status: string };
 }
 

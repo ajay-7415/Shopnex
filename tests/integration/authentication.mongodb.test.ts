@@ -1,7 +1,14 @@
 import type { Application } from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
+import { EmailJobHandlers } from '../../src/application/jobs/EmailJobHandlers';
+import { JobWorker } from '../../src/application/jobs/JobWorker';
+import { JOB_TYPES } from '../../src/application/jobs/jobTypes';
+import { IEmailService } from '../../src/application/interfaces/IEmailService';
+import { IJobStore } from '../../src/application/interfaces/IJobQueue';
 import { env } from '../../src/config/env';
+import { container } from '../../src/container';
+import { JobModel } from '../../src/infrastructure/jobs/JobModel';
 import { SessionModel } from '../../src/infrastructure/sessions/MongoSessionRepository';
 import {
   Account,
@@ -40,6 +47,38 @@ describeWithReplicaSet('Authentication in MongoDB', () => {
 
     expect(responses.map(({ status }) => status).sort()).toEqual([200, 401, 401, 401, 401]);
     expect(await SessionModel.countDocuments({ userId: id })).toBe(1);
+  });
+
+  it('resets a password once, by a link whose token is stored nowhere', async () => {
+    const account = await createAccount();
+    const sent = { sendPasswordReset: jest.fn().mockResolvedValue(true) };
+    container.registerInstance('IEmailService', sent as unknown as IEmailService);
+    const post = (path: string, body: object) =>
+      request(app).post(`/api/v1/auth${path}`).send(body);
+
+    const known = await post('/forgot-password', { email: account.email }).expect(200);
+    const unknown = await post('/forgot-password', { email: 'nobody@example.com' }).expect(200);
+    expect(unknown.body).toEqual(known.body);
+
+    const queued = await JobModel.find({ type: JOB_TYPES.PASSWORD_RESET_EMAIL }).lean();
+    expect(queued.map(({ payload }) => payload)).toEqual([
+      { email: account.email },
+      { email: 'nobody@example.com' },
+    ]);
+    const worker = new JobWorker(container.resolve<IJobStore>('IJobStore'));
+    await container.resolve(EmailJobHandlers).registerOn(worker).drain();
+
+    expect(sent.sendPasswordReset).toHaveBeenCalledTimes(1);
+    const [email, token] = sent.sendPasswordReset.mock.calls[0];
+    expect(email).toBe(account.email);
+    expect((await storedUser(account.id)).passwordResetToken).not.toBe(token);
+
+    const password = 'NewPassword456!';
+    await post('/reset-password', { token, password }).expect(200);
+    await post('/reset-password', { token, password }).expect(400);
+    await me(account.accessToken).expect(401);
+    await post('/login', { email, password: account.password }).expect(401);
+    await post('/login', { email, password }).expect(200);
   });
 
   describe('signing a device out', () => {

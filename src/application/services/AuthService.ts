@@ -188,14 +188,21 @@ export class AuthService {
   }
 
   /**
-   * Request password reset token.
+   * Queues a password reset email. The account is only looked up when the email is sent,
+   * so neither the answer nor its timing shows whether the address is registered.
    */
   async forgotPassword(dto: ForgotPasswordDTO): Promise<{ message: string }> {
-    const user = await this.userRepository.findByEmail(dto.email);
-    if (!user) {
-      // Return generic success to avoid email enumeration
-      return { message: 'If that email is registered, a password reset link has been sent.' };
-    }
+    await this.notifications.passwordReset(dto.email);
+    return { message: 'If that email is registered, a password reset link has been sent.' };
+  }
+
+  /**
+   * Creates the token for a reset link and stores only its hash. Any earlier link stops working.
+   * Called while the email is being sent, so the plain token is never stored in the job queue.
+   */
+  async createPasswordResetToken(email: string): Promise<string | null> {
+    const user = await this.userRepository.findByEmail(email);
+    if (!user) return null;
 
     const resetToken = crypto.randomBytes(32).toString('hex');
     const hashedToken = sha256(resetToken);
@@ -206,8 +213,7 @@ export class AuthService {
       passwordResetExpires: expires,
     });
 
-    await this.notifications.passwordReset(user.email, resetToken);
-    return { message: 'If that email is registered, a password reset link has been sent.' };
+    return resetToken;
   }
 
   /**

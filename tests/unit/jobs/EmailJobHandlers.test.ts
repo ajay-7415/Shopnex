@@ -39,6 +39,8 @@ describe('EmailJobHandlers', () => {
   let users: { findById: jest.Mock };
   let orders: { findById: jest.Mock };
   let returns: { findById: jest.Mock };
+  let auth: { createPasswordResetToken: jest.Mock };
+  let emailVerification: { createLinkToken: jest.Mock };
   let handlers: EmailJobHandlers;
 
   beforeEach(() => {
@@ -54,7 +56,16 @@ describe('EmailJobHandlers', () => {
     users = { findById: jest.fn().mockResolvedValue(user) };
     orders = { findById: jest.fn().mockResolvedValue(order) };
     returns = { findById: jest.fn() };
-    handlers = new EmailJobHandlers(email as never, users, orders, returns);
+    auth = { createPasswordResetToken: jest.fn().mockResolvedValue('reset-token') };
+    emailVerification = { createLinkToken: jest.fn().mockResolvedValue('link-token') };
+    handlers = new EmailJobHandlers(
+      email as never,
+      users,
+      orders,
+      returns,
+      auth,
+      emailVerification,
+    );
   });
 
   it('sends the welcome email with the full name', async () => {
@@ -87,19 +98,31 @@ describe('EmailJobHandlers', () => {
     );
   });
 
-  it('sends the password reset link', async () => {
-    await handlers.passwordReset({ email: 'a@b.c', resetToken: 't' });
-    expect(email.sendPasswordReset).toHaveBeenCalledWith('a@b.c', 't');
+  it('creates the password reset link while sending it', async () => {
+    await handlers.passwordReset({ email: 'a@b.c' });
+    expect(auth.createPasswordResetToken).toHaveBeenCalledWith('a@b.c');
+    expect(email.sendPasswordReset).toHaveBeenCalledWith('a@b.c', 'reset-token');
+  });
+
+  it('finishes quietly when a reset is asked for an unknown address', async () => {
+    auth.createPasswordResetToken.mockResolvedValue(null);
+    await handlers.passwordReset({ email: 'nobody@b.c' });
+    expect(email.sendPasswordReset).not.toHaveBeenCalled();
   });
 
   it('sends the verification link to an unverified customer', async () => {
-    await handlers.emailVerification({ userId: 'u1', verificationToken: 'tok' });
-    expect(email.sendEmailVerification).toHaveBeenCalledWith('asha@example.com', 'Asha Rao', 'tok');
+    await handlers.emailVerification({ userId: 'u1' });
+    expect(emailVerification.createLinkToken).toHaveBeenCalledWith('u1');
+    expect(email.sendEmailVerification).toHaveBeenCalledWith(
+      'asha@example.com',
+      'Asha Rao',
+      'link-token',
+    );
   });
 
   it('skips the verification email once the customer is verified', async () => {
     users.findById.mockResolvedValue({ ...(user as object), isEmailVerified: true });
-    await handlers.emailVerification({ userId: 'u1', verificationToken: 'tok' });
+    await handlers.emailVerification({ userId: 'u1' });
     expect(email.sendEmailVerification).not.toHaveBeenCalled();
   });
 
@@ -163,7 +186,7 @@ describe('EmailJobHandlers', () => {
     await notifications.welcome('u1');
     await notifications.orderPlaced('o1');
     await notifications.orderStatusChanged('o1', 'SHIPPED');
-    await notifications.passwordReset('a@b.c', 'tok');
+    await notifications.passwordReset('a@b.c');
     // Duplicate confirmations for the same order collapse into one job.
     await notifications.orderPlaced('o1');
 

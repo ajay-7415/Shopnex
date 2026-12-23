@@ -89,24 +89,15 @@ describe('AuthService (Unit Tests)', () => {
       expect(result.tokens.accessToken).toBeDefined();
       expect(result.tokens.refreshToken).toBeDefined();
       expect(mockUserRepo.create).toHaveBeenCalled();
-      expect(mockUserRepo.update).toHaveBeenCalled();
-      expect(verifyEmail).toHaveBeenCalledWith(mockUser.id, expect.any(String));
+      expect(verifyEmail).toHaveBeenCalledWith(mockUser.id);
+      expect(welcome).not.toHaveBeenCalled();
     });
 
-    it('stores only a hash of the verification token and emails the plain token', async () => {
-      mockUserRepo.findByEmail.mockResolvedValue(null);
-      mockUserRepo.create.mockResolvedValue(mockUser);
+    it('stores only a hash of the verification token', async () => {
       mockUserRepo.update.mockResolvedValue(mockUser);
 
-      await authService.register({
-        email: 'test@example.com',
-        password: 'Password123!',
-        firstName: 'John',
-        lastName: 'Doe',
-      });
+      const plainToken = await emailVerification.createLinkToken(mockUser.id);
 
-      const [userId, plainToken] = verifyEmail.mock.calls[0];
-      expect(userId).toBe(mockUser.id);
       expect(plainToken).toMatch(/^[a-f0-9]{64}$/);
 
       const stored = mockUserRepo.update.mock.calls
@@ -118,7 +109,6 @@ describe('AuthService (Unit Tests)', () => {
       expect(stored.emailVerificationExpires!.getTime()).toBeGreaterThan(
         Date.now() + 23 * 60 * 60 * 1000,
       );
-      expect(welcome).not.toHaveBeenCalled();
     });
 
     it('should throw ConflictError if email already exists', async () => {
@@ -447,20 +437,32 @@ describe('AuthService (Unit Tests)', () => {
   });
 
   describe('forgotPassword & resetPassword', () => {
-    it('should generate reset token for existing email', async () => {
-      mockUserRepo.findByEmail.mockResolvedValue(mockUser);
-
+    it('queues a reset without looking the account up, so timing reveals nothing', async () => {
       const result = await authService.forgotPassword({ email: 'test@example.com' });
-      expect(result).not.toHaveProperty('resetToken');
-      expect(passwordReset).toHaveBeenCalledWith(mockUser.email, expect.any(String));
-      expect(mockUserRepo.update).toHaveBeenCalled();
+
+      expect(result).toEqual({
+        message: 'If that email is registered, a password reset link has been sent.',
+      });
+      expect(passwordReset).toHaveBeenCalledWith('test@example.com');
+      expect(mockUserRepo.findByEmail).not.toHaveBeenCalled();
     });
 
-    it('should return generic message if email does not exist', async () => {
-      mockUserRepo.findByEmail.mockResolvedValue(null);
+    it('stores only a hash of the reset token', async () => {
+      mockUserRepo.findByEmail.mockResolvedValue(mockUser);
 
-      const result = await authService.forgotPassword({ email: 'nonexistent@example.com' });
-      expect(result.message).toContain('password reset link has been sent');
+      const token = await authService.createPasswordResetToken(mockUser.email);
+
+      expect(token).toMatch(/^[a-f0-9]{64}$/);
+      expect(mockUserRepo.update).toHaveBeenCalledWith(mockUser.id, {
+        passwordResetToken: sha256(token!),
+        passwordResetExpires: expect.any(Date),
+      });
+    });
+
+    it('creates no reset token for an unknown address', async () => {
+      mockUserRepo.findByEmail.mockResolvedValue(null);
+      await expect(authService.createPasswordResetToken('nobody@example.com')).resolves.toBeNull();
+      expect(mockUserRepo.update).not.toHaveBeenCalled();
     });
 
     it('should reset password with valid token', async () => {
@@ -572,10 +574,7 @@ describe('AuthService (Unit Tests)', () => {
     it('issues a new link for an unverified account', async () => {
       mockUserRepo.findById.mockResolvedValue({ ...mockUser, isEmailVerified: false });
       await emailVerification.resend(mockUser.id);
-      expect(verifyEmail).toHaveBeenCalledWith(
-        mockUser.id,
-        expect.stringMatching(/^[a-f0-9]{64}$/),
-      );
+      expect(verifyEmail).toHaveBeenCalledWith(mockUser.id);
     });
 
     it('refuses when the address is already verified', async () => {

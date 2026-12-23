@@ -38,12 +38,8 @@ export class NotificationService {
     );
   }
 
-  async verifyEmail(userId: string, verificationToken: string): Promise<void> {
-    await this.queue.enqueue(
-      JOB_TYPES.EMAIL_VERIFICATION_EMAIL,
-      { userId, verificationToken },
-      { maxAttempts: 3 },
-    );
+  async verifyEmail(userId: string): Promise<void> {
+    await this.queue.enqueue(JOB_TYPES.EMAIL_VERIFICATION_EMAIL, { userId }, { maxAttempts: 3 });
   }
 
   async returnStatusChanged(returnId: string, status: string): Promise<void> {
@@ -54,12 +50,8 @@ export class NotificationService {
     );
   }
 
-  async passwordReset(email: string, resetToken: string): Promise<void> {
+  async passwordReset(email: string): Promise<void> {
     // Reset links expire, so give up sooner than for other mail.
-    await this.queue.enqueue(
-      JOB_TYPES.PASSWORD_RESET_EMAIL,
-      { email, resetToken },
-      { maxAttempts: 3 },
-    );
+    await this.queue.enqueue(JOB_TYPES.PASSWORD_RESET_EMAIL, { email }, { maxAttempts: 3 });
   }
 }
