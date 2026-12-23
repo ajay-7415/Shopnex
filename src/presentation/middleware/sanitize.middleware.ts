@@ -1,17 +1,24 @@
 import { Request, Response, NextFunction } from 'express';
+import { ValidationError } from '../../shared/errors';
+
+/** Far more than any real request needs, and too few to exhaust the call stack. */
+const MAX_NESTING = 32;
 
 /**
  * Recursively strips MongoDB query injection operators ($ and .) from objects.
  * Compatible with Express 5 without throwing on query getter properties.
  */
-function sanitizeObject(obj: unknown): void {
+function sanitizeObject(obj: unknown, depth = 0): void {
   if (!obj || typeof obj !== 'object') {
     return;
+  }
+  if (depth > MAX_NESTING) {
+    throw new ValidationError('Request body is nested too deeply');
   }
 
   if (Array.isArray(obj)) {
     for (const item of obj) {
-      sanitizeObject(item);
+      sanitizeObject(item, depth + 1);
     }
     return;
   }
@@ -20,8 +27,8 @@ function sanitizeObject(obj: unknown): void {
   for (const key of Object.keys(record)) {
     if (key.startsWith('$') || key.includes('.')) {
       delete record[key];
-    } else if (typeof record[key] === 'object' && record[key] !== null) {
-      sanitizeObject(record[key]);
+    } else {
+      sanitizeObject(record[key], depth + 1);
     }
   }
 }
