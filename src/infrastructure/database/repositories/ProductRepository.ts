@@ -4,10 +4,10 @@ import {
   IProductRepository,
   LowStockProduct,
 } from '../../../application/interfaces/IProductRepository';
-import { IProduct } from '../../../domain/entities/Product';
+import { IProduct, IProductVariant } from '../../../domain/entities/Product';
 import { ProductQueryDto } from '../../../application/dtos/product.dto';
 import { ProductStatus } from '../../../domain/enums/ProductStatus';
-import { ProductModel, IProductDocument } from '../models/ProductModel';
+import { ProductModel } from '../models/ProductModel';
 import { buildProductFilter, LOW_STOCK_FILTER } from './productFilter';
 
 /** Fields that an update stores exactly as given. */
@@ -32,36 +32,44 @@ const PLAIN_FIELDS = [
   'reviewCount',
 ] as const;
 
+/** A product as MongoDB returns it, without a Mongoose document around it. */
+type ProductRecord = Omit<IProduct, 'id' | 'categoryId' | 'variants'> & {
+  _id: mongoose.Types.ObjectId;
+  __v?: number;
+  categoryId?: mongoose.Types.ObjectId | null;
+  variants?: (Omit<IProductVariant, 'id'> & { _id: mongoose.Types.ObjectId })[];
+};
+
+/**
+ * Reads skip Mongoose documents: building one for each product and variant took most of
+ * the CPU time of a product list. Records older than a field get its default here.
+ */
+function toEntity(product: ProductRecord): IProduct {
+  const { _id, ...record } = product;
+  delete record.__v;
+  return {
+    ...record,
+    id: _id.toString(),
+    categoryId: record.categoryId?.toString() ?? null,
+    lowStockThreshold: record.lowStockThreshold ?? 5,
+    tags: record.tags ?? [],
+    images: record.images ?? [],
+    attributes: record.attributes ?? {},
+    averageRating: record.averageRating ?? 0,
+    reviewCount: record.reviewCount ?? 0,
+    isFeatured: record.isFeatured ?? false,
+    isActive: record.isActive ?? true,
+    status: record.status ?? ProductStatus.DRAFT,
+    variants: (record.variants ?? []).map(({ _id: variantId, ...variant }) => ({
+      ...variant,
+      id: variantId.toString(),
+      attributes: variant.attributes ?? {},
+    })),
+  };
+}
+
 @injectable()
 export class ProductRepository implements IProductRepository {
-  private toEntity(doc: IProductDocument): IProduct {
-    const json = doc.toJSON() as unknown as IProduct;
-    json.id = doc._id.toString();
-    json.categoryId = doc.categoryId ? doc.categoryId.toString() : null;
-
-    if (doc.variants && Array.isArray(doc.variants)) {
-      json.variants = doc.variants.map((v: any) => ({
-        id: v._id ? v._id.toString() : v.id,
-        sku: v.sku,
-        name: v.name,
-        price: v.price,
-        compareAtPrice: v.compareAtPrice,
-        stock: v.stock,
-        attributes:
-          v.attributes instanceof Map ? Object.fromEntries(v.attributes) : v.attributes || {},
-        image: v.image,
-      }));
-    } else {
-      json.variants = [];
-    }
-
-    if (doc.attributes instanceof Map) {
-      json.attributes = Object.fromEntries(doc.attributes);
-    }
-
-    return json;
-  }
-
   async create(data: Partial<IProduct>): Promise<IProduct> {
     const product = new ProductModel({
       name: data.name,
@@ -87,25 +95,29 @@ export class ProductRepository implements IProductRepository {
     });
 
     const saved = await product.save();
-    return this.toEntity(saved);
+    return toEntity(saved.toObject<ProductRecord>({ flattenMaps: true }));
   }
 
   async findById(id: string): Promise<IProduct | null> {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return null;
     }
-    const product = await ProductModel.findById(id);
-    return product ? this.toEntity(product) : null;
+    const product = await ProductModel.findById(id).lean<ProductRecord>();
+    return product ? toEntity(product) : null;
   }
 
   async findBySlug(slug: string): Promise<IProduct | null> {
-    const product = await ProductModel.findOne({ slug: slug.toLowerCase() });
-    return product ? this.toEntity(product) : null;
+    const product = await ProductModel.findOne({
+      slug: slug.toLowerCase(),
+    }).lean<ProductRecord>();
+    return product ? toEntity(product) : null;
   }
 
   async findBySku(sku: string): Promise<IProduct | null> {
-    const product = await ProductModel.findOne({ sku: sku.toUpperCase() });
-    return product ? this.toEntity(product) : null;
+    const product = await ProductModel.findOne({
+      sku: sku.toUpperCase(),
+    }).lean<ProductRecord>();
+    return product ? toEntity(product) : null;
   }
 
   async findAll(query: ProductQueryDto): Promise<{ products: IProduct[]; total: number }> {
@@ -118,10 +130,11 @@ export class ProductRepository implements IProductRepository {
     const sortOrder = query.sortOrder === 'asc' ? 1 : -1;
     const sort: Record<string, any> = { [sortField]: sortOrder };
 
-    const findPage = () => ProductModel.find(filter).sort(sort).skip(skip).limit(limit);
+    const findPage = () =>
+      ProductModel.find(filter).sort(sort).skip(skip).limit(limit).lean<ProductRecord[]>();
     const count = () => ProductModel.countDocuments(filter);
 
-    let docs: IProductDocument[];
+    let docs: ProductRecord[];
     let total: number;
     if (query.search) {
       // A text search reads every product, and counting reads them all again. The last
@@ -134,7 +147,7 @@ export class ProductRepository implements IProductRepository {
     }
 
     return {
-      products: docs.map((d) => this.toEntity(d)),
+      products: docs.map(toEntity),
       total,
     };
   }
@@ -154,9 +167,10 @@ export class ProductRepository implements IProductRepository {
       isActive: true,
     })
       .sort({ createdAt: -1 })
-      .limit(limit);
+      .limit(limit)
+      .lean<ProductRecord[]>();
 
-    return docs.map((d) => this.toEntity(d));
+    return docs.map(toEntity);
   }
 
   async update(id: string, data: Partial<IProduct>): Promise<IProduct | null> {
@@ -187,8 +201,8 @@ export class ProductRepository implements IProductRepository {
       id,
       { $set: updateDoc, $unset: cleared },
       { returnDocument: 'after' },
-    );
-    return updated ? this.toEntity(updated) : null;
+    ).lean<ProductRecord>();
+    return updated ? toEntity(updated) : null;
   }
 
   async delete(id: string): Promise<boolean> {
@@ -275,8 +289,8 @@ export class ProductRepository implements IProductRepository {
     const updated = await ProductModel.findOneAndUpdate(filter, update, {
       returnDocument: 'after',
       updatePipeline: true,
-    });
-    return updated ? this.toEntity(updated) : null;
+    }).lean<ProductRecord>();
+    return updated ? toEntity(updated) : null;
   }
 
   async existsBySlug(slug: string, excludeId?: string): Promise<boolean> {
