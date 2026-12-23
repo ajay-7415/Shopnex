@@ -101,7 +101,11 @@ export class ReviewRepository implements IReviewRepository {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return null;
     }
-    const doc = await ReviewModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    const doc = await ReviewModel.findByIdAndUpdate(
+      id,
+      { $set: data },
+      { returnDocument: 'after' },
+    );
     return doc ? this.toEntity(doc) : null;
   }
 

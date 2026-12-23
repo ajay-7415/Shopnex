@@ -127,7 +127,11 @@ export class CategoryRepository implements ICategoryRepository {
           : null;
     }
 
-    const updated = await CategoryModel.findByIdAndUpdate(id, { $set: updateDoc }, { new: true });
+    const updated = await CategoryModel.findByIdAndUpdate(
+      id,
+      { $set: updateDoc },
+      { returnDocument: 'after' },
+    );
     return updated ? this.toEntity(updated) : null;
   }
 

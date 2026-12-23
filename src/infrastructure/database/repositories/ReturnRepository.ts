@@ -106,7 +106,7 @@ export class ReturnRepository implements IReturnRepository {
     const doc = await ReturnRequestModel.findOneAndUpdate(
       { _id: id, status: expectedStatus },
       { $set: safe },
-      { new: true },
+      { returnDocument: 'after' },
     );
     return doc ? this.toEntity(doc) : null;
   }

@@ -73,7 +73,7 @@ export class WishlistRepository implements IWishlistRepository {
     const doc = await WishlistModel.findOneAndUpdate(
       { userId: userObjId },
       { $pull: { items: { productId: prodObjId } } },
-      { new: true, upsert: true },
+      { returnDocument: 'after', upsert: true },
     ).lean();
 
     return this.mapToEntity(doc);

@@ -86,6 +86,16 @@ describeWithMongo('Catalog in MongoDB', () => {
     expect(JSON.stringify(winningPlan)).not.toMatch(/"(SORT|COLLSCAN)"/);
   });
 
+  it('updates products without deprecation warnings, which print on every write', async () => {
+    const warn = jest.spyOn(process, 'emitWarning');
+    const { id } = await createProduct('QUIET');
+
+    await products.update(id, { name: 'Quiet' });
+    await products.updateStock(id, 3);
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('finds every active product at or below its low stock threshold', async () => {
     const low = await createProduct('LOW-1', { stock: 2, lowStockThreshold: 2 });
     await createProduct('LOW-2', { stock: 3, lowStockThreshold: 2 });

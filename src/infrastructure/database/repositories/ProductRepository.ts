@@ -186,7 +186,7 @@ export class ProductRepository implements IProductRepository {
     const updated = await ProductModel.findByIdAndUpdate(
       id,
       { $set: updateDoc, $unset: cleared },
-      { new: true },
+      { returnDocument: 'after' },
     );
     return updated ? this.toEntity(updated) : null;
   }
@@ -273,7 +273,7 @@ export class ProductRepository implements IProductRepository {
     );
 
     const updated = await ProductModel.findOneAndUpdate(filter, update, {
-      new: true,
+      returnDocument: 'after',
       updatePipeline: true,
     });
     return updated ? this.toEntity(updated) : null;
