@@ -25,6 +25,16 @@ describe('Security Hardening & Secret Hygiene (Unit Tests)', () => {
       expect(response.headers['content-security-policy']).toContain("default-src 'self'");
     });
 
+    it('allows no inline scripts, and the API docs need none', async () => {
+      const docs = await request(app).get('/api/docs/').expect(200);
+
+      expect(docs.headers['content-security-policy']).toContain("script-src 'self';");
+      const scripts = docs.text.match(/<script[^>]*>/g);
+      expect(scripts).not.toHaveLength(0);
+      expect(scripts!.filter((tag) => !tag.includes(' src='))).toEqual([]);
+      expect(docs.text).not.toMatch(/\son\w+=/);
+    });
+
     it('should enforce Strict-Transport-Security (HSTS) with preloading', async () => {
       const response = await request(app).get('/health');
 
