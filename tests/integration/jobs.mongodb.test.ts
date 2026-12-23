@@ -7,9 +7,10 @@ import { JobModel } from '../../src/infrastructure/jobs/JobModel';
 import { MongoJobStore } from '../../src/infrastructure/jobs/MongoJobStore';
 
 const mongoUri = process.env.SHOPNEX_TEST_MONGODB_URI;
-const describeWithMongo = mongoUri ? describe : describe.skip;
+// These need transactions, so the server must be a replica set.
+const describeWithReplicaSet = mongoUri?.includes('replicaSet=') ? describe : describe.skip;
 
-describeWithMongo('Job queue in MongoDB', () => {
+describeWithReplicaSet('Job queue in MongoDB', () => {
   const LEASE_MS = 60_000;
   const store = new MongoJobStore();
   const later = (ms: number) => new Date(Date.now() + ms);
@@ -55,5 +56,29 @@ describeWithMongo('Job queue in MongoDB', () => {
       status: JobStatus.COMPLETED,
       lastError: null,
     });
+  });
+
+  it('accepts a repeated key inside a transaction', async () => {
+    const key = { dedupeKey: 'order-status:o1:SHIPPED' };
+    const first = await store.enqueue('email', { orderId: 'o1' }, key);
+
+    const again = await mongoose.connection.transaction(() =>
+      store.enqueue('email', { orderId: 'o1' }, key),
+    );
+
+    expect(again).toMatchObject({ id: first.id });
+    await expect(JobModel.countDocuments()).resolves.toBe(1);
+  });
+
+  it('keeps one job when several requests add the same key together', async () => {
+    const add = () => store.enqueue('email', { orderId: 'o1' }, { dedupeKey: 'welcome:u1' });
+    const jobs = await Promise.all([
+      ...Array.from({ length: 5 }, add),
+      ...Array.from({ length: 5 }, () => mongoose.connection.transaction(add)),
+    ]);
+
+    expect(new Set(jobs.map(({ id }) => id)).size).toBe(1);
+    expect(jobs[0]).toMatchObject({ status: JobStatus.PENDING, attempts: 0, maxAttempts: 5 });
+    await expect(JobModel.countDocuments()).resolves.toBe(1);
   });
 });

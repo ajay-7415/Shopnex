@@ -52,20 +52,18 @@ export class MongoJobStore implements IJobStore {
       runAt: new Date(Date.now() + (options.delayMs ?? 0)),
       dedupeKey: options.dedupeKey ?? null,
     };
-    try {
+    if (!options.dedupeKey) {
       const [doc] = await JobModel.create([data]);
       return this.toEntity<TPayload>(doc);
-    } catch (error) {
-      if (
-        options.dedupeKey &&
-        error instanceof mongoose.mongo.MongoServerError &&
-        error.code === 11000
-      ) {
-        const existing = await JobModel.findOne({ dedupeKey: options.dedupeKey });
-        if (existing) return this.toEntity<TPayload>(existing);
-      }
-      throw error;
     }
+    // A failed insert would abort the caller's transaction, which then retries and fails the
+    // same way. Two new jobs with one key still conflict, but the retry finds the first one.
+    const doc = await JobModel.findOneAndUpdate(
+      { dedupeKey: options.dedupeKey },
+      { $setOnInsert: data },
+      { upsert: true, returnDocument: 'after', runValidators: true },
+    );
+    return this.toEntity<TPayload>(doc);
   }
 
   async claimNext(now: Date, leaseMs: number): Promise<IJob | null> {
