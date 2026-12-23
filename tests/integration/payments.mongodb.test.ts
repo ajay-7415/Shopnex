@@ -166,6 +166,16 @@ describeWithReplicaSet('Payments, refunds and returns in MongoDB', () => {
     await expect(returns.findByOrderId(orderId)).resolves.toHaveLength(1);
   });
 
+  it('opens a checkout from another device after the first answer was lost', async () => {
+    const { id } = await createOrder();
+    fates = ['lost'];
+    await expect(openCheckout(id)).rejects.toBeInstanceOf(Stripe.errors.StripeConnectionError);
+
+    const { sessionId } = await openCheckout(id, 'https://app.shop.test/thanks');
+    await expect(openCheckout(id)).resolves.toMatchObject({ sessionId });
+    await expect(payments.findByOrderId(id)).resolves.toMatchObject({ stripeSessionId: sessionId });
+  });
+
   it('remembers a refund that is reported before its payment', async () => {
     const { id } = await createOrder();
     stripe.pay((await openCheckout(id)).sessionId);

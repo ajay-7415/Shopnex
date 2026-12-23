@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import Stripe from 'stripe';
 import { inject, injectable } from 'tsyringe';
 import { env } from '../../config/env';
@@ -65,33 +66,37 @@ export class StripeProvider {
 
     const metadata = { orderId: params.orderId, orderNumber: params.orderNumber };
 
-    const session = await sessions.create(
-      {
-        payment_method_types: ['card'],
-        mode: 'payment',
-        customer_email: params.customerEmail,
-        client_reference_id: params.orderId,
-        metadata,
-        // Stripe copies this to the charge, which tells our refunds from anyone else's.
-        payment_intent_data: { metadata },
-        line_items: [
-          {
-            price_data: {
-              currency,
-              product_data: {
-                name: `Order #${params.orderNumber}`,
-                description: `Payment for Order #${params.orderNumber}`,
-              },
-              unit_amount: amountInCents,
+    const request: Stripe.Checkout.SessionCreateParams = {
+      payment_method_types: ['card'],
+      mode: 'payment',
+      customer_email: params.customerEmail,
+      client_reference_id: params.orderId,
+      metadata,
+      // Stripe copies this to the charge, which tells our refunds from anyone else's.
+      payment_intent_data: { metadata },
+      line_items: [
+        {
+          price_data: {
+            currency,
+            product_data: {
+              name: `Order #${params.orderNumber}`,
+              description: `Payment for Order #${params.orderNumber}`,
             },
-            quantity: 1,
+            unit_amount: amountInCents,
           },
-        ],
-        success_url: successUrl,
-        cancel_url: cancelUrl,
-      },
-      { idempotencyKey: `checkout:${params.orderId}:${params.previousSessionId ?? 'initial'}` },
-    );
+          quantity: 1,
+        },
+      ],
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+    };
+    // Stripe refuses a key that comes back with other parameters. A customer who retries from
+    // another device has other return addresses, so they get their own session. Nobody ever
+    // saw the page of the session whose answer was lost, so it cannot be paid as well.
+    const fingerprint = createHash('sha256').update(JSON.stringify(request)).digest('hex');
+    const session = await sessions.create(request, {
+      idempotencyKey: `checkout:${params.orderId}:${params.previousSessionId ?? 'initial'}:${fingerprint.slice(0, 16)}`,
+    });
     return this.checkoutResult(session);
   }
 
