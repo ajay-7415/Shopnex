@@ -8,6 +8,7 @@ import {
   RateLimitError,
   ExternalServiceError,
 } from '../../../src/shared/errors/AppError';
+import { normalizeDatabaseError } from '../../../src/shared/errors/errorHandler';
 
 describe('Error Hierarchy', () => {
   describe('AppError', () => {
@@ -104,6 +105,13 @@ describe('Error Hierarchy', () => {
       expect(error.statusCode).toBe(429);
       expect(error.code).toBe('RATE_LIMIT_EXCEEDED');
     });
+  });
+
+  it('answers 503 when no database connection becomes free in time', () => {
+    const error = new Error('Timed out while checking out a connection from connection pool');
+    error.name = 'MongoWaitQueueTimeoutError';
+
+    expect(normalizeDatabaseError(error)).toMatchObject({ statusCode: 503, code: 'SERVICE_BUSY' });
   });
 
   describe('ExternalServiceError', () => {

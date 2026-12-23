@@ -19,6 +19,9 @@ const envSchema = z.object({
   // MongoDB
   MONGODB_URI: z.string().url().default('mongodb://localhost:27017/shopnex'),
 
+  // Connections each instance may open. A transaction holds one until it ends.
+  MONGODB_MAX_POOL_SIZE: z.coerce.number().int().min(2).max(500).default(10),
+
   // JWT
   // HS256 needs at least 32 bytes of random key material. Generate one with
   // `openssl rand -base64 48`.
