@@ -12,6 +12,7 @@ import { OrderStatus } from '../../src/domain/enums/OrderStatus';
 import { PaymentStatus } from '../../src/domain/enums/PaymentStatus';
 import { ProductStatus } from '../../src/domain/enums/ProductStatus';
 import { RedisCacheService } from '../../src/infrastructure/cache/RedisCacheService';
+import { transactionRetries } from '../../src/shared/metrics/metrics';
 import { MongoTransactionRunner } from '../../src/infrastructure/database/MongoTransactionRunner';
 import { CartModel } from '../../src/infrastructure/database/models/CartModel';
 import { CouponModel } from '../../src/infrastructure/database/models/CouponModel';
@@ -69,18 +70,22 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
       isActive: true,
     });
 
+  const orderDetails = {
+    shippingAddress: {
+      fullName: 'Test Customer',
+      phone: '5551234567',
+      addressLine1: '1 Test Street',
+      city: 'Testville',
+      state: 'TS',
+      postalCode: '12345',
+      country: 'US',
+    },
+    paymentMethod: 'stripe',
+  };
+
   const placeOrder = (productId: string, couponCode?: string) =>
     orderService.createOrder(userId, {
-      shippingAddress: {
-        fullName: 'Test Customer',
-        phone: '5551234567',
-        addressLine1: '1 Test Street',
-        city: 'Testville',
-        state: 'TS',
-        postalCode: '12345',
-        country: 'US',
-      },
-      paymentMethod: 'stripe',
+      ...orderDetails,
       items: [{ productId, quantity: 1 }],
       couponCode,
     });
@@ -127,6 +132,30 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
 
     expect(results.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
     await expect(products.findById(product.id)).resolves.toMatchObject({ stock: 0 });
+  });
+
+  it('lets buyers of one product take turns instead of conflicting', async () => {
+    const popular = await createProduct('POPULAR', 8);
+    const other = await createProduct('OTHER', 20);
+    const retries = async () => (await transactionRetries.get()).values[0].value;
+    const before = await retries();
+    const placeBoth = (first: string, second: string) =>
+      orderService.createOrder(userId, {
+        ...orderDetails,
+        items: [first, second].map((productId) => ({ productId, quantity: 1 })),
+      });
+
+    // The two orders of the products must not make buyers wait for each other forever.
+    const results = await Promise.allSettled(
+      Array.from({ length: 12 }, (_, i) =>
+        i % 2 ? placeBoth(popular.id, other.id) : placeBoth(other.id, popular.id),
+      ),
+    );
+
+    expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(8);
+    await expect(products.findById(popular.id)).resolves.toMatchObject({ stock: 0 });
+    await expect(products.findById(other.id)).resolves.toMatchObject({ stock: 12 });
+    expect((await retries()) - before).toBe(0);
   });
 
   it('does not undo a sale made while a product is edited', async () => {
