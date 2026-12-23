@@ -33,7 +33,7 @@ export function renderOrderReceipt(order: IOrder): string {
   dd { text-align: right; }
 </style>
 <h1>ShopNex order receipt</h1>
-<p>Order ${escapeHtml(order.orderNumber)} ? ${order.createdAt.toISOString().slice(0, 10)}</p>
+<p>Order ${escapeHtml(order.orderNumber)} &middot; ${order.createdAt.toISOString().slice(0, 10)}</p>
 <p>Ship to<br>
   ${escapeHtml(address.fullName)}<br>
   ${escapeHtml(address.addressLine1)}<br>
@@ -47,7 +47,7 @@ export function renderOrderReceipt(order: IOrder): string {
 </table>
 <dl>
   <dt>Subtotal</dt><dd>${money.format(order.subtotal)}</dd>
-  <dt>Discount</dt><dd>?${money.format(order.discount)}</dd>
+  <dt>Discount</dt><dd>&minus;${money.format(order.discount)}</dd>
   <dt>Shipping</dt><dd>${money.format(order.shippingFee)}</dd>
   <dt>Tax</dt><dd>${money.format(order.tax)}</dd>
   <dt><strong>Order total</strong></dt><dd><strong>${money.format(order.totalAmount)}</strong></dd>
