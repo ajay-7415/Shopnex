@@ -513,7 +513,12 @@ describe('AuthService (Unit Tests)', () => {
 
       expect(mockUserRepo.update).toHaveBeenCalledWith(
         'user-123',
-        expect.objectContaining({ password: 'NewPassword123!', refreshToken: null }),
+        expect.objectContaining({
+          password: 'NewPassword123!',
+          refreshToken: null,
+          passwordResetToken: null,
+          passwordResetExpires: null,
+        }),
       );
     });
 

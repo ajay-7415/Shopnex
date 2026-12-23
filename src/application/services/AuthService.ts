@@ -263,6 +263,9 @@ export class AuthService {
     await this.userRepository.update(userId, {
       password: dto.newPassword,
       refreshToken: null,
+      // A reset link that is still in a mailbox must not undo this change.
+      passwordResetToken: null,
+      passwordResetExpires: null,
     });
     // Keep the device that made the change signed in; sign out the rest.
     await this.sessions.endAll(userId, 'password_changed', currentSessionId);
