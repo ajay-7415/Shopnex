@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { container } from 'tsyringe';
 import { CategoryController } from '../../controllers/CategoryController';
 import { validate } from '../../middleware/validate.middleware';
+import { publicCache } from '../../middleware/cacheControl.middleware';
 import { authenticate } from '../../middleware/auth.middleware';
 import { authorize } from '../../middleware/rbac.middleware';
 import { UserRole } from '../../../domain/enums/UserRole';
@@ -20,23 +21,27 @@ const getController = () => container.resolve(CategoryController);
 // ─── Public Endpoints ────────────────────────────────────────────────────────
 categoryRouter.get(
   '/tree',
+  publicCache,
   asyncHandler((req, res) => getController().getCategoryTree(req, res)),
 );
 
 categoryRouter.get(
   '/slug/:slug',
+  publicCache,
   validate(categorySlugParamSchema),
   asyncHandler((req, res) => getController().getCategoryBySlug(req, res)),
 );
 
 categoryRouter.get(
   '/:id',
+  publicCache,
   validate(categoryIdParamSchema),
   asyncHandler((req, res) => getController().getCategoryById(req, res)),
 );
 
 categoryRouter.get(
   '/',
+  publicCache,
   validate(categoryQuerySchema),
   asyncHandler((req, res) => getController().listCategories(req, res)),
 );

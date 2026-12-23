@@ -96,6 +96,9 @@ export function errorHandler(error: Error, req: Request, res: Response, _next: N
     );
   }
 
+  // A public route may already have marked its response as cacheable.
+  res.set('Cache-Control', 'no-store');
+
   // Handle known application errors
   if (error instanceof ValidationError) {
     res.status(error.statusCode).json({

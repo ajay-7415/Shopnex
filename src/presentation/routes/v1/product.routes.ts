@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { container } from 'tsyringe';
 import { ProductController } from '../../controllers/ProductController';
 import { validate } from '../../middleware/validate.middleware';
+import { publicCache } from '../../middleware/cacheControl.middleware';
 import { authenticate } from '../../middleware/auth.middleware';
 import { authorize } from '../../middleware/rbac.middleware';
 import { UserRole } from '../../../domain/enums/UserRole';
@@ -21,11 +22,13 @@ const getController = () => container.resolve(ProductController);
 // ─── Public Endpoints ────────────────────────────────────────────────────────
 productRouter.get(
   '/featured',
+  publicCache,
   asyncHandler((req, res) => getController().getFeatured(req, res)),
 );
 
 productRouter.get(
   '/slug/:slug',
+  publicCache,
   validate(productSlugParamSchema),
   asyncHandler((req, res) => getController().getProductBySlug(req, res)),
 );
@@ -56,12 +59,14 @@ productRouter.get(
 
 productRouter.get(
   '/:id',
+  publicCache,
   validate(productIdParamSchema),
   asyncHandler((req, res) => getController().getProductById(req, res)),
 );
 
 productRouter.get(
   '/',
+  publicCache,
   validate(productQuerySchema),
   asyncHandler((req, res) => getController().listProducts(req, res)),
 );

@@ -8,6 +8,7 @@ import { env, setupSwagger } from './config';
 import { CONSTANTS } from './config/constants';
 import { AuthorizationError, errorHandler } from './shared/errors';
 import { requestBodyErrorHandler } from './shared/errors/errorHandler';
+import { privateCache } from './presentation/middleware/cacheControl.middleware';
 import { requestIdMiddleware } from './presentation/middleware/requestId.middleware';
 import { sanitizeMiddleware } from './presentation/middleware/sanitize.middleware';
 import { apiRateLimiter } from './presentation/middleware/rateLimiter.middleware';
@@ -112,7 +113,7 @@ export function createApp(): express.Application {
   // ─── 5. Routes & Documentation ───────────────────────────────────────────
   setupSwagger(app, v1Routes);
   app.use(healthRouter);
-  app.use(CONSTANTS.API_PREFIX, apiRateLimiter, v1Router);
+  app.use(CONSTANTS.API_PREFIX, privateCache, apiRateLimiter, v1Router);
 
   // ─── 6. 404 handler ────────────────────────────────────────────────────────
   app.use((_req, res) => {

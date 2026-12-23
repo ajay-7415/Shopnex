@@ -98,6 +98,23 @@ describe('Product Endpoints (Integration Tests)', () => {
   });
 
   describe('Public Endpoints', () => {
+    it('lets caches keep public products, but no error or admin response', async () => {
+      mockProductRepo.findById.mockResolvedValueOnce(mockProduct).mockResolvedValueOnce(null);
+      const url = `/api/v1/products/${mockProduct.id}`;
+
+      const found = await request(app).get(url).expect(200);
+      expect(found.headers['cache-control']).toBe('public, max-age=30');
+      const missing = await request(app).get(url).expect(404);
+      expect(missing.headers['cache-control']).toBe('no-store');
+
+      mockProductRepo.findById.mockResolvedValue(mockProduct);
+      const admin = await request(app)
+        .get(`/api/v1/products/admin/${mockProduct.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(admin.headers['cache-control']).toBe('private, no-cache');
+    });
+
     it('compresses large responses for clients that accept it', async () => {
       const products = Array.from({ length: 20 }, () => mockProduct);
       mockProductRepo.findAll.mockResolvedValue({ products, total: 20 });
