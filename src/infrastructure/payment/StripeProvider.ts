@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { injectable } from 'tsyringe';
 import { env } from '../../config/env';
+import { frontendUrl } from '../../config/frontendUrl';
 import { AppError } from '../../shared/errors';
 import { logger } from '../../shared/logger/Logger';
 
@@ -55,9 +56,9 @@ export class StripeProvider {
 
     const successUrl =
       params.successUrl ||
-      `${env.APP_URL}/checkout/success?order_id=${params.orderId}&session_id={CHECKOUT_SESSION_ID}`;
+      frontendUrl(`/checkout/success?order_id=${params.orderId}&session_id={CHECKOUT_SESSION_ID}`);
     const cancelUrl =
-      params.cancelUrl || `${env.APP_URL}/checkout/cancel?order_id=${params.orderId}`;
+      params.cancelUrl || frontendUrl(`/checkout/cancel?order_id=${params.orderId}`);
     const currency = (params.currency || 'usd').toLowerCase();
     const amountInCents = Math.round(params.amount * 100);
 
