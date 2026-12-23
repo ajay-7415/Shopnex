@@ -248,12 +248,12 @@ Every sign-in creates a device session. Access and refresh tokens carry the sess
 - `GET /api/v1/auth/sessions` lists the account's devices (browser, IP, last used) and marks the current one.
 - `DELETE /api/v1/auth/sessions/:id` signs one device out. `POST /api/v1/auth/logout` signs out the current device; `POST /api/v1/auth/logout-all` signs out all of them.
 - Changing the password signs out every other device; a password reset signs out all of them.
-- Access tokens stay valid until they expire (`JWT_ACCESS_EXPIRY`, 15 minutes by default), so keep that window short.
+- Signing a device out also stops its access token at once. Every request checks the session, which costs one indexed read.
 - Refresh tokens issued before this change are accepted once and moved onto a session, so nobody is signed out by the upgrade.
 
 ## Email verification
 
-New accounts get a confirmation link by email. The link holds a random token that is valid for 24 hours; only its SHA-256 hash is stored. The welcome email goes out once the address is confirmed.
+New accounts get a confirmation link by email. The link holds a random token that is valid for 24 hours; only its SHA-256 hash is stored. The token is created while the email is sent, so the job queue never holds it. The welcome email goes out once the address is confirmed.
 
 - `POST /api/v1/auth/verify-email` with `{ "token": "..." }` confirms the address.
 - `POST /api/v1/auth/resend-verification` (signed in) sends a new link and cancels the old one.
@@ -366,6 +366,8 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 ---
 
 ## 🛡️ Security & Enterprise Standards
+
+See [SECURITY.md](SECURITY.md) for the threat model, the tests behind each protection, known limits and how to report a problem.
 
 1. **Zero Hardcoded Secrets**: Strictly verified; all credentials injected dynamically via environment variables.
 2. **Strict Boundary Validation**: 100% of routes strictly validated using Zod schemas before hitting controllers.
