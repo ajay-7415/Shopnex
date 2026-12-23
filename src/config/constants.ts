@@ -22,6 +22,12 @@ export const CONSTANTS = {
     SALT_ROUNDS: 12,
   },
 
+  /** Failed logins allowed before an account is locked, and for how long */
+  LOGIN_LOCKOUT: {
+    MAX_ATTEMPTS: 5,
+    LOCK_MS: 15 * 60 * 1000,
+  },
+
   /** Token types */
   TOKEN_TYPES: {
     ACCESS: 'access',

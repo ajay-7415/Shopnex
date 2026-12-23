@@ -10,6 +10,7 @@ import {
 } from '../../../application/interfaces/IUserRepository';
 import { IUser, IUserAddress } from '../../../domain/entities/User';
 import { UserModel, IUserDocument } from '../models/UserModel';
+import { CONSTANTS } from '../../../config/constants';
 import { PaginationQuery } from '../../../shared/utils/pagination';
 
 @injectable()
@@ -209,17 +210,42 @@ export class UserRepository implements IUserRepository {
   }
 
   async incrementLoginAttempts(id: string): Promise<void> {
-    const maxAttempts = 5;
-    const lockTimeMs = 15 * 60 * 1000; // 15 minutes lock
+    const now = new Date();
+    const { MAX_ATTEMPTS, LOCK_MS } = CONSTANTS.LOGIN_LOCKOUT;
+    const lockExpired = { $lte: [{ $ifNull: ['$lockUntil', now] }, now] };
+    const hadLock = { $gt: ['$lockUntil', null] };
 
-    const user = await UserModel.findById(id);
-    if (!user) return;
-
-    user.loginAttempts = (user.loginAttempts || 0) + 1;
-    if (user.loginAttempts >= maxAttempts && !user.isLocked()) {
-      user.lockUntil = new Date(Date.now() + lockTimeMs);
-    }
-    await user.save();
+    // One atomic update, so parallel guesses cannot overwrite each other's count.
+    // An expired lock starts a fresh count instead of locking on the next typo.
+    await UserModel.updateOne(
+      { _id: id },
+      [
+        {
+          $set: {
+            loginAttempts: {
+              $cond: [
+                { $and: [hadLock, lockExpired] },
+                1,
+                { $add: [{ $ifNull: ['$loginAttempts', 0] }, 1] },
+              ],
+            },
+            lockUntil: { $cond: [lockExpired, null, '$lockUntil'] },
+          },
+        },
+        {
+          $set: {
+            lockUntil: {
+              $cond: [
+                { $gte: ['$loginAttempts', MAX_ATTEMPTS] },
+                { $ifNull: ['$lockUntil', new Date(now.getTime() + LOCK_MS)] },
+                '$lockUntil',
+              ],
+            },
+          },
+        },
+      ],
+      { updatePipeline: true },
+    );
   }
 
   async resetLoginAttempts(id: string): Promise<void> {

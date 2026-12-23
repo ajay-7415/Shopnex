@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { AuthService } from '../../../src/application/services/AuthService';
 import { IUserRepository } from '../../../src/application/interfaces/IUserRepository';
+import { CONSTANTS } from '../../../src/config/constants';
 import { UserRole } from '../../../src/domain/enums/UserRole';
 import {
   AuthenticationError,
@@ -154,6 +155,7 @@ describe('AuthService (Unit Tests)', () => {
     it('should reject login if account is deactivated', async () => {
       const deactivatedUser: IUser = {
         ...mockUser,
+        password: await bcrypt.hash('Password123!', 4),
         isActive: false,
       };
 
@@ -165,6 +167,26 @@ describe('AuthService (Unit Tests)', () => {
           password: 'Password123!',
         }),
       ).rejects.toThrow(/deactivated/i);
+    });
+
+    it('does not reveal that an account is deactivated without the password', async () => {
+      const password = await bcrypt.hash('Password123!', 4);
+      mockUserRepo.findByEmail.mockResolvedValue({ ...mockUser, password, isActive: false });
+
+      await expect(
+        authService.login({ email: mockUser.email, password: 'WrongPassword1' }),
+      ).rejects.toThrow('Invalid email or password');
+    });
+
+    it('spends the cost of a password check on unknown emails', async () => {
+      const compare = jest.spyOn(bcrypt, 'compare');
+      mockUserRepo.findByEmail.mockResolvedValue(null);
+
+      await expect(
+        authService.login({ email: 'nobody@example.com', password: 'Password123!' }),
+      ).rejects.toThrow('Invalid email or password');
+      expect(compare).toHaveBeenCalledTimes(1);
+      expect(bcrypt.getRounds(compare.mock.calls[0][1])).toBe(CONSTANTS.PASSWORD.SALT_ROUNDS);
     });
   });
 
@@ -302,7 +324,12 @@ describe('AuthService (Unit Tests)', () => {
 
       expect(mockUserRepo.update).toHaveBeenCalledWith(
         mockUser.id,
-        expect.objectContaining({ password: 'NewPassword123!', refreshToken: null }),
+        expect.objectContaining({
+          password: 'NewPassword123!',
+          refreshToken: null,
+          loginAttempts: 0,
+          lockUntil: null,
+        }),
       );
     });
 

@@ -27,6 +27,12 @@ import { logger } from '../../shared/logger/Logger';
 
 const INVALID_REFRESH_TOKEN = 'Invalid or expired refresh token';
 
+/**
+ * Compared against when an account has no password to check, so unknown emails
+ * take as long to reject as wrong passwords. It is the hash of a random value.
+ */
+const PLACEHOLDER_HASH = '$2b$12$MGRfe3MqFpWLXWVLELljnOticI8DrlouwD7nFNHBD.HCVuI6CmVQ6';
+
 const sha256 = (value: string): string => crypto.createHash('sha256').update(value).digest('hex');
 
 @injectable()
@@ -125,6 +131,7 @@ export class AuthService {
   async login(dto: LoginDTO): Promise<AuthResponse> {
     const user = await this.userRepository.findByEmail(dto.email);
     if (!user) {
+      await bcrypt.compare(dto.password, PLACEHOLDER_HASH);
       throw new AuthenticationError('Invalid email or password');
     }
 
@@ -138,10 +145,6 @@ export class AuthService {
       );
     }
 
-    if (!user.isActive) {
-      throw new AuthenticationError('Your account has been deactivated. Please contact support.');
-    }
-
     const isPasswordValid = user.password
       ? await bcrypt.compare(dto.password, user.password)
       : false;
@@ -149,6 +152,11 @@ export class AuthService {
     if (!isPasswordValid) {
       await this.userRepository.incrementLoginAttempts(user.id);
       throw new AuthenticationError('Invalid email or password');
+    }
+
+    // Reveal the account state only to someone who knows the password.
+    if (!user.isActive) {
+      throw new AuthenticationError('Your account has been deactivated. Please contact support.');
     }
 
     // Reset login attempts on successful login
@@ -263,6 +271,8 @@ export class AuthService {
       passwordResetToken: null,
       passwordResetExpires: null,
       refreshToken: null, // Revoke active sessions
+      loginAttempts: 0,
+      lockUntil: null,
     });
   }
 
