@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import { injectable } from 'tsyringe';
 import { IOrderRepository } from '../../../application/interfaces/IOrderRepository';
 import { IOrder, IOrderItem } from '../../../domain/entities/Order';
+import { PaymentMethod } from '../../../domain/enums/PaymentMethod';
+import { PaymentStatus } from '../../../domain/enums/PaymentStatus';
 import { OrderStatus } from '../../../domain/enums/OrderStatus';
 import { OrderModel, IOrderDocument } from '../models/OrderModel';
 import { OrderQueryDto } from '../../../application/dtos/order.dto';
@@ -157,6 +159,25 @@ export class OrderRepository implements IOrderRepository {
       couponCode,
       orderStatus: { $ne: OrderStatus.CANCELLED },
     });
+  }
+
+  async findUnpaidOnlineIds(
+    placedBefore: Date,
+    limit: number,
+    afterId?: string,
+  ): Promise<string[]> {
+    const orders = await OrderModel.find({
+      orderStatus: OrderStatus.PENDING,
+      paymentMethod: PaymentMethod.STRIPE,
+      paymentStatus: { $in: [PaymentStatus.PENDING, PaymentStatus.FAILED] },
+      createdAt: { $lt: placedBefore },
+      ...(afterId ? { _id: { $gt: new mongoose.Types.ObjectId(afterId) } } : {}),
+    })
+      .select('_id')
+      .sort({ _id: 1 })
+      .limit(limit)
+      .lean();
+    return orders.map(({ _id }) => _id.toString());
   }
 
   async countAll(): Promise<number> {

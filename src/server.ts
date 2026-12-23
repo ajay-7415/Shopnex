@@ -7,6 +7,9 @@ async function bootstrap(): Promise<void> {
   const { connectDatabase, disconnectDatabase } = await import('./config/database');
   const { container } = await import('./container');
   const { createApp } = await import('./app');
+  const { UnpaidOrderExpiryService } =
+    await import('./application/services/UnpaidOrderExpiryService');
+  const { startUnpaidOrderExpiry } = await import('./infrastructure/jobs/unpaidOrderExpiryJob');
 
   const closeDependencies = async () => {
     try {
@@ -27,6 +30,14 @@ async function bootstrap(): Promise<void> {
     );
     logger.info(`API docs: http://${env.HOST}:${env.PORT}/api/docs`);
     logger.info(`Health check: http://${env.HOST}:${env.PORT}/health`);
+
+    const stopOrderExpiry =
+      env.UNPAID_ORDER_TTL_MINUTES > 0
+        ? startUnpaidOrderExpiry(
+            container.resolve(UnpaidOrderExpiryService),
+            env.UNPAID_ORDER_TTL_MINUTES,
+          )
+        : async () => {};
 
     let shuttingDown = false;
     const shutdown = async (signal: NodeJS.Signals) => {
@@ -51,6 +62,7 @@ async function bootstrap(): Promise<void> {
         process.exitCode = 1;
       } finally {
         try {
+          await stopOrderExpiry();
           await closeDependencies();
         } catch (error) {
           logger.error({ err: error }, 'Failed to close dependencies');

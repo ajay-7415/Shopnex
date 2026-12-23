@@ -59,6 +59,11 @@ const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
 
+  // Orders
+  // Minutes an online order may stay unpaid before it is cancelled and its stock
+  // returns to sale. 0 keeps unpaid orders until someone cancels them.
+  UNPAID_ORDER_TTL_MINUTES: z.coerce.number().int().min(0).default(0),
+
   // Logging
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 

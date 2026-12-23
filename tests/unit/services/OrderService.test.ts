@@ -125,6 +125,7 @@ describe('OrderService (Unit Tests)', () => {
       countByUserId: jest.fn().mockResolvedValue(1),
       countAll: jest.fn().mockResolvedValue(1),
       countCouponRedemptions: jest.fn().mockResolvedValue(0),
+      findUnpaidOnlineIds: jest.fn(),
     };
 
     mockProductRepo = {

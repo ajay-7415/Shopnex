@@ -212,6 +212,10 @@ Set the order's `paymentMethod` to `cod` at checkout. The order starts with paym
 
 Admins can download catalog rows from `GET /api/v1/products/export.csv`. The endpoint accepts the catalog filters, returns up to 100 products per page, and includes an `X-Total-Pages` header. Pass `page` to download later pages.
 
+## Unpaid orders
+
+Placing an order reserves its stock. Set `UNPAID_ORDER_TTL_MINUTES` to cancel Stripe orders that stay unpaid for that long and return their stock to sale. It is off by default. When it is turned on, existing unpaid orders older than the limit are cancelled too.
+
 ## Order tracking
 
 Customers can look up their own order's shipping status, tracking number, and status history at `GET /api/v1/orders/:id/tracking`. Admins can update the tracking number through the order status endpoint.
@@ -259,6 +263,7 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `CORS_ORIGIN`             | Allowed CORS origin headers                                         | `http://localhost:3000`             |    No    |
 | `RATE_LIMIT_WINDOW_MS`    | Sliding rate limit window duration in milliseconds                  | `900000`                            |    No    |
 | `RATE_LIMIT_MAX_REQUESTS` | Maximum requests per window duration per IP                         | `100`                               |    No    |
+| `UNPAID_ORDER_TTL_MINUTES` | Minutes before an unpaid Stripe order is cancelled; `0` disables it | `0`                                 |    No    |
 | `LOG_LEVEL`               | Pino structured logger verbosity (`debug`, `info`, `warn`, `error`) | `debug`                             |    No    |
 
 ---

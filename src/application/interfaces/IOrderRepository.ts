@@ -11,5 +11,7 @@ export interface IOrderRepository {
   countByUserId(userId: string): Promise<number>;
   /** Counts the user's orders with this coupon, leaving out cancelled ones. */
   countCouponRedemptions(userId: string, couponCode: string): Promise<number>;
+  /** Ids, in ascending order, of pending online orders that are still unpaid. */
+  findUnpaidOnlineIds(placedBefore: Date, limit: number, afterId?: string): Promise<string[]>;
   countAll(): Promise<number>;
 }
