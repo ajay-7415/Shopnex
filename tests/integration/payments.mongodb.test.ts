@@ -166,6 +166,33 @@ describeWithReplicaSet('Payments, refunds and returns in MongoDB', () => {
     await expect(returns.findByOrderId(orderId)).resolves.toHaveLength(1);
   });
 
+  it('remembers a refund that is reported before its payment', async () => {
+    const { id } = await createOrder();
+    stripe.pay((await openCheckout(id)).sessionId);
+    const [charge] = [...stripe.charges.values()];
+    stripe.refundFromDashboard(charge.id, 1000);
+    const [intentSucceeded, sessionCompleted, refunded] = stripe.events;
+
+    await expect(deliver(refunded)).rejects.toMatchObject({ code: 'PAYMENT_NOT_READY' });
+    await deliver(sessionCompleted);
+    await deliver(intentSucceeded);
+    await deliver(refunded);
+
+    await expect(payments.findByOrderId(id)).resolves.toMatchObject({
+      status: PaymentStatus.PAID,
+      refundAmount: 10,
+    });
+  });
+
+  it('ignores refunds of payments made outside the shop', async () => {
+    await createPaidOrder();
+    const [charge] = [...stripe.charges.values()];
+    charge.metadata = {};
+    charge.payment_intent = 'pi_from_another_app';
+    stripe.refundFromDashboard(charge.id, 1000);
+    await expect(deliverAll()).resolves.toBeUndefined();
+  });
+
   describe('when a refund is repeated with the same key', () => {
     const refund = (orderId: string, amount?: number) =>
       paymentService.processRefund(orderId, { amount }, 'refund-1');

@@ -197,6 +197,14 @@ export class PaymentService {
         const charge = event.data.object;
         const piId = charge.payment_intent;
         const payment = piId ? await this.paymentRepository.findByPaymentIntentId(piId) : null;
+        // Events arrive in any order. Without its payment this refund would be forgotten.
+        if (!payment && charge.metadata?.orderId) {
+          throw new AppError(
+            'Refund is awaiting the payment it belongs to',
+            503,
+            'PAYMENT_NOT_READY',
+          );
+        }
         if (payment) {
           const refundAmount = charge.amount_refunded / 100;
           if (refundAmount >= (payment.refundAmount ?? 0)) {

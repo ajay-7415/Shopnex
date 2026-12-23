@@ -63,16 +63,17 @@ export class StripeProvider {
     const currency = (params.currency || 'usd').toLowerCase();
     const amountInCents = Math.round(params.amount * 100);
 
+    const metadata = { orderId: params.orderId, orderNumber: params.orderNumber };
+
     const session = await sessions.create(
       {
         payment_method_types: ['card'],
         mode: 'payment',
         customer_email: params.customerEmail,
         client_reference_id: params.orderId,
-        metadata: {
-          orderId: params.orderId,
-          orderNumber: params.orderNumber,
-        },
+        metadata,
+        // Stripe copies this to the charge, which tells our refunds from anyone else's.
+        payment_intent_data: { metadata },
         line_items: [
           {
             price_data: {
