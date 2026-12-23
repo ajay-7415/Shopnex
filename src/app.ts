@@ -55,7 +55,8 @@ export function createApp(): express.Application {
     }),
   );
 
-  app.use(compression());
+  // Smaller bodies take longer to compress than the bytes saved are worth.
+  app.use(compression({ threshold: '4kb' }));
 
   const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim());
   if (env.FRONTEND_URL && !allowedOrigins.includes(env.FRONTEND_URL)) {
