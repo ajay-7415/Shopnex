@@ -3,22 +3,22 @@ import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { OrderStatus } from '../../domain/enums/OrderStatus';
 
 const ShippingAddressValidator = z.object({
-  fullName: z.string().min(2, 'Full name must be at least 2 characters').trim(),
-  phone: z.string().min(5, 'Phone number must be at least 5 characters').trim(),
-  addressLine1: z.string().min(3, 'Address line 1 is required').trim(),
-  addressLine2: z.string().trim().optional(),
-  city: z.string().min(2, 'City is required').trim(),
-  state: z.string().min(2, 'State/Province is required').trim(),
-  postalCode: z.string().min(2, 'Postal code is required').trim(),
-  country: z.string().min(2, 'Country is required').trim(),
+  fullName: z.string().min(2, 'Full name must be at least 2 characters').max(100).trim(),
+  phone: z.string().min(5, 'Phone number must be at least 5 characters').max(30).trim(),
+  addressLine1: z.string().min(3, 'Address line 1 is required').max(200).trim(),
+  addressLine2: z.string().max(200).trim().optional(),
+  city: z.string().min(2, 'City is required').max(100).trim(),
+  state: z.string().min(2, 'State/Province is required').max(100).trim(),
+  postalCode: z.string().min(2, 'Postal code is required').max(20).trim(),
+  country: z.string().min(2, 'Country is required').max(100).trim(),
 });
 
 export const createOrderSchema = z.object({
   body: z.object({
     shippingAddress: ShippingAddressValidator,
     paymentMethod: z.nativeEnum(PaymentMethod).default(PaymentMethod.STRIPE),
-    couponCode: z.string().trim().optional().nullable(),
-    notes: z.string().trim().optional().nullable(),
+    couponCode: z.string().max(50).trim().optional().nullable(),
+    notes: z.string().max(1000).trim().optional().nullable(),
     items: z
       .array(
         z.object({
@@ -27,6 +27,7 @@ export const createOrderSchema = z.object({
           quantity: z.number().int().min(1, 'Quantity must be at least 1'),
         }),
       )
+      .max(100, 'An order can contain at most 100 items')
       .optional(),
   }),
 });
@@ -37,8 +38,8 @@ export const updateOrderStatusSchema = z.object({
   }),
   body: z.object({
     status: z.nativeEnum(OrderStatus),
-    trackingNumber: z.string().trim().optional().nullable(),
-    comment: z.string().trim().optional().nullable(),
+    trackingNumber: z.string().max(100).trim().optional().nullable(),
+    comment: z.string().max(1000).trim().optional().nullable(),
   }),
 });
 
@@ -48,7 +49,7 @@ export const cancelOrderSchema = z.object({
   }),
   body: z
     .object({
-      reason: z.string().trim().optional(),
+      reason: z.string().max(1000).trim().optional(),
     })
     .optional(),
 });

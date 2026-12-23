@@ -18,7 +18,8 @@ export const bulkInventoryUpdateSchema = z.object({
           lowStockThreshold: z.number().int().nonnegative().optional(),
         }),
       )
-      .min(1, 'At least one inventory item is required'),
+      .min(1, 'At least one inventory item is required')
+      .max(500, 'At most 500 inventory items can be updated at once'),
   }),
 });
 
