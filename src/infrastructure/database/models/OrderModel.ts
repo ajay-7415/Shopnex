@@ -142,7 +142,6 @@ const OrderSchema = new Schema<IOrderDocument>(
       type: Schema.Types.ObjectId,
       ref: 'User',
       required: [true, 'User ID is required'],
-      index: true,
     },
     items: {
       type: [OrderItemSchema],
@@ -168,7 +167,6 @@ const OrderSchema = new Schema<IOrderDocument>(
       type: String,
       enum: Object.values(OrderStatus),
       default: OrderStatus.PENDING,
-      index: true,
     },
     checkoutRevision: { type: String, select: false },
     subtotal: {
@@ -243,5 +241,8 @@ const OrderSchema = new Schema<IOrderDocument>(
 );
 
 OrderSchema.index({ createdAt: -1 });
+// Order lists filter by one of these and show the newest first.
+OrderSchema.index({ userId: 1, createdAt: -1 });
+OrderSchema.index({ orderStatus: 1, createdAt: -1 });
 
 export const OrderModel = mongoose.model<IOrderDocument>('Order', OrderSchema);

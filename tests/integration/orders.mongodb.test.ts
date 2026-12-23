@@ -142,6 +142,18 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
     await expect(placeOrder(product.id, 'ONCE')).resolves.toMatchObject({ couponCode: 'ONCE' });
   });
 
+  it('lists the newest orders of a customer or status without sorting in memory', async () => {
+    for (const filter of [{ userId }, { orderStatus: OrderStatus.PENDING }]) {
+      const plan = await OrderModel.find(filter)
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .explain('queryPlanner');
+      const stages = JSON.stringify(plan);
+      expect(stages).toContain(`${Object.keys(filter)[0]}_1_createdAt_-1`);
+      expect(JSON.stringify((plan as any).queryPlanner.winningPlan)).not.toContain('"SORT"');
+    }
+  });
+
   it('finds unpaid online orders and verified purchases', async () => {
     const product = await createProduct('LOOKUP-ITEM');
     const { id } = await placeOrder(product.id);
