@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cash-on-delivery checkout, customer order tracking, and printable receipts for paid orders.
 - Admin CSV export for product catalog pages and a Postman checkout walkthrough.
 - Compose CI checks for repeatable demo seeding and concurrent orders competing for the same stock.
+- Admins can list and open draft, archived, and inactive products (`GET /products/admin/all`, `GET /products/admin/:id`).
+- Customers get welcome, order confirmation, and order status emails.
+- Admins can clear compare-at and cost prices, and lift coupon limits, by sending `null`.
+- Moving a wishlist item to the cart accepts a `variantId`.
 - `UNPAID_ORDER_TTL_MINUTES` cancels Stripe orders left unpaid for that long and returns their stock. Off by default.
 
 ### Fixed
@@ -24,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Coupons enforce their per-customer limit, and cancelled orders give their redemption back.
 - Product updates keep variant ids and omitted variant fields, and update the stock status.
 - Items added to a cart at the same time are all kept.
+- Reviews update the product's average rating and review count, and show the reviewer's first name.
+- Categories report how many products shoppers can see in them.
+- Deleted products can be removed from a wishlist.
+- Emails and Stripe checkout link to `FRONTEND_URL`, or to `APP_URL` without one.
+- Variant SKUs are unique within a product, and the product's stock is always the sum of its variants.
+- Fully discounted orders can be cancelled.
 - Refunded orders can be cancelled to return their stock, and orders with a zero total complete.
 - Reviews are marked as verified purchases only when the customer paid for the product.
 - Stripe webhooks are exempt from the per-IP rate limit.
@@ -34,7 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `JWT_SECRET` must have at least 32 characters when `NODE_ENV` is `production` or `staging`.
 - Orders only move forward in status. `REFUNDED` is set by a refund, not by a status update.
-- Reusing a rotated refresh token ends the session, and changing a password invalidates existing access tokens.
+- Responses are compressed. Public product and category responses may be cached for 30 seconds, and the category tree is cached for up to a minute.
+- Adding a product with variants to the cart requires a `variantId`, as checkout does.
+- Stock updates that set only the total of a product with variants are refused.
+- Reusing a refresh token more than ten seconds after it was replaced ends the session, and changing a password invalidates existing access tokens.
 - Admins cannot change or delete super admin accounts or grant that role.
 - `sortBy` accepts a fixed list of fields, list pages hold at most 100 entries, and JSON bodies are limited to 1 MB.
 - Rejected origins return 403, oversized uploads 413, and uploads must contain real image data.
