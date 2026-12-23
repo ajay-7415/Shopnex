@@ -63,6 +63,23 @@ describe('RedisCacheService (Unit Tests)', () => {
     });
   });
 
+  it('treats characters other than * in a pattern literally', async () => {
+    await cacheService.set('a.b', 1, 60);
+    await cacheService.set('axb', 2, 60);
+
+    await expect(cacheService.delPattern('a.*')).resolves.toBe(1);
+    await expect(cacheService.delPattern('(')).resolves.toBe(0);
+    expect(await cacheService.get('axb')).toBe(2);
+  });
+
+  it('drops the oldest entries when the memory store is full', async () => {
+    for (let i = 0; i <= 1000; i++) await cacheService.set(`key:${i}`, i, 60);
+
+    expect(await cacheService.get('key:0')).toBeNull();
+    expect(await cacheService.get('key:1000')).toBe(1000);
+    expect((await cacheService.isHealthy()).keysCount).toBe(1000);
+  });
+
   describe('flush', () => {
     it('should remove all keys from the cache store', async () => {
       await cacheService.set('k1', 'v1', 60);

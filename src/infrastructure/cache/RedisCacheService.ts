@@ -8,9 +8,15 @@ interface MemoryCacheEntry {
   expiresAt: number | null;
 }
 
+/** Bounds the memory used when Redis is absent. The oldest entries go first. */
+const MAX_MEMORY_ENTRIES = 1000;
+const MAX_RECONNECT_DELAY_MS = 30_000;
+const SCAN_BATCH = 500;
+
 @injectable()
 export class RedisCacheService implements ICacheService {
   private client: Redis | null = null;
+  private connectionFailed = false;
   private readonly memoryStore = new Map<string, MemoryCacheEntry>();
 
   constructor() {
@@ -27,17 +33,24 @@ export class RedisCacheService implements ICacheService {
           lazyConnect: true,
           enableOfflineQueue: false,
           maxRetriesPerRequest: 1,
-          retryStrategy: () => null, // Do not hang if offline
+          // Commands never wait for this: they use the memory store until Redis is ready.
+          retryStrategy: (attempt) => Math.min(attempt * 500, MAX_RECONNECT_DELAY_MS),
         });
 
-        this.client
-          .connect()
-          .then(() => {
-            logger.info('Connected to live Redis cluster');
-          })
-          .catch(() => {
-            logger.warn('Redis connection failed; operating with in-memory cache');
-          });
+        this.client.on('ready', () => {
+          // Entries saved during the outage may be older than what Redis now holds.
+          this.memoryStore.clear();
+          this.connectionFailed = false;
+          logger.info('Connected to Redis');
+        });
+        // Without a listener, ioredis prints every failed attempt. Log each outage once.
+        this.client.on('error', (err: Error) => {
+          if (this.connectionFailed) return;
+          this.connectionFailed = true;
+          logger.warn({ err }, 'Redis unavailable; operating with in-memory cache');
+        });
+        // The error listener reports the failure, and retryStrategy tries again.
+        this.client.connect().catch(() => {});
       } catch {
         logger.warn('Failed to initialize Redis client; falling back to in-memory store');
       }
@@ -90,7 +103,12 @@ export class RedisCacheService implements ICacheService {
     }
 
     const expiresAt = ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : null;
+    this.memoryStore.delete(key);
     this.memoryStore.set(key, { value: serialized, expiresAt });
+    if (this.memoryStore.size > MAX_MEMORY_ENTRIES) {
+      const oldest = this.memoryStore.keys().next();
+      if (!oldest.done) this.memoryStore.delete(oldest.value);
+    }
     return true;
   }
 
@@ -112,17 +130,28 @@ export class RedisCacheService implements ICacheService {
 
     if (this.client?.status === 'ready') {
       try {
-        const keys = await this.client.keys(pattern);
-        if (keys.length > 0) {
-          count = await this.client.del(...keys);
-        }
+        // SCAN and UNLINK work in small steps. KEYS would block Redis for every client.
+        let cursor = '0';
+        do {
+          const [next, keys] = await this.client.scan(
+            cursor,
+            'MATCH',
+            pattern,
+            'COUNT',
+            SCAN_BATCH,
+          );
+          if (keys.length > 0) count += await this.client.unlink(...keys);
+          cursor = next;
+        } while (cursor !== '0');
       } catch {
         // Ignore
       }
     }
 
     // Clear matching memory store keys
-    const regex = new RegExp(`^${pattern.replace(/\*/g, '.*')}$`);
+    const regex = new RegExp(
+      `^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*')}$`,
+    );
     for (const key of this.memoryStore.keys()) {
       if (regex.test(key)) {
         this.memoryStore.delete(key);
@@ -147,9 +176,10 @@ export class RedisCacheService implements ICacheService {
   }
 
   async isHealthy(): Promise<CacheHealthStatus> {
+    const connected = this.client?.status === 'ready';
     return {
-      status: 'healthy',
-      type: this.client?.status === 'ready' ? 'redis' : 'memory',
+      status: this.client && !connected ? 'degraded' : 'healthy',
+      type: connected ? 'redis' : 'memory',
       keysCount: this.memoryStore.size,
     };
   }
