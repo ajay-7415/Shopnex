@@ -1,5 +1,5 @@
 import { UnpaidOrderExpiryService } from '../../application/services/UnpaidOrderExpiryService';
-import { logger } from '../../shared/logger/Logger';
+import { startPeriodicTask } from './periodicTask';
 
 const MINUTE_MS = 60_000;
 const MAX_INTERVAL_MS = 5 * MINUTE_MS;
@@ -14,26 +14,7 @@ export function startUnpaidOrderExpiry(
   ttlMinutes: number,
 ): () => Promise<void> {
   const ttlMs = ttlMinutes * MINUTE_MS;
-  const stop = new AbortController();
-  let running: Promise<void> | undefined;
-
-  const timer = setInterval(
-    () => {
-      running ??= service
-        .cancelOrdersPlacedBefore(new Date(Date.now() - ttlMs), stop.signal)
-        .then(() => undefined)
-        .catch((err: unknown) => logger.error({ err }, 'Unpaid order expiry failed'))
-        .finally(() => {
-          running = undefined;
-        });
-    },
-    Math.min(ttlMs, MAX_INTERVAL_MS),
+  return startPeriodicTask('Unpaid order expiry', Math.min(ttlMs, MAX_INTERVAL_MS), (signal) =>
+    service.cancelOrdersPlacedBefore(new Date(Date.now() - ttlMs), signal),
   );
-  timer.unref();
-
-  return async () => {
-    clearInterval(timer);
-    stop.abort();
-    await running;
-  };
 }
