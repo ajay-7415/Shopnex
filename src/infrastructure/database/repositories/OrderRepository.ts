@@ -127,7 +127,10 @@ export class OrderRepository implements IOrderRepository {
 
     const [docs, total] = await Promise.all([
       OrderModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
-      OrderModel.countDocuments(filter),
+      // Counting every order one by one is slow, and MongoDB already keeps the total.
+      Object.keys(filter).length === 0
+        ? OrderModel.estimatedDocumentCount()
+        : OrderModel.countDocuments(filter),
     ]);
 
     return {

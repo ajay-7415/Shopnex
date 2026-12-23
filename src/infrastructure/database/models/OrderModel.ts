@@ -161,7 +161,6 @@ const OrderSchema = new Schema<IOrderDocument>(
       type: String,
       enum: Object.values(PaymentStatus),
       default: PaymentStatus.PENDING,
-      index: true,
     },
     orderStatus: {
       type: String,
@@ -244,5 +243,7 @@ OrderSchema.index({ createdAt: -1 });
 // Order lists filter by one of these and show the newest first.
 OrderSchema.index({ userId: 1, createdAt: -1 });
 OrderSchema.index({ orderStatus: 1, createdAt: -1 });
+// Holds every field the revenue reports need, so they do not load the orders.
+OrderSchema.index({ paymentStatus: 1, createdAt: 1, orderStatus: 1, totalAmount: 1 });
 
 export const OrderModel = mongoose.model<IOrderDocument>('Order', OrderSchema);

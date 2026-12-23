@@ -191,6 +191,25 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
     }
   });
 
+  it('reports revenue from the index, and the number of orders from metadata', async () => {
+    const paid = { paymentStatus: PaymentStatus.PAID, orderStatus: { $ne: OrderStatus.CANCELLED } };
+    const explained = await OrderModel.aggregate([
+      { $match: paid },
+      { $group: { _id: null, revenue: { $sum: '$totalAmount' } } },
+    ]).explain('executionStats');
+    const plan = JSON.stringify(explained);
+    expect(plan).toContain('paymentStatus_1_createdAt_1_orderStatus_1_totalAmount_1');
+    expect(plan).toContain('"totalDocsExamined":0');
+
+    const count = jest.spyOn(OrderModel, 'countDocuments');
+    const { total } = await orders.findAll({});
+    expect(count).not.toHaveBeenCalled();
+    expect(total).toBe(await OrderModel.countDocuments());
+    await expect(orders.findAll({ status: OrderStatus.CANCELLED })).resolves.toMatchObject({
+      total: await OrderModel.countDocuments({ orderStatus: OrderStatus.CANCELLED }),
+    });
+  });
+
   it('finds unpaid online orders and verified purchases', async () => {
     const product = await createProduct('LOOKUP-ITEM');
     const { id } = await placeOrder(product.id);
