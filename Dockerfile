@@ -25,13 +25,12 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 
-# Use existing unprivileged 'node' user for security compliance
-USER node
+# The files belong to root, so a compromised process cannot change the code it runs.
+COPY --from=builder /app/package*.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
 
-# Copy production artifacts with correct ownership
-COPY --chown=node:node --from=builder /app/package*.json ./
-COPY --chown=node:node --from=builder /app/node_modules ./node_modules
-COPY --chown=node:node --from=builder /app/dist ./dist
+USER node
 
 EXPOSE 3000
 
