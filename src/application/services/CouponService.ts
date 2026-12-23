@@ -1,6 +1,7 @@
 import { OrderPricingCalculator } from '../../domain/services/OrderPricingCalculator';
 import { injectable, inject } from 'tsyringe';
 import { ICouponRepository } from '../interfaces/ICouponRepository';
+import { IOrderRepository } from '../interfaces/IOrderRepository';
 import { ICoupon } from '../../domain/entities/Coupon';
 import {
   CreateCouponDto,
@@ -15,6 +16,8 @@ export class CouponService {
   constructor(
     @inject('ICouponRepository')
     private couponRepository: ICouponRepository,
+    @inject('IOrderRepository')
+    private orderRepository: Pick<IOrderRepository, 'countCouponRedemptions'>,
   ) {}
 
   async createCoupon(dto: CreateCouponDto): Promise<ICoupon> {
@@ -144,7 +147,7 @@ export class CouponService {
     return this.couponRepository.delete(id);
   }
 
-  async validateCoupon(dto: ValidateCouponDto): Promise<CouponValidationResult> {
+  async validateCoupon(userId: string, dto: ValidateCouponDto): Promise<CouponValidationResult> {
     const coupon = await this.couponRepository.findByCode(dto.code);
     if (!coupon) {
       throw new NotFoundError('Coupon');
@@ -155,6 +158,7 @@ export class CouponService {
       dto.cartSubtotal,
       dto.itemCategoryIds,
       dto.itemProductIds,
+      await this.orderRepository.countCouponRedemptions(userId, coupon.code),
     );
     const discount = OrderPricingCalculator.calculateCouponDiscount(coupon, dto.cartSubtotal);
     const finalTotal = Math.max(0, Math.round((dto.cartSubtotal - discount) * 100) / 100);

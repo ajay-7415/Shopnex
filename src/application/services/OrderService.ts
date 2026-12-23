@@ -98,16 +98,21 @@ export class OrderService {
 
       const subtotal = Number(orderItems.reduce((acc, curr) => acc + curr.itemTotal, 0).toFixed(2));
       let discount = 0;
-      const appliedCouponCode = dto.couponCode || null;
+      let appliedCouponCode: string | null = null;
 
-      if (appliedCouponCode) {
-        const coupon = await this.couponRepository.findByCode(appliedCouponCode);
+      if (dto.couponCode) {
+        const coupon = await this.couponRepository.findByCode(dto.couponCode);
+        const redemptionsByUser = coupon
+          ? await this.orderRepository.countCouponRedemptions(userId, coupon.code)
+          : 0;
         OrderPricingCalculator.validateCoupon(
           coupon,
           subtotal,
           [...categoryIds],
           orderItems.map((item) => item.productId),
+          redemptionsByUser,
         );
+        appliedCouponCode = coupon.code;
         discount = OrderPricingCalculator.calculateCouponDiscount(coupon, subtotal);
         await this.couponRepository.incrementUsedCount(coupon.id);
       }

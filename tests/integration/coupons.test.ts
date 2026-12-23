@@ -55,9 +55,11 @@ describe('Coupon Endpoints (Integration Tests)', () => {
       update: jest.fn(),
       delete: jest.fn(),
       incrementUsedCount: jest.fn(),
+      decrementUsedCount: jest.fn(),
     };
 
     container.registerInstance('ICouponRepository', mockCouponRepo);
+    container.registerInstance('IOrderRepository', { countCouponRedemptions: async () => 0 });
     app = createApp();
   });
 

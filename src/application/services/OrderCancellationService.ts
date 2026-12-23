@@ -5,6 +5,7 @@ import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { PaymentStatus } from '../../domain/enums/PaymentStatus';
 import { StripeProvider } from '../../infrastructure/payment/StripeProvider';
 import { NotFoundError, ValidationError } from '../../shared/errors';
+import { ICouponRepository } from '../interfaces/ICouponRepository';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
 import { IPaymentRepository } from '../interfaces/IPaymentRepository';
 import { IProductRepository } from '../interfaces/IProductRepository';
@@ -17,6 +18,8 @@ export class OrderCancellationService {
     private readonly orderRepository: Pick<IOrderRepository, 'update'>,
     @inject('IProductRepository')
     private readonly productRepository: Pick<IProductRepository, 'findById' | 'updateStock'>,
+    @inject('ICouponRepository')
+    private readonly couponRepository: Pick<ICouponRepository, 'decrementUsedCount'>,
     @inject('IPaymentRepository')
     private readonly paymentRepository: Pick<IPaymentRepository, 'findByOrderId'>,
     @inject(StripeProvider)
@@ -41,6 +44,7 @@ export class OrderCancellationService {
 
     await this.closeCheckout(order);
     await this.restoreStock(order.items);
+    if (order.couponCode) await this.couponRepository.decrementUsedCount(order.couponCode);
     return cancelled;
   }
 

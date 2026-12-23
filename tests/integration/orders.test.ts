@@ -114,6 +114,7 @@ describe('Order Endpoints (Integration Tests)', () => {
         .mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
       countByUserId: jest.fn().mockResolvedValue(1),
       countAll: jest.fn().mockResolvedValue(1),
+      countCouponRedemptions: jest.fn().mockResolvedValue(0),
     };
 
     mockProductRepo = {
@@ -165,6 +166,7 @@ describe('Order Endpoints (Integration Tests)', () => {
       update: jest.fn(),
       delete: jest.fn(),
       incrementUsedCount: jest.fn(),
+      decrementUsedCount: jest.fn(),
     };
 
     container.registerInstance('IOrderRepository', mockOrderRepo);

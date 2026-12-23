@@ -99,6 +99,7 @@ describe('PaymentService (Unit Tests)', () => {
       update: jest.fn(),
       countByUserId: jest.fn(),
       countAll: jest.fn(),
+      countCouponRedemptions: jest.fn(),
     };
 
     mockStripeProvider = {

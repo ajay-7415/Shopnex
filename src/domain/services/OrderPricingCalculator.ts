@@ -24,6 +24,7 @@ export class OrderPricingCalculator {
     subtotal: number,
     categoryIds: readonly string[] = [],
     productIds: readonly string[] = [],
+    redemptionsByUser = 0,
   ): asserts coupon is ICoupon {
     if (!coupon || !coupon.isActive) {
       throw new ValidationError('Invalid or inactive coupon code');
@@ -46,6 +47,10 @@ export class OrderPricingCalculator {
 
     if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
       throw new ValidationError('Coupon usage limit reached');
+    }
+
+    if (coupon.perUserLimit && redemptionsByUser >= coupon.perUserLimit) {
+      throw new ValidationError('You have already used this coupon the maximum number of times');
     }
 
     if (

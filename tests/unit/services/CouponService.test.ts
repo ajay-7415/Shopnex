@@ -6,6 +6,7 @@ import { ICoupon } from '../../../src/domain/entities/Coupon';
 
 describe('CouponService (Unit Tests)', () => {
   let couponService: CouponService;
+  const countCouponRedemptions = jest.fn();
   let mockCouponRepo: jest.Mocked<ICouponRepository>;
 
   const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
@@ -59,9 +60,11 @@ describe('CouponService (Unit Tests)', () => {
       update: jest.fn(),
       delete: jest.fn(),
       incrementUsedCount: jest.fn(),
+      decrementUsedCount: jest.fn(),
     };
 
-    couponService = new CouponService(mockCouponRepo);
+    countCouponRedemptions.mockResolvedValue(0);
+    couponService = new CouponService(mockCouponRepo, { countCouponRedemptions });
   });
 
   describe('createCoupon', () => {
@@ -125,7 +128,7 @@ describe('CouponService (Unit Tests)', () => {
     it('should calculate percentage discount correctly with cap', async () => {
       mockCouponRepo.findByCode.mockResolvedValue(samplePercentageCoupon);
 
-      const result = await couponService.validateCoupon({
+      const result = await couponService.validateCoupon('user-1', {
         code: 'SAVE20',
         cartSubtotal: 200, // 20% of 200 is 40, but capped at 30
       });
@@ -138,7 +141,7 @@ describe('CouponService (Unit Tests)', () => {
     it('should calculate percentage discount correctly without exceeding cap', async () => {
       mockCouponRepo.findByCode.mockResolvedValue(samplePercentageCoupon);
 
-      const result = await couponService.validateCoupon({
+      const result = await couponService.validateCoupon('user-1', {
         code: 'SAVE20',
         cartSubtotal: 100, // 20% of 100 is 20 (less than cap 30)
       });
@@ -151,7 +154,7 @@ describe('CouponService (Unit Tests)', () => {
     it('should calculate fixed discount correctly', async () => {
       mockCouponRepo.findByCode.mockResolvedValue(sampleFixedCoupon);
 
-      const result = await couponService.validateCoupon({
+      const result = await couponService.validateCoupon('user-1', {
         code: 'FLAT15',
         cartSubtotal: 50,
       });
@@ -165,7 +168,7 @@ describe('CouponService (Unit Tests)', () => {
       mockCouponRepo.findByCode.mockResolvedValue(null);
 
       await expect(
-        couponService.validateCoupon({
+        couponService.validateCoupon('user-1', {
           code: 'NONEXISTENT',
           cartSubtotal: 100,
         }),
@@ -179,7 +182,7 @@ describe('CouponService (Unit Tests)', () => {
       });
 
       await expect(
-        couponService.validateCoupon({
+        couponService.validateCoupon('user-1', {
           code: 'SAVE20',
           cartSubtotal: 100,
         }),
@@ -193,7 +196,7 @@ describe('CouponService (Unit Tests)', () => {
       });
 
       await expect(
-        couponService.validateCoupon({
+        couponService.validateCoupon('user-1', {
           code: 'SAVE20',
           cartSubtotal: 100,
         }),
@@ -208,18 +211,28 @@ describe('CouponService (Unit Tests)', () => {
       });
 
       await expect(
-        couponService.validateCoupon({
+        couponService.validateCoupon('user-1', {
           code: 'SAVE20',
           cartSubtotal: 100,
         }),
       ).rejects.toThrow(ValidationError);
     });
 
+    it('refuses a coupon the user has already redeemed up to its limit', async () => {
+      mockCouponRepo.findByCode.mockResolvedValue({ ...samplePercentageCoupon, perUserLimit: 2 });
+      countCouponRedemptions.mockResolvedValue(2);
+
+      await expect(
+        couponService.validateCoupon('user-1', { code: 'save20', cartSubtotal: 200 }),
+      ).rejects.toThrow('already used this coupon');
+      expect(countCouponRedemptions).toHaveBeenCalledWith('user-1', samplePercentageCoupon.code);
+    });
+
     it('should throw ValidationError if subtotal is less than minimum order amount', async () => {
       mockCouponRepo.findByCode.mockResolvedValue(samplePercentageCoupon); // minOrderAmount is 50
 
       await expect(
-        couponService.validateCoupon({
+        couponService.validateCoupon('user-1', {
           code: 'SAVE20',
           cartSubtotal: 30,
         }),
@@ -233,7 +246,7 @@ describe('CouponService (Unit Tests)', () => {
       });
 
       await expect(
-        couponService.validateCoupon({
+        couponService.validateCoupon('user-1', {
           code: 'SAVE20',
           cartSubtotal: 100,
           itemCategoryIds: ['cat-electronics'],

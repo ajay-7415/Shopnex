@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { injectable } from 'tsyringe';
 import { IOrderRepository } from '../../../application/interfaces/IOrderRepository';
 import { IOrder, IOrderItem } from '../../../domain/entities/Order';
+import { OrderStatus } from '../../../domain/enums/OrderStatus';
 import { OrderModel, IOrderDocument } from '../models/OrderModel';
 import { OrderQueryDto } from '../../../application/dtos/order.dto';
 
@@ -148,6 +149,14 @@ export class OrderRepository implements IOrderRepository {
       return 0;
     }
     return OrderModel.countDocuments({ userId: new mongoose.Types.ObjectId(userId) });
+  }
+
+  async countCouponRedemptions(userId: string, couponCode: string): Promise<number> {
+    return OrderModel.countDocuments({
+      userId: new mongoose.Types.ObjectId(userId),
+      couponCode,
+      orderStatus: { $ne: OrderStatus.CANCELLED },
+    });
   }
 
   async countAll(): Promise<number> {

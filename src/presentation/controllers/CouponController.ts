@@ -64,7 +64,7 @@ export class CouponController {
   };
 
   validateCoupon = async (req: Request, res: Response): Promise<void> => {
-    const result = await this.couponService.validateCoupon(req.body);
+    const result = await this.couponService.validateCoupon(req.user!.id, req.body);
     sendSuccess(res, result, 'Coupon validated successfully');
   };
 }

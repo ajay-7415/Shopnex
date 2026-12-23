@@ -9,5 +9,7 @@ export interface IOrderRepository {
   findAll(query: OrderQueryDto): Promise<{ orders: IOrder[]; total: number }>;
   update(id: string, data: Partial<IOrder>): Promise<IOrder | null>;
   countByUserId(userId: string): Promise<number>;
+  /** Counts the user's orders with this coupon, leaving out cancelled ones. */
+  countCouponRedemptions(userId: string, couponCode: string): Promise<number>;
   countAll(): Promise<number>;
 }

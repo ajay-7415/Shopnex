@@ -114,6 +114,7 @@ describe('Payment Endpoints (Integration Tests)', () => {
         .mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
       countByUserId: jest.fn(),
       countAll: jest.fn(),
+      countCouponRedemptions: jest.fn(),
     };
 
     mockStripeProvider = {

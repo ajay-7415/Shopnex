@@ -124,6 +124,7 @@ describe('OrderService (Unit Tests)', () => {
         .mockImplementation((id, data) => Promise.resolve({ ...mockOrder, ...data })),
       countByUserId: jest.fn().mockResolvedValue(1),
       countAll: jest.fn().mockResolvedValue(1),
+      countCouponRedemptions: jest.fn().mockResolvedValue(0),
     };
 
     mockProductRepo = {
@@ -155,6 +156,7 @@ describe('OrderService (Unit Tests)', () => {
       update: jest.fn(),
       delete: jest.fn(),
       incrementUsedCount: jest.fn(),
+      decrementUsedCount: jest.fn(),
     };
 
     orderService = new OrderService(
@@ -166,6 +168,7 @@ describe('OrderService (Unit Tests)', () => {
       new OrderCancellationService(
         mockOrderRepo,
         mockProductRepo,
+        mockCouponRepo,
         { findByOrderId: findPaymentForOrder.mockResolvedValue(null) },
         { expireCheckoutSession: expireCheckoutSession.mockResolvedValue(undefined) },
       ),
@@ -312,6 +315,36 @@ describe('OrderService (Unit Tests)', () => {
       expect(mockCouponRepo.incrementUsedCount).toHaveBeenCalledWith('coup-1');
     });
 
+    it('refuses a coupon the customer has already used up', async () => {
+      mockCouponRepo.findByCode.mockResolvedValue({
+        id: 'coup-1',
+        code: 'WELCOME',
+        discountType: 'percentage',
+        discountAmount: 10,
+        expiryDate: new Date(Date.now() + 86400000),
+        usedCount: 1,
+        perUserLimit: 1,
+        isActive: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      const placeOrder = () =>
+        orderService.createOrder(userId, {
+          shippingAddress: mockShippingAddress,
+          paymentMethod: 'stripe',
+          couponCode: 'welcome',
+          items: [{ productId: 'prod-1', quantity: 1 }],
+        });
+
+      // The canonical code is stored, so the next order finds this redemption.
+      await expect(placeOrder()).resolves.toMatchObject({ couponCode: 'WELCOME' });
+
+      mockOrderRepo.countCouponRedemptions.mockResolvedValue(1);
+      await expect(placeOrder()).rejects.toThrow('already used this coupon');
+      expect(mockOrderRepo.countCouponRedemptions).toHaveBeenCalledWith(userId, 'WELCOME');
+      expect(mockOrderRepo.create).toHaveBeenCalledTimes(1);
+    });
+
     it('should throw ValidationError if coupon is expired', async () => {
       const expiredCoupon: ICoupon = {
         id: 'coup-1',
@@ -411,6 +444,14 @@ describe('OrderService (Unit Tests)', () => {
 
       expect(result.orderStatus).toBe(OrderStatus.CANCELLED);
       expect(mockProductRepo.updateStock).toHaveBeenCalledWith('prod-1', 12, undefined);
+    });
+
+    it('gives back the coupon redemption of a cancelled order', async () => {
+      mockOrderRepo.findById.mockResolvedValue({ ...mockOrder, couponCode: 'SAVE10' });
+
+      await orderService.cancelOrder(userId, 'order-1', {});
+
+      expect(mockCouponRepo.decrementUsedCount).toHaveBeenCalledWith('SAVE10');
     });
 
     it('should throw ValidationError when attempting to cancel shipped order', async () => {

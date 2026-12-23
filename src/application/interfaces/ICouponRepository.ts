@@ -10,5 +10,7 @@ export interface ICouponRepository {
   create(couponData: Partial<ICoupon>): Promise<ICoupon>;
   update(id: string, couponData: Partial<ICoupon>): Promise<ICoupon | null>;
   delete(id: string): Promise<boolean>;
+  /** Gives back one redemption, for an order that was cancelled. */
+  decrementUsedCount(code: string): Promise<void>;
   incrementUsedCount(id: string): Promise<ICoupon | null>;
 }

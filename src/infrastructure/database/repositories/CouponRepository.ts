@@ -130,6 +130,13 @@ export class CouponRepository implements ICouponRepository {
     return !!res;
   }
 
+  async decrementUsedCount(code: string): Promise<void> {
+    await CouponModel.updateOne(
+      { code: code.toUpperCase().trim(), usedCount: { $gt: 0 } },
+      { $inc: { usedCount: -1 } },
+    );
+  }
+
   async incrementUsedCount(id: string): Promise<ICoupon | null> {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return null;
