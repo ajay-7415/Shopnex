@@ -4,8 +4,10 @@ import { IProductRepository } from '../../../src/application/interfaces/IProduct
 import { ICategoryRepository } from '../../../src/application/interfaces/ICategoryRepository';
 import { NotFoundError, ConflictError } from '../../../src/shared/errors';
 import { IProduct } from '../../../src/domain/entities/Product';
+import { ProductQueryDto } from '../../../src/application/dtos/product.dto';
 import { updateProductSchema } from '../../../src/presentation/validators/product.validator';
 import { ProductStatus } from '../../../src/domain/enums/ProductStatus';
+import { RedisCacheService } from '../../../src/infrastructure/cache/RedisCacheService';
 
 describe('ProductService (Unit Tests)', () => {
   let productService: ProductService;
@@ -84,9 +86,12 @@ describe('ProductService (Unit Tests)', () => {
       updateChildrenLevel: jest.fn(),
     };
 
-    productService = new ProductService(mockProductRepo, mockCategoryRepo, {
-      run: (operation) => operation(),
-    });
+    productService = new ProductService(
+      mockProductRepo,
+      mockCategoryRepo,
+      { run: (operation) => operation() },
+      new RedisCacheService(),
+    );
   });
 
   describe('createProduct', () => {
@@ -189,6 +194,29 @@ describe('ProductService (Unit Tests)', () => {
       const result = await productService.listProducts({ page: 1, limit: 10 });
       expect(result.products).toHaveLength(1);
       expect(result.meta.total).toBe(1);
+    });
+
+    it('counts the storefront once for visitors who browse without filters', async () => {
+      const count = jest.fn().mockResolvedValue(42);
+      mockProductRepo.findAll.mockImplementation(async (_query, reuseTotal) => ({
+        products: [],
+        total: reuseTotal ? await reuseTotal(count) : 7,
+      }));
+      const total = async (query: ProductQueryDto) =>
+        (await productService.listProducts(query)).meta.total;
+      const storefrontOnly = true;
+
+      await expect(total({ storefrontOnly })).resolves.toBe(42);
+      await expect(total({ storefrontOnly, page: 3, sortBy: 'price' })).resolves.toBe(42);
+      expect(count).toHaveBeenCalledTimes(1);
+
+      await total({ storefrontOnly, inStock: true });
+      expect(count).toHaveBeenCalledTimes(2);
+
+      // Lists of their own, and the admin list, which must be exact.
+      await expect(total({ storefrontOnly, categoryId: 'cat-1' })).resolves.toBe(7);
+      await expect(total({ storefrontOnly, search: 'lamp' })).resolves.toBe(7);
+      await expect(total({})).resolves.toBe(7);
     });
 
     it('should return featured products list', async () => {

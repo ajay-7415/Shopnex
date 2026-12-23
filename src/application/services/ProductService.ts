@@ -1,4 +1,5 @@
 import { injectable, inject } from 'tsyringe';
+import { ICacheService } from '../interfaces/ICacheService';
 import { IProductRepository } from '../interfaces/IProductRepository';
 import { ITransactionRunner } from '../interfaces/ITransactionRunner';
 import { ICategoryRepository } from '../interfaces/ICategoryRepository';
@@ -16,6 +17,18 @@ import { NotFoundError, ConflictError } from '../../shared/errors';
 import { toSlug } from '../../shared/utils/slugify';
 import { parsePagination, buildPaginationMeta } from '../../shared/utils/pagination';
 
+/** How long the number of products may be out of date. Matches how long clients keep a list. */
+const TOTAL_TTL_SECONDS = 30;
+/** Query options for which that number is shared. Any other option makes a list its own. */
+const UNFILTERED_OPTIONS = new Set([
+  'page',
+  'limit',
+  'sortBy',
+  'sortOrder',
+  'storefrontOnly',
+  'inStock',
+]);
+
 @injectable()
 export class ProductService {
   constructor(
@@ -25,6 +38,8 @@ export class ProductService {
     private readonly categoryRepository: ICategoryRepository,
     @inject('ITransactionRunner')
     private readonly transactions: ITransactionRunner,
+    @inject('ICacheService')
+    private readonly cache: Pick<ICacheService, 'getOrLoad'>,
   ) {}
 
   async createProduct(dto: CreateProductDto): Promise<IProduct> {
@@ -118,16 +133,33 @@ export class ProductService {
 
   async listProducts(query: ProductQueryDto) {
     const pagination = parsePagination({ page: query.page, limit: query.limit });
-    const { products, total } = await this.productRepository.findAll({
-      ...query,
-      page: pagination.page,
-      limit: pagination.limit,
-    });
+    const { products, total } = await this.productRepository.findAll(
+      { ...query, page: pagination.page, limit: pagination.limit },
+      this.sharedTotal(query),
+    );
 
     return {
       products,
       meta: buildPaginationMeta(pagination.page, pagination.limit, total),
     };
+  }
+
+  /**
+   * Counting the whole storefront takes far longer than reading one page of it, and every
+   * visitor who browses without filters needs the same number. Other filters match fewer
+   * products and have too many combinations to keep.
+   */
+  private sharedTotal(
+    query: ProductQueryDto,
+  ): ((count: () => Promise<number>) => Promise<number>) | undefined {
+    const { storefrontOnly, inStock } = query;
+    const isFiltered = Object.entries(query).some(
+      ([name, value]) => value !== undefined && !UNFILTERED_OPTIONS.has(name),
+    );
+    if (!storefrontOnly || isFiltered) return undefined;
+
+    const key = `products:total:${inStock ? 'in-stock' : 'all'}`;
+    return (count) => this.cache.getOrLoad(key, TOTAL_TTL_SECONDS, count);
   }
 
   async getFeaturedProducts(limit = 10): Promise<IProduct[]> {

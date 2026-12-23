@@ -11,6 +11,7 @@ import { ProductService } from '../../src/application/services/ProductService';
 import { OrderStatus } from '../../src/domain/enums/OrderStatus';
 import { PaymentStatus } from '../../src/domain/enums/PaymentStatus';
 import { ProductStatus } from '../../src/domain/enums/ProductStatus';
+import { RedisCacheService } from '../../src/infrastructure/cache/RedisCacheService';
 import { MongoTransactionRunner } from '../../src/infrastructure/database/MongoTransactionRunner';
 import { CartModel } from '../../src/infrastructure/database/models/CartModel';
 import { CouponModel } from '../../src/infrastructure/database/models/CouponModel';
@@ -135,7 +136,12 @@ describeWithReplicaSet('Carts and orders in MongoDB', () => {
       variants: [{ sku: 'EDITED-V1', name: 'V1', price: 100, stock: 10 }],
     });
     const variantId = product!.variants[0].id!;
-    const productService = new ProductService(products, new CategoryRepository(), transactions);
+    const productService = new ProductService(
+      products,
+      new CategoryRepository(),
+      transactions,
+      new RedisCacheService(),
+    );
 
     let sold = false;
     const read = products.findById.bind(products);

@@ -120,7 +120,10 @@ export class ProductRepository implements IProductRepository {
     return product ? toEntity(product) : null;
   }
 
-  async findAll(query: ProductQueryDto): Promise<{ products: IProduct[]; total: number }> {
+  async findAll(
+    query: ProductQueryDto,
+    reuseTotal?: (count: () => Promise<number>) => Promise<number>,
+  ): Promise<{ products: IProduct[]; total: number }> {
     const filter = buildProductFilter(query);
     const page = Math.max(1, query.page || 1);
     const limit = Math.max(1, Math.min(100, query.limit || 20));
@@ -132,7 +135,9 @@ export class ProductRepository implements IProductRepository {
 
     const findPage = () =>
       ProductModel.find(filter).sort(sort).skip(skip).limit(limit).lean<ProductRecord[]>();
+
     const count = () => ProductModel.countDocuments(filter);
+    const countMatches = () => (reuseTotal ? reuseTotal(count) : count());
 
     let docs: ProductRecord[];
     let total: number;
@@ -141,9 +146,9 @@ export class ProductRepository implements IProductRepository {
       // page of results already tells how many there are.
       docs = await findPage();
       const isLastPage = docs.length < limit && (docs.length > 0 || page === 1);
-      total = isLastPage ? skip + docs.length : await count();
+      total = isLastPage ? skip + docs.length : await countMatches();
     } else {
-      [docs, total] = await Promise.all([findPage(), count()]);
+      [docs, total] = await Promise.all([findPage(), countMatches()]);
     }
 
     return {
