@@ -127,7 +127,7 @@ export class ProductService {
   }
 
   async getFeaturedProducts(limit = 10): Promise<IProduct[]> {
-    return this.productRepository.findFeatured(limit);
+    return this.productRepository.findFeatured(parsePagination({ limit }).limit);
   }
 
   async updateProduct(id: string, dto: UpdateProductDto): Promise<IProduct> {

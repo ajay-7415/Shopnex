@@ -10,18 +10,21 @@ export interface PaginationQuery {
   sort: Record<string, 1 | -1>;
 }
 
+function toWholeNumber(value: unknown, fallback: number): number {
+  const parsed = value === undefined ? fallback : Number(value);
+  return Number.isFinite(parsed) ? Math.trunc(parsed) : fallback;
+}
+
 /**
  * Parse pagination parameters from request query.
  * Enforces defaults and maximum limits.
  */
 export function parsePagination(query: Record<string, unknown>): PaginationQuery {
-  const rawPage = query.page !== undefined ? Number(query.page) : CONSTANTS.PAGINATION.DEFAULT_PAGE;
-  const page = Math.max(1, isNaN(rawPage) ? CONSTANTS.PAGINATION.DEFAULT_PAGE : rawPage);
-
-  const rawLimit =
-    query.limit !== undefined ? Number(query.limit) : CONSTANTS.PAGINATION.DEFAULT_LIMIT;
-  const parsedLimit = isNaN(rawLimit) ? CONSTANTS.PAGINATION.DEFAULT_LIMIT : rawLimit;
-  const limit = Math.min(Math.max(1, parsedLimit), CONSTANTS.PAGINATION.MAX_LIMIT);
+  const { DEFAULT_PAGE, DEFAULT_LIMIT, MAX_LIMIT } = CONSTANTS.PAGINATION;
+  const limit = Math.min(Math.max(1, toWholeNumber(query.limit, DEFAULT_LIMIT)), MAX_LIMIT);
+  // MongoDB rejects a skip beyond the safe integer range.
+  const maxPage = Math.floor(Number.MAX_SAFE_INTEGER / limit);
+  const page = Math.min(Math.max(1, toWholeNumber(query.page, DEFAULT_PAGE)), maxPage);
 
   const skip = (page - 1) * limit;
 

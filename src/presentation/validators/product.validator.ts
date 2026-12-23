@@ -87,7 +87,7 @@ export const productQuerySchema = z.object({
   query: z.object({
     page: z.string().regex(/^\d+$/).transform(Number).optional(),
     limit: z.string().regex(/^\d+$/).transform(Number).optional(),
-    search: z.string().trim().optional(),
+    search: z.string().trim().max(100).optional(),
     categoryId: z.string().optional(),
     minPrice: z
       .string()
@@ -113,7 +113,19 @@ export const productQuerySchema = z.object({
       .transform((val) => val === 'true')
       .optional(),
     tags: z.union([z.string(), z.array(z.string())]).optional(),
-    sortBy: z.string().trim().optional(),
+    // costPrice is left out: sorting by it would reveal margins to the public.
+    sortBy: z
+      .enum([
+        'createdAt',
+        'updatedAt',
+        'name',
+        'price',
+        'compareAtPrice',
+        'stock',
+        'averageRating',
+        'reviewCount',
+      ])
+      .optional(),
     sortOrder: z.enum(['asc', 'desc']).optional(),
   }),
 });

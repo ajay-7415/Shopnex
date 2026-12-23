@@ -146,6 +146,13 @@ describe('Coupon Endpoints (Integration Tests)', () => {
   });
 
   describe('GET /api/v1/coupons (Admin)', () => {
+    it('rejects a repeated search parameter instead of failing (400)', async () => {
+      await request(app)
+        .get('/api/v1/coupons?search=a&search=b')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(400);
+    });
+
     it('should return paginated coupons for admin', async () => {
       mockCouponRepo.findAll.mockResolvedValue({
         coupons: [mockCoupon],

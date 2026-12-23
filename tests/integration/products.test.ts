@@ -116,6 +116,28 @@ describe('Product Endpoints (Integration Tests)', () => {
       expect(res.body.data[0]).not.toHaveProperty('costPrice');
     });
 
+    it.each(['costPrice', '$where', 'variants'])('refuses to sort by %s', async (sortBy) => {
+      await request(app).get('/api/v1/products').query({ sortBy }).expect(400);
+    });
+
+    it('sorts by a public field', async () => {
+      mockProductRepo.findAll.mockResolvedValue({ products: [], total: 0 });
+      await request(app).get('/api/v1/products?sortBy=price&sortOrder=asc').expect(200);
+      expect(mockProductRepo.findAll).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sortBy: 'price', sortOrder: 'asc' }),
+      );
+    });
+
+    it.each([
+      ['1000000', 100],
+      ['0', 1],
+      ['abc', 20],
+    ])('bounds the featured limit %s', async (limit, expected) => {
+      mockProductRepo.findFeatured.mockResolvedValue([]);
+      await request(app).get('/api/v1/products/featured').query({ limit }).expect(200);
+      expect(mockProductRepo.findFeatured).toHaveBeenLastCalledWith(expected);
+    });
+
     it('GET /api/v1/products/:id should return product by ID', async () => {
       mockProductRepo.findById.mockResolvedValue(mockProduct);
 

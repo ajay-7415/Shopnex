@@ -37,6 +37,16 @@ describe('Pagination Utility', () => {
       expect(result.limit).toBe(100);
     });
 
+    it('falls back or rounds down when a number is not a whole one', () => {
+      expect(parsePagination({ page: 'abc', limit: 'abc' })).toMatchObject({ page: 1, limit: 20 });
+      expect(parsePagination({ page: '2.9', limit: '10.5' })).toMatchObject({ page: 2, limit: 10 });
+      expect(parsePagination({ page: '9'.repeat(400) }).page).toBe(1);
+    });
+
+    it('keeps skip within the range MongoDB accepts', () => {
+      expect(Number.isSafeInteger(parsePagination({ page: '9'.repeat(20) }).skip)).toBe(true);
+    });
+
     it('should parse sort parameter ascending', () => {
       const result = parsePagination({ sort: 'price:asc' });
 

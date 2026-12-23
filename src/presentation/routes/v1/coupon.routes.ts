@@ -6,6 +6,7 @@ import { authenticate } from '../../middleware/auth.middleware';
 import { authorize } from '../../middleware/rbac.middleware';
 import { UserRole } from '../../../domain/enums/UserRole';
 import {
+  couponQuerySchema,
   createCouponSchema,
   updateCouponSchema,
   validateCouponSchema,
@@ -35,6 +36,7 @@ couponRouter.get(
   '/',
   authenticate,
   authorize(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  validate(couponQuerySchema),
   asyncHandler((req, res) => getController().listCoupons(req, res)),
 );
 

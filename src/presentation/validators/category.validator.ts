@@ -53,8 +53,8 @@ export const categoryQuerySchema = z.object({
       .transform((val) => val === 'true')
       .optional(),
     level: z.string().regex(/^\d+$/).transform(Number).optional(),
-    search: z.string().trim().optional(),
-    sortBy: z.string().trim().optional(),
+    search: z.string().trim().max(100).optional(),
+    sortBy: z.enum(['displayOrder', 'name', 'level', 'createdAt', 'updatedAt']).optional(),
     sortOrder: z.enum(['asc', 'desc']).optional(),
   }),
 });

@@ -52,6 +52,16 @@ export const validateCouponSchema = z.object({
   }),
 });
 
+export const couponQuerySchema = z.object({
+  query: z.object({
+    page: z.string().optional(),
+    limit: z.string().optional(),
+    isActive: z.string().optional(),
+    search: z.string().trim().max(100).optional(),
+    discountType: z.enum(['percentage', 'fixed']).optional(),
+  }),
+});
+
 export const getCouponParamsSchema = z.object({
   params: z.object({
     id: z.string().min(1, 'Coupon ID is required'),

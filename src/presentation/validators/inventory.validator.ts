@@ -27,6 +27,6 @@ export const inventoryQuerySchema = z.object({
     page: z.string().optional(),
     limit: z.string().optional(),
     lowStockOnly: z.string().optional(),
-    search: z.string().optional(),
+    search: z.string().max(100).optional(),
   }),
 });

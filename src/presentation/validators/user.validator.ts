@@ -54,7 +54,7 @@ export const adminUserQuerySchema = z.object({
       .string()
       .transform((val) => val === 'true')
       .optional(),
-    search: z.string().trim().optional(),
+    search: z.string().trim().max(100).optional(),
     sort: z.string().trim().optional(),
     order: z.enum(['asc', 'desc']).optional(),
   }),

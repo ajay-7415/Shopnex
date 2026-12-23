@@ -120,10 +120,6 @@ export class ProductRepository implements IProductRepository {
 
     if (query.minPrice !== undefined || query.maxPrice !== undefined) {
       filter.price = {};
-      if (query.lowStockOnly) {
-        filter.$expr = { $lte: ['$stock', { $ifNull: ['$lowStockThreshold', 5] }] };
-      }
-
       if (query.minPrice !== undefined) filter.price.$gte = query.minPrice;
       if (query.maxPrice !== undefined) filter.price.$lte = query.maxPrice;
     }
