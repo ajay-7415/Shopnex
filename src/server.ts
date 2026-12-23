@@ -54,6 +54,9 @@ async function bootstrap(): Promise<void> {
         process.exit(1);
       }, 10_000);
 
+      // Runs alongside the server closing, to leave it the whole time limit.
+      const orderExpiryStopped = stopOrderExpiry();
+
       // Connections that finish their last request during shutdown become idle, not closed.
       const closeIdle = setInterval(() => server.closeIdleConnections(), 250);
 
@@ -70,7 +73,7 @@ async function bootstrap(): Promise<void> {
       } finally {
         clearInterval(closeIdle);
         try {
-          await stopOrderExpiry();
+          await orderExpiryStopped;
           await closeDependencies();
         } catch (error) {
           logger.error({ err: error }, 'Failed to close dependencies');

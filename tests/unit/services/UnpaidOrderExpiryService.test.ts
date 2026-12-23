@@ -39,6 +39,17 @@ describe('Unpaid order expiry', () => {
     expect(findUnpaidOnlineIds).toHaveBeenLastCalledWith(placedBefore, 100, 'order-99');
   });
 
+  it('stops between orders when asked to', async () => {
+    findUnpaidOnlineIds.mockResolvedValueOnce(
+      Array.from({ length: 100 }, (_, index) => `order-${index}`),
+    );
+    const stop = new AbortController();
+    cancel.mockResolvedValueOnce(undefined).mockImplementationOnce(async () => stop.abort());
+
+    await expect(service.cancelOrdersPlacedBefore(placedBefore, stop.signal)).resolves.toBe(2);
+    expect(findUnpaidOnlineIds).toHaveBeenCalledTimes(1);
+  });
+
   it('skips an order that was paid after the search', async () => {
     findUnpaidOnlineIds.mockResolvedValueOnce(['order-1']);
     findById.mockResolvedValue(order('order-1', { paymentStatus: PaymentStatus.PAID }));
@@ -59,16 +70,20 @@ describe('Unpaid order expiry', () => {
     try {
       let finish = () => {};
       const cancelOrdersPlacedBefore = jest.fn(
-        () => new Promise<number>((resolve) => (finish = () => resolve(0))),
+        (_before: Date, _signal?: AbortSignal) =>
+          new Promise<number>((resolve) => (finish = () => resolve(0))),
       );
       const stop = startUnpaidOrderExpiry({ cancelOrdersPlacedBefore }, 60);
 
       await jest.advanceTimersByTimeAsync(15 * 60_000);
       expect(cancelOrdersPlacedBefore).toHaveBeenCalledTimes(1);
-      expect(cancelOrdersPlacedBefore).toHaveBeenCalledWith(new Date(9 * 60 * 60_000 + 5 * 60_000));
+      const [before, signal] = cancelOrdersPlacedBefore.mock.calls[0];
+      expect(before).toEqual(new Date(9 * 60 * 60_000 + 5 * 60_000));
+      expect(signal?.aborted).toBe(false);
 
       let stopped = false;
       const stopping = stop().then(() => (stopped = true));
+      expect(signal?.aborted).toBe(true);
       await jest.advanceTimersByTimeAsync(0);
       expect(stopped).toBe(false);
       finish();

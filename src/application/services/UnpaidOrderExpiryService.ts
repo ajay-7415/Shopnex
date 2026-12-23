@@ -23,12 +23,14 @@ export class UnpaidOrderExpiryService {
     private readonly transactions: ITransactionRunner,
   ) {}
 
-  async cancelOrdersPlacedBefore(placedBefore: Date): Promise<number> {
+  /** Aborting `signal` ends the run after the order in progress. A later run does the rest. */
+  async cancelOrdersPlacedBefore(placedBefore: Date, signal?: AbortSignal): Promise<number> {
     let cancelled = 0;
     let afterId: string | undefined;
-    for (;;) {
+    while (!signal?.aborted) {
       const ids = await this.orderRepository.findUnpaidOnlineIds(placedBefore, BATCH_SIZE, afterId);
       for (const id of ids) {
+        if (signal?.aborted) break;
         if (await this.cancelIfUnpaid(id)) cancelled++;
       }
       if (ids.length < BATCH_SIZE) break;
