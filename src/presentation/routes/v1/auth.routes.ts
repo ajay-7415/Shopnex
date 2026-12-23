@@ -69,6 +69,7 @@ authRouter.post(
 
 authRouter.post(
   '/change-password',
+  authRateLimiter,
   authenticate,
   validate(changePasswordSchema),
   asyncHandler((req, res) => getController().changePassword(req, res)),

@@ -14,6 +14,7 @@ export interface IUser {
   id: string;
   email: string;
   password?: string;
+  passwordChangedAt?: Date | null;
   firstName: string;
   lastName: string;
   role: UserRole;

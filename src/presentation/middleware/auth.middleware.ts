@@ -23,6 +23,7 @@ export async function authenticate(
   const token = authHeader.split(' ')[1];
 
   let userId: string;
+  let issuedAt: number;
   try {
     const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
     if (
@@ -35,6 +36,7 @@ export async function authenticate(
       return next(new AuthenticationError('Invalid access token'));
     }
     userId = decoded.id;
+    issuedAt = decoded.iat ?? 0;
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
       return next(new AuthenticationError('Access token has expired. Please refresh your token.'));
@@ -43,9 +45,13 @@ export async function authenticate(
   }
 
   const users = container.resolve<Pick<IUserRepository, 'findById'>>('AccessUserRepository');
-  const user = await users.findById(userId);
+  const user = await users.findById(userId, 'passwordChangedAt');
   if (!user?.isActive) {
     return next(new AuthenticationError('Account is unavailable'));
+  }
+  // JWT timestamps have one-second resolution, so compare whole seconds.
+  if (user.passwordChangedAt && issuedAt < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
+    return next(new AuthenticationError('Password has changed. Please log in again.'));
   }
   req.user = { id: user.id, email: user.email, role: user.role };
   next();

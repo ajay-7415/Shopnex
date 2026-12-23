@@ -37,8 +37,11 @@ export interface PaginatedUsersResult {
   total: number;
 }
 
+/** Fields left out of a user record unless they are asked for. */
+export type UserCredential = 'password' | 'refreshToken' | 'passwordChangedAt';
+
 export interface IUserRepository {
-  findById(id: string, credential?: 'password' | 'refreshToken'): Promise<IUser | null>;
+  findById(id: string, credential?: UserCredential): Promise<IUser | null>;
   /** Replaces the stored refresh token only while it still equals `current`. */
   rotateRefreshToken(
     id: string,

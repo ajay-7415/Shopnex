@@ -6,6 +6,7 @@ import { CONSTANTS } from '../../../config/constants';
 export interface IUserDocument extends Document {
   email: string;
   password?: string;
+  passwordChangedAt?: Date | null;
   firstName: string;
   lastName: string;
   role: UserRole;
@@ -60,6 +61,10 @@ const UserSchema = new Schema<IUserDocument>(
         CONSTANTS.PASSWORD.MIN_LENGTH,
         `Password must be at least ${CONSTANTS.PASSWORD.MIN_LENGTH} characters`,
       ],
+      select: false,
+    },
+    passwordChangedAt: {
+      type: Date,
       select: false,
     },
     firstName: {
@@ -125,6 +130,7 @@ const UserSchema = new Schema<IUserDocument>(
         delete ret._id;
         delete ret.__v;
         delete ret.password;
+        delete ret.passwordChangedAt;
         delete ret.refreshToken;
         delete ret.refreshTokenFamily;
         delete ret.passwordResetToken;
@@ -142,6 +148,7 @@ UserSchema.pre<IUserDocument>('save', async function () {
   }
   const salt = await bcrypt.genSalt(CONSTANTS.PASSWORD.SALT_ROUNDS);
   this.password = await bcrypt.hash(this.password, salt);
+  if (!this.isNew) this.passwordChangedAt = new Date();
 });
 
 // Compare password method

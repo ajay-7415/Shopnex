@@ -216,6 +216,29 @@ describe('Auth Endpoints (Integration Tests)', () => {
     expect((await getUsers()).status).toBe(401);
   });
 
+  it('rejects access tokens issued before the last password change', async () => {
+    const lookup = container.resolve<{ findById: (id: string) => Promise<unknown> }>(
+      'AccessUserRepository',
+    );
+    const passwordChangedAt = new Date();
+    const changedAtSeconds = Math.floor(passwordChangedAt.getTime() / 1000);
+    jest.spyOn(lookup, 'findById').mockResolvedValue({ ...mockUser, passwordChangedAt });
+    const getMe = (iat: number) =>
+      request(app)
+        .get('/api/v1/auth/me')
+        .set(
+          'Authorization',
+          `Bearer ${jwt.sign(
+            { id: mockUser.id, email: mockUser.email, role: mockUser.role, iat },
+            process.env.JWT_SECRET!,
+            { expiresIn: '15m' },
+          )}`,
+        );
+
+    expect((await getMe(changedAtSeconds - 1)).status).toBe(401);
+    expect((await getMe(changedAtSeconds)).status).toBe(200);
+  });
+
   describe('POST /api/v1/auth/logout', () => {
     it('should logout user and return 200', async () => {
       const token = jwt.sign(

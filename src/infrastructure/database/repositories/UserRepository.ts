@@ -5,6 +5,7 @@ import {
   IUserRepository,
   CreateUserData,
   UpdateUserData,
+  UserCredential,
   UserQueryFilters,
   PaginatedUsersResult,
 } from '../../../application/interfaces/IUserRepository';
@@ -32,7 +33,7 @@ export class UserRepository implements IUserRepository {
     return json;
   }
 
-  async findById(id: string, credential?: 'password' | 'refreshToken'): Promise<IUser | null> {
+  async findById(id: string, credential?: UserCredential): Promise<IUser | null> {
     if (!mongoose.Types.ObjectId.isValid(id)) return null;
     const query = UserModel.findById(id);
     const fields =
@@ -41,6 +42,7 @@ export class UserRepository implements IUserRepository {
     if (!user) return null;
     const entity = this.toEntity(user);
     if (credential === 'password') entity.password = user.password;
+    if (credential === 'passwordChangedAt') entity.passwordChangedAt = user.passwordChangedAt;
     if (credential === 'refreshToken') {
       entity.refreshToken = user.refreshToken;
       entity.refreshTokenFamily = user.refreshTokenFamily;

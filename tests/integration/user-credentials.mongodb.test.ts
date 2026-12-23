@@ -64,6 +64,16 @@ describeWithMongo('User credentials in MongoDB', () => {
     expect(await lockState()).toEqual({ attempts: 1, lockUntil: null });
   });
 
+  it('records password changes without exposing them on ordinary reads', async () => {
+    expect((await users.findById(userId, 'passwordChangedAt'))!.passwordChangedAt).toBeUndefined();
+
+    await users.update(userId, { password: 'NewPassword123!' });
+
+    const user = await users.findById(userId, 'passwordChangedAt');
+    expect(user!.passwordChangedAt).toBeInstanceOf(Date);
+    expect(await users.findById(userId)).not.toHaveProperty('passwordChangedAt');
+  });
+
   it('rotates a refresh token once and revokes only the matching family', async () => {
     await users.update(userId, { refreshToken: 'first', refreshTokenFamily: 'family-1' });
     const next = { refreshToken: 'second', refreshTokenFamily: 'family-1' };
