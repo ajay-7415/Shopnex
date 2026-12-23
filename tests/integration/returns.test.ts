@@ -70,6 +70,7 @@ describe('Returns API (Integration)', () => {
         statusHistory: [{ status: OrderStatus.DELIVERED, changedAt: new Date() }],
         updatedAt: new Date(),
       }),
+      update: async () => ({}),
     });
     container.registerInstance('IProductRepository', {
       findById: async () => ({ id: productId, stock: 1, variants: [] }),
