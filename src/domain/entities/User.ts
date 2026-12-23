@@ -20,7 +20,10 @@ export interface IUser {
   isEmailVerified: boolean;
   isActive: boolean;
   addresses?: IUserAddress[];
+  /** SHA-256 hash of the current refresh token. */
   refreshToken?: string | null;
+  /** Identifies the login that the current refresh token descends from. */
+  refreshTokenFamily?: string | null;
   passwordResetToken?: string | null;
   passwordResetExpires?: Date | null;
   loginAttempts?: number;

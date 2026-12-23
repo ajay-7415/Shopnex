@@ -36,6 +36,8 @@ describe('UserService (Unit Tests)', () => {
     mockUserRepo = {
       findById: jest.fn(),
       findByEmail: jest.fn(),
+      rotateRefreshToken: jest.fn(),
+      revokeRefreshTokenFamily: jest.fn(),
       findByResetToken: jest.fn(),
       findWithPagination: jest.fn(),
       create: jest.fn(),

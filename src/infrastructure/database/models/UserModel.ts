@@ -20,6 +20,7 @@ export interface IUserDocument extends Document {
     isDefault: boolean;
   }>;
   refreshToken?: string | null;
+  refreshTokenFamily?: string | null;
   passwordResetToken?: string | null;
   passwordResetExpires?: Date | null;
   loginAttempts: number;
@@ -93,6 +94,10 @@ const UserSchema = new Schema<IUserDocument>(
       type: String,
       select: false,
     },
+    refreshTokenFamily: {
+      type: String,
+      select: false,
+    },
     passwordResetToken: {
       type: String,
       select: false,
@@ -121,6 +126,7 @@ const UserSchema = new Schema<IUserDocument>(
         delete ret.__v;
         delete ret.password;
         delete ret.refreshToken;
+        delete ret.refreshTokenFamily;
         delete ret.passwordResetToken;
         delete ret.passwordResetExpires;
         return ret;

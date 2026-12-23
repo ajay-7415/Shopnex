@@ -19,6 +19,7 @@ export interface UpdateUserData {
   isActive?: boolean;
   isEmailVerified?: boolean;
   refreshToken?: string | null;
+  refreshTokenFamily?: string | null;
   passwordResetToken?: string | null;
   passwordResetExpires?: Date | null;
   loginAttempts?: number;
@@ -38,6 +39,14 @@ export interface PaginatedUsersResult {
 
 export interface IUserRepository {
   findById(id: string, credential?: 'password' | 'refreshToken'): Promise<IUser | null>;
+  /** Replaces the stored refresh token only while it still equals `current`. */
+  rotateRefreshToken(
+    id: string,
+    current: string,
+    next: { refreshToken: string; refreshTokenFamily: string },
+  ): Promise<boolean>;
+  /** Ends the session only if it still belongs to `family`. */
+  revokeRefreshTokenFamily(id: string, family: string): Promise<void>;
   findByEmail(email: string): Promise<IUser | null>;
   findByResetToken(token: string): Promise<IUser | null>;
   findWithPagination(

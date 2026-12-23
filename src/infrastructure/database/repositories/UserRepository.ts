@@ -34,12 +34,36 @@ export class UserRepository implements IUserRepository {
   async findById(id: string, credential?: 'password' | 'refreshToken'): Promise<IUser | null> {
     if (!mongoose.Types.ObjectId.isValid(id)) return null;
     const query = UserModel.findById(id);
-    const user = await (credential ? query.select(`+${credential}`) : query);
+    const fields =
+      credential === 'refreshToken' ? '+refreshToken +refreshTokenFamily' : `+${credential}`;
+    const user = await (credential ? query.select(fields) : query);
     if (!user) return null;
     const entity = this.toEntity(user);
     if (credential === 'password') entity.password = user.password;
-    if (credential === 'refreshToken') entity.refreshToken = user.refreshToken;
+    if (credential === 'refreshToken') {
+      entity.refreshToken = user.refreshToken;
+      entity.refreshTokenFamily = user.refreshTokenFamily;
+    }
     return entity;
+  }
+
+  async rotateRefreshToken(
+    id: string,
+    current: string,
+    next: { refreshToken: string; refreshTokenFamily: string },
+  ): Promise<boolean> {
+    const result = await UserModel.updateOne(
+      { _id: id, refreshToken: current, isActive: true },
+      { $set: next },
+    );
+    return result.modifiedCount === 1;
+  }
+
+  async revokeRefreshTokenFamily(id: string, family: string): Promise<void> {
+    await UserModel.updateOne(
+      { _id: id, refreshTokenFamily: family },
+      { $set: { refreshToken: null, refreshTokenFamily: null } },
+    );
   }
 
   async findByEmail(email: string): Promise<IUser | null> {

@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { AuthService } from '../../../src/application/services/AuthService';
@@ -13,6 +14,8 @@ import {
 import { IUser } from '../../../src/domain/entities/User';
 
 jest.setTimeout(30000);
+
+const sha256 = (value: string) => crypto.createHash('sha256').update(value).digest('hex');
 
 describe('AuthService (Unit Tests)', () => {
   let authService: AuthService;
@@ -36,6 +39,8 @@ describe('AuthService (Unit Tests)', () => {
     mockUserRepo = {
       findById: jest.fn(),
       findByEmail: jest.fn(),
+      rotateRefreshToken: jest.fn(),
+      revokeRefreshTokenFamily: jest.fn(),
       findByResetToken: jest.fn(),
       findWithPagination: jest.fn(),
       create: jest.fn(),
@@ -171,13 +176,84 @@ describe('AuthService (Unit Tests)', () => {
       const userWithToken: IUser = { ...mockUser, refreshToken: validToken };
 
       mockUserRepo.findById.mockResolvedValue(userWithToken);
-      mockUserRepo.update.mockResolvedValue(userWithToken);
+      mockUserRepo.rotateRefreshToken.mockResolvedValue(true);
 
       const tokens = await authService.refreshToken({ refreshToken: validToken });
 
       expect(tokens.accessToken).toBeDefined();
       expect(tokens.refreshToken).toBeDefined();
-      expect(mockUserRepo.update).toHaveBeenCalled();
+      expect(mockUserRepo.rotateRefreshToken).toHaveBeenCalledWith(
+        'user-123',
+        validToken,
+        expect.objectContaining({ refreshToken: sha256(tokens.refreshToken) }),
+      );
+    });
+
+    describe('with a token issued at login', () => {
+      const session: Pick<IUser, 'refreshToken' | 'refreshTokenFamily'> = {};
+
+      beforeEach(async () => {
+        const password = await bcrypt.hash('Password123!', 4);
+        mockUserRepo.findByEmail.mockResolvedValue({ ...mockUser, password });
+        mockUserRepo.update.mockImplementation(async (_id, data) => {
+          Object.assign(session, data);
+          return mockUser;
+        });
+        mockUserRepo.findById.mockImplementation(async () => ({ ...mockUser, ...session }));
+        mockUserRepo.rotateRefreshToken.mockImplementation(async (_id, current, next) => {
+          if (session.refreshToken !== current) return false;
+          Object.assign(session, next);
+          return true;
+        });
+        mockUserRepo.revokeRefreshTokenFamily.mockImplementation(async (_id, family) => {
+          if (session.refreshTokenFamily === family) {
+            Object.assign(session, { refreshToken: null, refreshTokenFamily: null });
+          }
+        });
+      });
+
+      const login = async () =>
+        (await authService.login({ email: mockUser.email, password: 'Password123!' })).tokens;
+
+      it('stores a hash instead of the refresh token', async () => {
+        const { refreshToken } = await login();
+        expect(session.refreshToken).toBe(sha256(refreshToken));
+      });
+
+      it('revokes the session when a rotated token is presented again', async () => {
+        const stolen = await login();
+        const renewed = await authService.refreshToken(stolen);
+
+        await expect(authService.refreshToken(stolen)).rejects.toThrow(AuthenticationError);
+        await expect(authService.refreshToken(renewed)).rejects.toThrow(AuthenticationError);
+        expect(session.refreshToken).toBeNull();
+      });
+
+      it('lets only one of two concurrent refreshes succeed', async () => {
+        const tokens = await login();
+        const results = await Promise.allSettled([
+          authService.refreshToken(tokens),
+          authService.refreshToken(tokens),
+        ]);
+        expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+      });
+
+      it('keeps the newer login when a token from an older login is presented', async () => {
+        const older = await login();
+        const newer = await login();
+
+        await expect(authService.refreshToken(older)).rejects.toThrow(AuthenticationError);
+        await expect(authService.refreshToken(newer)).resolves.toHaveProperty('accessToken');
+      });
+    });
+
+    it('reports a database failure instead of signing the user out', async () => {
+      const token = jwt.sign({ id: 'user-123', tokenUse: 'refresh' }, process.env.JWT_SECRET!);
+      mockUserRepo.findById.mockRejectedValue(new Error('connection reset'));
+
+      await expect(authService.refreshToken({ refreshToken: token })).rejects.toThrow(
+        'connection reset',
+      );
     });
 
     it('should reject if refresh token is mismatched or invalid', async () => {

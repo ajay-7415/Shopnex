@@ -32,6 +32,8 @@ describe('Auth Endpoints (Integration Tests)', () => {
     mockUserRepo = {
       findById: jest.fn(),
       findByEmail: jest.fn(),
+      rotateRefreshToken: jest.fn(),
+      revokeRefreshTokenFamily: jest.fn(),
       findByResetToken: jest.fn(),
       findWithPagination: jest.fn(),
       create: jest.fn(),
@@ -68,6 +70,11 @@ describe('Auth Endpoints (Integration Tests)', () => {
     jest.spyOn(users, 'update').mockImplementation(async (_id, updates) => {
       Object.assign(doc, updates);
       return mockUser;
+    });
+    jest.spyOn(users, 'rotateRefreshToken').mockImplementation(async (_id, current, next) => {
+      expect(doc.refreshToken).toBe(current);
+      Object.assign(doc, next);
+      return true;
     });
     const auth = new AuthService(users, { sendPasswordReset: async () => true });
 

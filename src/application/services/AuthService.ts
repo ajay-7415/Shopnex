@@ -23,6 +23,11 @@ import {
 import { env } from '../../config/env';
 import { IUser } from '../../domain/entities/User';
 import { UserRole } from '../../domain/enums/UserRole';
+import { logger } from '../../shared/logger/Logger';
+
+const INVALID_REFRESH_TOKEN = 'Invalid or expired refresh token';
+
+const sha256 = (value: string): string => crypto.createHash('sha256').update(value).digest('hex');
 
 @injectable()
 export class AuthService {
@@ -35,7 +40,7 @@ export class AuthService {
   /**
    * Generates Access Token and Refresh Token for a user.
    */
-  private generateTokens(user: IUser): AuthTokens {
+  private generateTokens(user: IUser, family: string): AuthTokens {
     const payload = {
       id: user.id,
       email: user.email,
@@ -47,7 +52,7 @@ export class AuthService {
       expiresIn: env.JWT_ACCESS_EXPIRY as jwt.SignOptions['expiresIn'],
     });
 
-    const refreshToken = jwt.sign({ id: user.id, tokenUse: 'refresh' }, env.JWT_SECRET, {
+    const refreshToken = jwt.sign({ id: user.id, tokenUse: 'refresh', family }, env.JWT_SECRET, {
       algorithm: 'HS256',
       jwtid: crypto.randomUUID(),
       expiresIn: env.JWT_REFRESH_EXPIRY as jwt.SignOptions['expiresIn'],
@@ -58,6 +63,20 @@ export class AuthService {
       refreshToken,
       expiresIn: env.JWT_ACCESS_EXPIRY,
     };
+  }
+
+  /**
+   * Starts a session. Only a hash of the refresh token is stored, so a database
+   * leak does not hand out usable credentials.
+   */
+  private async startSession(user: IUser): Promise<AuthTokens> {
+    const refreshTokenFamily = crypto.randomUUID();
+    const tokens = this.generateTokens(user, refreshTokenFamily);
+    await this.userRepository.update(user.id, {
+      refreshToken: sha256(tokens.refreshToken),
+      refreshTokenFamily,
+    });
+    return tokens;
   }
 
   /**
@@ -94,10 +113,7 @@ export class AuthService {
       role: UserRole.CUSTOMER,
     });
 
-    const tokens = this.generateTokens(user);
-
-    // Save refresh token
-    await this.userRepository.update(user.id, { refreshToken: tokens.refreshToken });
+    const tokens = await this.startSession(user);
 
     return this.formatAuthResponse(user, tokens);
   }
@@ -140,49 +156,65 @@ export class AuthService {
       await this.userRepository.resetLoginAttempts(user.id);
     }
 
-    const tokens = this.generateTokens(user);
-
-    // Rotate refresh token
-    await this.userRepository.update(user.id, { refreshToken: tokens.refreshToken });
+    const tokens = await this.startSession(user);
 
     return this.formatAuthResponse(user, tokens);
   }
 
   /**
-   * Refresh JWT access token with token rotation.
+   * Exchanges a refresh token for a new pair. Each refresh token works once:
+   * presenting one that was already rotated means it was copied, so the whole
+   * session is revoked for both holders.
    */
   async refreshToken(dto: RefreshTokenDTO): Promise<AuthTokens> {
-    try {
-      const decoded = jwt.verify(dto.refreshToken, env.JWT_SECRET, { algorithms: ['HS256'] });
-      if (
-        typeof decoded === 'string' ||
-        typeof decoded.id !== 'string' ||
-        (decoded.tokenUse === undefined
-          ? decoded.role !== undefined || decoded.email !== undefined
-          : decoded.tokenUse !== 'refresh')
-      ) {
-        throw new AuthenticationError('Invalid or expired refresh token');
-      }
-      const user = await this.userRepository.findById(decoded.id, 'refreshToken');
-
-      if (!user || user.refreshToken !== dto.refreshToken) {
-        throw new AuthenticationError('Invalid or expired refresh token');
-      }
-
-      if (!user.isActive) {
-        throw new AuthenticationError('Account is deactivated');
-      }
-
-      // Generate new token pair
-      const tokens = this.generateTokens(user);
-
-      // Rotate token in database
-      await this.userRepository.update(user.id, { refreshToken: tokens.refreshToken });
-
-      return tokens;
-    } catch {
-      throw new AuthenticationError('Invalid or expired refresh token');
+    const { id, family } = this.verifyRefreshToken(dto.refreshToken);
+    const user = await this.userRepository.findById(id, 'refreshToken');
+    if (!user?.isActive || !user.refreshToken) {
+      throw new AuthenticationError(INVALID_REFRESH_TOKEN);
     }
+
+    // Sessions created before tokens were hashed still hold the token itself.
+    const stored = user.refreshToken;
+    const isCurrent = stored === sha256(dto.refreshToken) || stored === dto.refreshToken;
+    const nextFamily = family ?? crypto.randomUUID();
+    const tokens = this.generateTokens(user, nextFamily);
+    const rotated =
+      isCurrent &&
+      (await this.userRepository.rotateRefreshToken(user.id, stored, {
+        refreshToken: sha256(tokens.refreshToken),
+        refreshTokenFamily: nextFamily,
+      }));
+
+    if (!rotated) {
+      if (family) {
+        logger.warn({ userId: user.id }, 'Superseded refresh token presented');
+        await this.userRepository.revokeRefreshTokenFamily(user.id, family);
+      }
+      throw new AuthenticationError(INVALID_REFRESH_TOKEN);
+    }
+    return tokens;
+  }
+
+  private verifyRefreshToken(token: string): { id: string; family?: string } {
+    let decoded: string | jwt.JwtPayload;
+    try {
+      decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
+    } catch {
+      throw new AuthenticationError(INVALID_REFRESH_TOKEN);
+    }
+    if (
+      typeof decoded === 'string' ||
+      typeof decoded.id !== 'string' ||
+      (decoded.tokenUse === undefined
+        ? decoded.role !== undefined || decoded.email !== undefined
+        : decoded.tokenUse !== 'refresh')
+    ) {
+      throw new AuthenticationError(INVALID_REFRESH_TOKEN);
+    }
+    return {
+      id: decoded.id,
+      family: typeof decoded.family === 'string' ? decoded.family : undefined,
+    };
   }
 
   /**
@@ -203,7 +235,7 @@ export class AuthService {
     }
 
     const resetToken = crypto.randomBytes(32).toString('hex');
-    const hashedToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+    const hashedToken = sha256(resetToken);
     const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
     await this.userRepository.update(user.id, {
@@ -219,7 +251,7 @@ export class AuthService {
    * Reset password using token.
    */
   async resetPassword(dto: ResetPasswordDTO): Promise<void> {
-    const hashedToken = crypto.createHash('sha256').update(dto.token).digest('hex');
+    const hashedToken = sha256(dto.token);
     const user = await this.userRepository.findByResetToken(hashedToken);
 
     if (!user) {
