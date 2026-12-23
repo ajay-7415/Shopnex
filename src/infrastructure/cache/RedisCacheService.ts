@@ -24,6 +24,7 @@ export class RedisCacheService implements ICacheService {
   private client: Redis | null = null;
   private connectionFailed = false;
   private readonly memoryStore = new Map<string, MemoryCacheEntry>();
+  private readonly loading = new Map<string, Promise<unknown>>();
 
   constructor() {
     const host = process.env.REDIS_HOST;
@@ -41,9 +42,9 @@ export class RedisCacheService implements ICacheService {
           lazyConnect: true,
           enableOfflineQueue: false,
           maxRetriesPerRequest: 1,
-          // Commands never wait for this: they use the memory store until Redis is ready.
           connectTimeout: CONNECT_TIMEOUT_MS,
           commandTimeout: COMMAND_TIMEOUT_MS,
+          // Commands never wait for this: they use the memory store until Redis is ready.
           retryStrategy: (attempt) => Math.min(attempt * 500, MAX_RECONNECT_DELAY_MS),
         });
 
@@ -122,7 +123,34 @@ export class RedisCacheService implements ICacheService {
     return true;
   }
 
+  async getOrLoad<T>(key: string, ttlSeconds: number, load: () => Promise<T>): Promise<T> {
+    const running = this.loading.get(key);
+    if (running) return running as Promise<T>;
+
+    const isCurrent = () => this.loading.get(key) === task;
+    const task = this.readThrough(key, ttlSeconds, load, isCurrent).finally(() => {
+      if (isCurrent()) this.loading.delete(key);
+    });
+    this.loading.set(key, task);
+    return task;
+  }
+
+  private async readThrough<T>(
+    key: string,
+    ttlSeconds: number,
+    load: () => Promise<T>,
+    isCurrent: () => boolean,
+  ): Promise<T> {
+    const cached = await this.get<T>(key);
+    if (cached !== null) return cached;
+    const value = await load();
+    // Skipped when the key was deleted meanwhile: the value may predate that change.
+    if (isCurrent()) await this.set(key, value, ttlSeconds);
+    return value;
+  }
+
   async del(key: string): Promise<boolean> {
+    this.loading.delete(key);
     if (this.client?.status === 'ready') {
       try {
         await this.client.del(key);
@@ -137,6 +165,7 @@ export class RedisCacheService implements ICacheService {
 
   async delPattern(pattern: string): Promise<number> {
     let count = 0;
+    this.loading.clear();
 
     if (this.client?.status === 'ready') {
       try {
@@ -173,6 +202,7 @@ export class RedisCacheService implements ICacheService {
   }
 
   async flush(): Promise<boolean> {
+    this.loading.clear();
     if (this.client?.status === 'ready') {
       try {
         await this.client.flushdb();
