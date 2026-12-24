@@ -44,7 +44,7 @@ describeWithMongo('Metrics about MongoDB', () => {
     await JobModel.create([{ type: 'slow', runAt: new Date() }]);
     const slowReads = (length: number) =>
       Array.from({ length }, () =>
-        JobModel.findOne({ type: 'slow', $where: 'sleep(500) || true' }).exec(),
+        JobModel.findOne({ type: 'slow' }).$where('sleep(500) || true').exec(),
       );
     // Opens both connections first, which can take a while.
     await Promise.all(slowReads(2));

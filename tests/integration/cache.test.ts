@@ -30,6 +30,7 @@ describe('Cache Endpoints (Integration Tests)', () => {
     mockCacheService = {
       get: jest.fn(),
       set: jest.fn().mockResolvedValue(true),
+      getOrLoad: jest.fn(),
       del: jest.fn().mockResolvedValue(true),
       delPattern: jest.fn().mockResolvedValue(3),
       flush: jest.fn().mockResolvedValue(true),
