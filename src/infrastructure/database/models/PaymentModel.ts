@@ -101,4 +101,7 @@ const PaymentSchema: Schema<IPaymentDocument> = new Schema(
   },
 );
 
+// Reconciliation reads the payments of a period.
+PaymentSchema.index({ createdAt: 1 });
+
 export const PaymentModel = mongoose.model<IPaymentDocument>('Payment', PaymentSchema);

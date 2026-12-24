@@ -27,6 +27,7 @@ export interface Charge {
 
 export interface Refund {
   id: string;
+  created: number;
   charge: string;
   payment_intent: string;
   amount: number;
@@ -289,11 +290,14 @@ export class FakeStripe {
   }
 
   private listRefunds(params: URLSearchParams): Json {
-    const intent = params.get('payment_intent');
-    const data = this.refunds.filter((refund) => refund.payment_intent === intent).reverse();
+    const [intent, charge] = [params.get('payment_intent'), params.get('charge')];
+    const matching = this.refunds
+      .filter((refund) => refund.payment_intent === intent || refund.charge === charge)
+      .reverse();
+    const data = matching.slice(0, Number(params.get('limit') ?? 10));
     const reply = {
       object: 'list',
-      has_more: false,
+      has_more: data.length < matching.length,
       data: data.map((one) => this.refundJson(one)),
     };
     // Slow refunds settle in the background, so the next look finds them done.
@@ -304,6 +308,7 @@ export class FakeStripe {
   private refund(charge: Charge, amount: number, metadata: Json): Refund {
     const refund: Refund = {
       id: this.id('re'),
+      created: this.now(),
       charge: charge.id,
       payment_intent: charge.payment_intent,
       amount,

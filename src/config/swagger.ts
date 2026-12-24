@@ -38,6 +38,10 @@ const options: swaggerJSDoc.Options = {
         description: 'Checkout flow, order lifecycle & customer tracking',
       },
       { name: 'Payments', description: 'Stripe payments, webhooks processing & refund engine' },
+      {
+        name: 'Payment reconciliation',
+        description: 'Read-only comparison of payments and orders with Stripe (admin)',
+      },
       { name: 'Reviews', description: 'Product ratings, customer reviews & admin moderation' },
       { name: 'Wishlist', description: 'Customer saved items & cart integration' },
       { name: 'Uploads', description: 'Cloudinary/Multer image uploads & asset management' },

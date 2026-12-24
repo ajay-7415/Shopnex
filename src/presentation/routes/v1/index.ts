@@ -7,6 +7,7 @@ import { cartRouter } from './cart.routes';
 import { couponRouter } from './coupon.routes';
 import { orderRouter } from './order.routes';
 import { paymentRouter } from './payment.routes';
+import { paymentReconciliationRouter } from './paymentReconciliation.routes';
 import { reviewRouter } from './review.routes';
 import { wishlistRouter } from './wishlist.routes';
 import { uploadRouter } from './upload.routes';
@@ -29,6 +30,7 @@ export const v1Routes = [
   ['/coupons', couponRouter],
   ['/orders', orderRouter],
   ['/payments', paymentRouter],
+  ['/payment-reconciliation', paymentReconciliationRouter],
   ['/reviews', reviewRouter],
   ['/wishlist', wishlistRouter],
   ['/uploads', uploadRouter],

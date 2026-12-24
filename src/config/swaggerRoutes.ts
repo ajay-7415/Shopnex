@@ -20,6 +20,7 @@ const tags: Record<string, string> = {
   '/coupons': 'Coupons',
   '/orders': 'Orders',
   '/payments': 'Payments',
+  '/payment-reconciliation': 'Payment reconciliation',
   '/reviews': 'Reviews',
   '/wishlist': 'Wishlist',
   '/uploads': 'Uploads',

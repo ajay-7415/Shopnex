@@ -10,6 +10,10 @@ async function bootstrap(): Promise<void> {
   const { UnpaidOrderExpiryService } =
     await import('./application/services/UnpaidOrderExpiryService');
   const { startUnpaidOrderExpiry } = await import('./infrastructure/jobs/unpaidOrderExpiryJob');
+  const { PaymentReconciliationService } =
+    await import('./application/services/PaymentReconciliationService');
+  const { startPaymentReconciliation } =
+    await import('./infrastructure/jobs/paymentReconciliationJob');
   const { JobWorker } = await import('./application/jobs/JobWorker');
   const { EmailJobHandlers } = await import('./application/jobs/EmailJobHandlers');
 
@@ -59,6 +63,14 @@ async function bootstrap(): Promise<void> {
             env.UNPAID_ORDER_TTL_MINUTES,
           )
         : async () => {};
+    const stopReconciliation =
+      env.PAYMENT_RECONCILIATION_INTERVAL_MINUTES > 0
+        ? startPaymentReconciliation(
+            container.resolve(PaymentReconciliationService),
+            env.PAYMENT_RECONCILIATION_INTERVAL_MINUTES,
+            env.PAYMENT_RECONCILIATION_LOOKBACK_HOURS,
+          )
+        : async () => {};
 
     let shuttingDown = false;
     const shutdown = async (signal: NodeJS.Signals) => {
@@ -71,8 +83,8 @@ async function bootstrap(): Promise<void> {
         process.exit(1);
       }, 10_000);
 
-      // Runs alongside the server closing, to leave it the whole time limit.
-      const orderExpiryStopped = stopOrderExpiry();
+      // Run alongside the server closing, to leave it the whole time limit.
+      const tasksStopped = Promise.all([stopOrderExpiry(), stopReconciliation()]);
 
       // Connections that finish their last request during shutdown become idle, not closed.
       const closeIdle = setInterval(() => server.closeIdleConnections(), 250);
@@ -90,7 +102,7 @@ async function bootstrap(): Promise<void> {
       } finally {
         clearInterval(closeIdle);
         try {
-          await orderExpiryStopped;
+          await tasksStopped;
           await closeDependencies();
         } catch (error) {
           logger.error({ err: error }, 'Failed to close dependencies');

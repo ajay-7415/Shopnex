@@ -71,6 +71,11 @@ const envSchema = z.object({
   // returns to sale. 0 keeps unpaid orders until someone cancels them.
   UNPAID_ORDER_TTL_MINUTES: z.coerce.number().int().min(0).default(0),
 
+  // Minutes between comparisons of payments with Stripe. 0 turns them off.
+  PAYMENT_RECONCILIATION_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(10_080).default(0),
+  // How far back each comparison looks. Stripe repeats a failed webhook for up to 3 days.
+  PAYMENT_RECONCILIATION_LOOKBACK_HOURS: z.coerce.number().int().min(1).max(720).default(72),
+
   // Require a confirmed email address before checkout.
   REQUIRE_VERIFIED_EMAIL: z
     .enum(['true', 'false'])

@@ -10,6 +10,7 @@ import { CouponRepository } from './infrastructure/database/repositories/CouponR
 import { OrderRepository } from './infrastructure/database/repositories/OrderRepository';
 import { PaymentRepository } from './infrastructure/database/repositories/PaymentRepository';
 import { StripeConnection } from './infrastructure/payment/StripeConnection';
+import { StripePaymentLedger } from './infrastructure/payment/StripePaymentLedger';
 import { StripeProvider } from './infrastructure/payment/StripeProvider';
 import { AuthService } from './application/services/AuthService';
 import { UserService } from './application/services/UserService';
@@ -21,6 +22,8 @@ import { OrderCancellationService } from './application/services/OrderCancellati
 import { UnpaidOrderExpiryService } from './application/services/UnpaidOrderExpiryService';
 import { OrderService } from './application/services/OrderService';
 import { PaymentService } from './application/services/PaymentService';
+import { PaymentReconciliationRepository } from './infrastructure/database/repositories/PaymentReconciliationRepository';
+import { PaymentReconciliationService } from './application/services/PaymentReconciliationService';
 import { ReviewRepository } from './infrastructure/database/repositories/ReviewRepository';
 import { ReviewService } from './application/services/ReviewService';
 import { WishlistRepository } from './infrastructure/database/repositories/WishlistRepository';
@@ -59,6 +62,9 @@ container.register('IOrderRepository', { useClass: OrderRepository });
 container.register('OrderRepository', { useClass: OrderRepository });
 container.register('IPaymentRepository', { useClass: PaymentRepository });
 container.register('PaymentRepository', { useClass: PaymentRepository });
+container.register('IPaymentReconciliationRepository', {
+  useClass: PaymentReconciliationRepository,
+});
 container.register('IReviewRepository', { useClass: ReviewRepository });
 container.register('ReviewRepository', { useClass: ReviewRepository });
 container.register('IWishlistRepository', { useClass: WishlistRepository });
@@ -74,6 +80,7 @@ container.register(CloudinaryProvider, { useClass: CloudinaryProvider });
 // Shared so each request reuses the provider's connections instead of opening its own.
 container.registerSingleton(StripeConnection);
 container.registerSingleton(StripeProvider);
+container.register('IPaymentLedger', { useClass: StripePaymentLedger });
 container.register('ISessionRepository', { useClass: MongoSessionRepository });
 container.register(SessionService, { useClass: SessionService });
 container.register(EmailVerificationService, { useClass: EmailVerificationService });
@@ -89,6 +96,7 @@ container.register(UnpaidOrderExpiryService, { useClass: UnpaidOrderExpiryServic
 container.register(OrderService, { useClass: OrderService });
 container.register('IWebhookReceiptStore', { useClass: MongoWebhookReceiptStore });
 container.register(PaymentService, { useClass: PaymentService });
+container.register(PaymentReconciliationService, { useClass: PaymentReconciliationService });
 container.register(ReviewService, { useClass: ReviewService });
 container.register(WishlistService, { useClass: WishlistService });
 container.register(UploadService, { useClass: UploadService });
