@@ -8,8 +8,8 @@ Thank you for contributing to ShopNex API! To maintain top-tier valuation and in
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/shopnex/shopnex-api.git
-   cd shopnex-api
+   git clone https://github.com/ajay-7415/Shopnex.git
+   cd Shopnex
    ```
 2. **Install dependencies**:
    ```bash

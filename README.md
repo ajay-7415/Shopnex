@@ -1,64 +1,50 @@
-# ShopNex API — Enterprise E-Commerce Platform Backend
+# ShopNex API
 
-[![CI Pipeline](https://github.com/shopnex/shopnex-api/actions/workflows/ci.yml/badge.svg)](https://github.com/shopnex/shopnex-api/actions)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue.svg)](https://www.typescriptlang.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-24.x-green.svg)](https://nodejs.org/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-7.0-brightgreen.svg)](https://www.mongodb.com/)
-[![Redis](https://img.shields.io/badge/Redis-7.0-red.svg)](https://redis.io/)
-[![OpenAPI 3.0](https://img.shields.io/badge/OpenAPI-3.0-orange.svg)](/api/docs)
+The backend of an online store: products, carts, orders, coupons, payments, refunds, returns and
+stock. Most of the work went into one question: what happens to money and stock when something fails
+halfway?
 
----
+Built with Node.js, TypeScript, Express, MongoDB, Redis and Stripe.
+
+[![CI Pipeline](https://github.com/ajay-7415/Shopnex/actions/workflows/ci.yml/badge.svg)](https://github.com/ajay-7415/Shopnex/actions/workflows/ci.yml)
 
 ## 📖 Overview
 
-**ShopNex API** provides product, cart, order, inventory, and payment APIs for online stores. Built with **Node.js, Express, TypeScript, MongoDB (Mongoose), and Redis**, it implements strict Layered Clean Architecture, dependency injection via TSyringe, end-to-end Zod boundary validation, JWT access/refresh token rotation, role-based access control (RBAC), multi-tier Redis caching, automated email notifications, and Stripe payment lifecycle processing.
+| Problem | What the code does | Where |
+| --- | --- | --- |
+| Two people buy the last item | Stock is read and written in one transaction. The later order conflicts, runs again and finds no stock | `src/application/services/OrderService.ts` |
+| The payment answer gets lost and the customer tries again | Every Stripe call carries a key, so repeating it does not charge twice | `src/application/services/PaymentService.ts` |
+| Stripe sends the same event twice, or never | An event counts once. A scheduled comparison with Stripe reports what is missing | [Checkout under failure](docs/checkout-under-failure.md) |
+| One item is returned twice at the same moment | Both requests write the order, so one of them has to start again and is refused | `src/application/services/ReturnService.ts` |
+| Someone guesses passwords | Sign-ins pause per account and network, so a stranger cannot lock the owner out | [SECURITY.md](SECURITY.md) |
+| Many visitors ask for the same product list | One request loads it and the others share the result | [Performance](docs/PERFORMANCE.md) |
 
-The setup instructions below cover installing dependencies, running tests, and starting the API.
+**How it is checked:** a simulation lets customers, staff and background jobs work at the same time,
+and breaks things on purpose: crashes, lost answers, repeated and missing webhooks. Afterwards it
+compares the shop's stock and money with a fake Stripe's own records.
 
 ---
 
 ## 🏛️ System Architecture
 
-ShopNex API strictly decouples transport, application orchestration, domain entities, data access repositories, and shared cross-cutting concerns into 5 distinct layers:
-
-```
-                    ┌─────────────────────────┐
-                    │      Client Request     │
-                    └────────────┬────────────┘
-                                 │
-                     [Helmet, CORS, RateLimit]
-                     [Request ID, Morgan/Pino]
-                                 │
-                    ┌────────────▼────────────┐
-                    │  Presentation (Routes)  │
-                    └────────────┬────────────┘
-                                 │
-                   [Zod DTO Validation Schema]
-                   [JWT Auth / RBAC Guards   ]
-                                 │
-                    ┌────────────▼────────────┐
-                    │ Presentation Controller │  (< 200 LOC)
-                    └────────────┬────────────┘
-                                 │
-                    ┌────────────▼────────────┐
-                    │  Application (Services) │  (Pure Orchestration Logic)
-                    └───────┬───────────┬─────┘
-                            │           │
-              ┌─────────────▼──┐     ┌──▼─────────────┐
-              │ Infrastructure │     │ Infrastructure │
-              │  (Redis Cache) │     │ (Repositories) │
-              └────────────────┘     └──┬─────────────┘
-                                        │
-                             ┌──────────▼──────────┐
-                             │  MongoDB Database   │
-                             └─────────────────────┘
+```mermaid
+flowchart TD
+  Client --> Routes[Routes: sign-in, roles, input checks]
+  Routes --> Services[Services: orders, payments, returns]
+  Services --> Tx[One transaction: stock, coupon, order, email job]
+  Tx --> DB[(MongoDB)]
+  Services --> Redis[(Redis: cache and rate limits)]
+  Services --> Stripe
+  DB --> Worker[Background worker]
+  Worker --> Mail[Email server]
+  Stripe -->|webhooks| Routes
 ```
 
 ### Layer Breakdown
 
 1. **`domain/` (Core Enterprise Domain)**
    - Contains enterprise business models, core entities (`User`, `Product`, `Order`, `Category`, `Cart`, `Coupon`), domain events, and state enums (`OrderStatus`, `PaymentStatus`, `UserRole`, `ProductStatus`).
-   - 100% pure TypeScript: zero dependencies on Express, databases, ORMs, or third-party SDKs.
+   - Plain TypeScript: no dependencies on Express, databases, ORMs, or third-party SDKs.
 
 2. **`application/` (Application Use Cases)**
    - Houses domain application services (`AuthService`, `ProductService`, `OrderService`, `PaymentService`, `CartService`, `CouponService`, `ReviewService`, `CategoryService`, `AnalyticsService`, `WishlistService`).
@@ -95,8 +81,8 @@ ShopNex API strictly decouples transport, application orchestration, domain enti
 1. **Clone the repository**:
 
    ```bash
-   git clone https://github.com/shopnex/shopnex-api.git
-   cd shopnex-api
+   git clone https://github.com/ajay-7415/Shopnex.git
+   cd Shopnex
    ```
 
 2. **Clean Dependency Installation** (Deterministic via committed `package-lock.json`):
@@ -160,9 +146,7 @@ npm run test:watch
 npm run test:coverage
 ```
 
-In the December 17, 2026 coverage run, Jest executed **7,634 of the 8,218 source lines it measured (92.89%)**. The other 584 lines were unexercised. Branch coverage was **79.31%**, meaning that tests took 874 of the 1,102 measured branches. Coverage shows which code ran. A checkout test can execute the successful-payment path while leaving the payment-failure path untested.
-
-The run took about **9 minutes 4 seconds** on the local Windows machine. Two readiness tests failed because of a test fixture, and three MongoDB tests were skipped because the run had no live test database. See the [coverage snapshot and test details](docs/due-diligence/build-report.md#december-2026-coverage-snapshot).
+The full run in December 2026 passed more than 1,040 tests, including those against a real MongoDB, and covered 96.5% of the lines and 84.4% of the branches. Two Redis tests need a real Redis and run only in CI. Coverage shows which code ran, not that it is right, which is why the [simulation](docs/checkout-under-failure.md) exists.
 
 ### Code Style & Type Safety
 
@@ -386,12 +370,27 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 
 See [SECURITY.md](SECURITY.md) for the threat model, the tests behind each protection, known limits and how to report a problem.
 
-1. **Zero Hardcoded Secrets**: Strictly verified; all credentials injected dynamically via environment variables.
-2. **Strict Boundary Validation**: 100% of routes strictly validated using Zod schemas before hitting controllers.
-3. **Structured JSON Logging**: Pino logger automatically attaches timestamps, request IDs, and context while redacting secrets.
-4. **Clean Layered Architecture**: Strict separation of concerns (domain, application, infrastructure, presentation, shared).
-5. **LOC Rule Enforced**: Controllers strictly capped under 200 LOC, routes under 100 LOC, and all source files under 300 LOC.
-6. **Code + Test Pairing Mandate**: Every feature and fix committed together with its automated test suite.
+## 📊 Measured
+
+- **Simulation:** 54,518 simulated orders in 533 small shops, with 29,572 payments, 7,668 refunds and
+  5,886 lost webhooks (December 2026). 473 shops kept every rule. The other 60 raised a false alarm
+  that was a mistake in the checker, not in the shop. All 60 are clean after the fix.
+- **Before the checkout fixes,** 31 of 38 smaller simulated shops broke a rule.
+- **Sorting products by name** reads 21 index entries instead of 93,091, with 50,000 products.
+- **Speed under load** varied too much on my laptop to quote. [Performance](docs/PERFORMANCE.md) has the
+  numbers and says why they are not proof.
+
+## ⚠️ Known limits
+
+- Payments were tested with a fake Stripe behind the real Stripe library, not with a live account.
+- The project has never run in production.
+- An admin can change the role of another admin.
+- Search reads every product, so it is slow in a large catalogue.
+- An email can be sent twice if the process dies right after sending it.
+
+## License
+
+No license has been chosen yet. You may read the code, but please ask before you reuse it.
 
 ## Source archive
 

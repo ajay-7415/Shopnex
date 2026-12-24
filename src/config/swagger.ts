@@ -15,7 +15,7 @@ const options: swaggerJSDoc.Options = {
         'E-commerce REST API with Node.js, Express, TypeScript, MongoDB, Redis, and Stripe.',
       contact: {
         name: 'ShopNex Engineering Team',
-        url: 'https://github.com/shopnex/shopnex-api',
+        url: 'https://github.com/ajay-7415/Shopnex',
       },
     },
     servers: [{ url: '/api/v1', description: 'V1 API Endpoints' }],
