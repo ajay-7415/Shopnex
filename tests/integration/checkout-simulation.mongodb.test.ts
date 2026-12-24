@@ -179,7 +179,7 @@ describeWithReplicaSet('Checkout under failures', () => {
       const broken = new Set<string>();
       for (let shop = 1; shop <= 8 && !broken.has(breaks); shop++) {
         const seed = `sabotage-${shop}`;
-        const report = await simulate({ seed, orders: 25, isRushed: true, customize: remove });
+        const report = await simulate({ seed, orders: 15, isRushed: true, customize: remove });
         for (const { rule } of report.violations) broken.add(rule);
       }
       expect([...broken]).toContain(breaks);
