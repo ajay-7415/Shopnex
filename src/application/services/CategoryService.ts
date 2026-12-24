@@ -22,7 +22,7 @@ export class CategoryService {
     @inject('ICategoryRepository')
     private readonly categoryRepository: ICategoryRepository,
     @inject('ICacheService')
-    private readonly cache: Pick<ICacheService, 'get' | 'set' | 'delPattern'>,
+    private readonly cache: Pick<ICacheService, 'getOrLoad' | 'delPattern'>,
   ) {}
 
   async createCategory(dto: CreateCategoryDto): Promise<ICategory> {
@@ -110,23 +110,17 @@ export class CategoryService {
   }
 
   async getCategoryTree(onlyActive = true): Promise<CategoryTreeDto[]> {
-    const key = `categories:tree:${onlyActive ? 'active' : 'all'}`;
-    const cached = await this.cache.get<CategoryTreeDto[]>(key);
-    if (cached) return cached;
-
-    const tree = await this.buildCategoryTree(onlyActive);
-    await this.cache.set(key, tree, TREE_TTL_SECONDS);
-    return tree;
+    return this.cache.getOrLoad(
+      `categories:tree:${onlyActive ? 'active' : 'all'}`,
+      TREE_TTL_SECONDS,
+      () => this.buildCategoryTree(onlyActive),
+    );
   }
 
   private async productCounts(): Promise<Record<string, number>> {
-    const key = 'categories:product-counts';
-    const cached = await this.cache.get<Record<string, number>>(key);
-    if (cached) return cached;
-
-    const counts = Object.fromEntries(await this.categoryRepository.countProducts());
-    await this.cache.set(key, counts, COUNTS_TTL_SECONDS);
-    return counts;
+    return this.cache.getOrLoad('categories:product-counts', COUNTS_TTL_SECONDS, async () =>
+      Object.fromEntries(await this.categoryRepository.countProducts()),
+    );
   }
 
   private async clearTree(): Promise<void> {

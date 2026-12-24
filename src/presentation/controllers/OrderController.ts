@@ -3,7 +3,8 @@ import { injectable, inject } from 'tsyringe';
 import { OrderService } from '../../application/services/OrderService';
 import { sendSuccess, sendCreated } from '../../shared/utils/apiResponse';
 import { PaymentStatus } from '../../domain/enums/PaymentStatus';
-import { ValidationError } from '../../shared/errors';
+import { AppError, ValidationError } from '../../shared/errors';
+import { checkouts } from '../../shared/metrics/metrics';
 import { renderOrderReceipt } from './orderReceipt';
 import { isAdminRole } from '../../domain/enums/UserRole';
 
@@ -13,7 +14,12 @@ export class OrderController {
 
   createOrder = async (req: Request, res: Response): Promise<void> => {
     const userId = req.user!.id;
-    const order = await this.orderService.createOrder(userId, req.body);
+    const order = await this.orderService.createOrder(userId, req.body).catch((error: unknown) => {
+      const isRefused = error instanceof AppError && error.statusCode < 500;
+      checkouts.inc({ result: isRefused ? 'rejected' : 'failed' });
+      throw error;
+    });
+    checkouts.inc({ result: 'placed' });
     sendCreated(res, order, 'Order placed successfully');
   };
 

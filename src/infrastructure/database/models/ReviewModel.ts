@@ -56,7 +56,6 @@ const ReviewSchema: Schema<IReviewDocument> = new Schema(
       type: String,
       enum: Object.values(ReviewStatus),
       default: ReviewStatus.APPROVED,
-      index: true,
     },
     isVerifiedPurchase: {
       type: Boolean,
@@ -80,5 +79,7 @@ const ReviewSchema: Schema<IReviewDocument> = new Schema(
 // One review per product per user
 ReviewSchema.index({ productId: 1, userId: 1 }, { unique: true });
 ReviewSchema.index({ productId: 1, status: 1, createdAt: -1 });
+// The moderation list, newest first.
+ReviewSchema.index({ status: 1, createdAt: -1 });
 
 export const ReviewModel = mongoose.model<IReviewDocument>('Review', ReviewSchema);

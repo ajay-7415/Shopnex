@@ -1,5 +1,5 @@
 import mongoose, { Document, Schema } from 'mongoose';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { UserRole } from '../../../domain/enums/UserRole';
 import { CONSTANTS } from '../../../config/constants';
 
@@ -140,6 +140,9 @@ const UserSchema = new Schema<IUserDocument>(
     },
   },
 );
+
+// The admin list, newest first.
+UserSchema.index({ createdAt: -1 });
 
 // Hash password before save
 UserSchema.pre<IUserDocument>('save', async function () {

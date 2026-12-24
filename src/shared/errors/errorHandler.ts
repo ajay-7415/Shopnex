@@ -14,6 +14,9 @@ export function normalizeDatabaseError(error: DatabaseError): Error {
   if (error.code === 11000) {
     return new ConflictError('A resource with these values already exists');
   }
+  if (error.name === 'MongoWaitQueueTimeoutError') {
+    return new AppError('The service is busy. Please try again shortly.', 503, 'SERVICE_BUSY');
+  }
   if (error.name === 'CastError') {
     return new ValidationError('Invalid identifier provided');
   }

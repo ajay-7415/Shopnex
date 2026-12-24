@@ -6,7 +6,7 @@ import { UserRole } from '../../src/domain/enums/UserRole';
 import { IUser } from '../../src/domain/entities/User';
 import jwt from 'jsonwebtoken';
 import express from 'express';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { UserModel } from '../../src/infrastructure/database/models/UserModel';
 import { UserRepository } from '../../src/infrastructure/database/repositories/UserRepository';
 import { AuthService } from '../../src/application/services/AuthService';

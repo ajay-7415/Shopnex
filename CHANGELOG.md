@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Admins can clear compare-at and cost prices, and lift coupon limits, by sending `null`.
 - Moving a wishlist item to the cart accepts a `variantId`.
 - `UNPAID_ORDER_TTL_MINUTES` cancels Stripe orders left unpaid for that long and returns their stock. Off by default.
+- Prometheus metrics at `/metrics`, on when `METRICS_TOKEN` is set.
+- `MONGODB_MAX_POOL_SIZE` sets the database connections per instance. Requests that wait 10 seconds for one get a 503.
+- A load test and a query audit (`npm run loadtest`, `npm run loadtest:queries`), with results in `docs/PERFORMANCE.md`.
 
 ### Fixed
 
@@ -66,6 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `JWT_SECRET` must have at least 32 characters when `NODE_ENV` is `production` or `staging`.
 - Orders only move forward in status. `REFUNDED` is set by a refund, not by a status update.
 - Responses are compressed. Public product and category responses may be cached for 30 seconds, the category tree is cached for up to a minute, and product counts can lag by up to two.
+- The total of an unfiltered product list is shared for 30 seconds, and the revenue overview and top products for 60. Filtered and admin lists stay exact.
+- Passwords are hashed with native `bcrypt`, so signing in no longer holds up other requests. Existing passwords keep working.
 - Adding a product with variants to the cart requires a `variantId`, as checkout does.
 - Stock updates that set only the total of a product with variants are refused.
 - Reusing a refresh token more than ten seconds after it was replaced ends the session, and changing a password invalidates existing access tokens.

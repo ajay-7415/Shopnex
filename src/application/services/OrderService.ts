@@ -41,6 +41,7 @@ export class OrderService {
   ) {}
 
   async createOrder(userId: string, dto: CreateOrderDto): Promise<IOrder> {
+    const contended = await this.productsToReserve(userId, dto);
     return this.transactions.run(async () => {
       const fromCart = !dto.items?.length;
       const items = fromCart ? (await this.cartRepository.findByUserId(userId))?.items : dto.items;
@@ -158,7 +159,15 @@ export class OrderService {
         await this.notifications.orderPlaced(order.id);
       }
       return order;
-    });
+    }, contended);
+  }
+
+  /** The stock of a popular product is what many orders change at the same time. */
+  private async productsToReserve(userId: string, dto: CreateOrderDto): Promise<string[]> {
+    const items = dto.items?.length
+      ? dto.items
+      : (await this.cartRepository.findByUserId(userId))?.items;
+    return (items ?? []).map(({ productId }) => `product:${productId}`);
   }
 
   async getUserOrders(

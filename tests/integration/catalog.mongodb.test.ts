@@ -68,6 +68,7 @@ describeWithMongo('Catalog in MongoDB', () => {
     ['newest', {}, { createdAt: -1 }],
     ['top rated', {}, { averageRating: -1 }],
     ['cheapest', {}, { price: 1 }],
+    ['alphabetical', {}, { name: 1 }],
     ['newest in a category', { categoryId: new mongoose.Types.ObjectId() }, { createdAt: -1 }],
     ['featured', { isFeatured: true }, { createdAt: -1 }],
   ] as const)('lists %s products without sorting in memory', async (_name, filter, sort) => {
@@ -84,6 +85,59 @@ describeWithMongo('Catalog in MongoDB', () => {
     const { winningPlan } = (plan as any).queryPlanner;
     expect(JSON.stringify(winningPlan)).toContain('"SORT_MERGE"');
     expect(JSON.stringify(winningPlan)).not.toMatch(/"(SORT|COLLSCAN)"/);
+  });
+
+  it('returns plain products, with defaults for fields that old records lack', async () => {
+    const variant = { sku: 'PLAIN-S', name: 'S', price: 9, stock: 5, attributes: { size: 'S' } };
+    const created = await createProduct('PLAIN', {
+      attributes: { origin: 'EU' },
+      variants: [variant],
+    });
+    const { insertedId } = await ProductModel.collection.insertOne({
+      name: 'Old',
+      slug: 'old',
+      sku: 'OLD',
+      price: 1,
+      stock: 1,
+    } as never);
+
+    const found = await products.findById(created.id);
+    expect(found).toEqual(created);
+    expect(found).toMatchObject({
+      categoryId: null,
+      attributes: { origin: 'EU' },
+      variants: [{ ...variant, id: expect.any(String) }],
+    });
+    expect(JSON.stringify(found)).not.toMatch(/"_id"|"__v"/);
+    await expect(products.findById(String(insertedId))).resolves.toEqual({
+      id: String(insertedId),
+      name: 'Old',
+      slug: 'old',
+      sku: 'OLD',
+      price: 1,
+      stock: 1,
+      status: ProductStatus.DRAFT,
+      lowStockThreshold: 5,
+      categoryId: null,
+      tags: [],
+      images: [],
+      variants: [],
+      attributes: {},
+      averageRating: 0,
+      reviewCount: 0,
+      isFeatured: false,
+      isActive: true,
+    });
+  });
+
+  it('updates products without deprecation warnings, which print on every write', async () => {
+    const warn = jest.spyOn(process, 'emitWarning');
+    const { id } = await createProduct('QUIET');
+
+    await products.update(id, { name: 'Quiet' });
+    await products.updateStock(id, 3);
+
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('finds every active product at or below its low stock threshold', async () => {

@@ -1,4 +1,5 @@
 import { inject, injectable } from 'tsyringe';
+import { ICacheService } from '../interfaces/ICacheService';
 import { IAnalyticsRepository } from '../interfaces/IAnalyticsRepository';
 import {
   OverviewMetricsDto,
@@ -9,16 +10,24 @@ import {
 import { ValidationError } from '../../shared/errors';
 import { logger } from '../../shared/logger/Logger';
 
+/** How long the all-time reports may be out of date. */
+const REPORT_TTL_SECONDS = 60;
+
 @injectable()
 export class AnalyticsService {
   constructor(
     @inject('IAnalyticsRepository')
     private readonly analyticsRepo: IAnalyticsRepository,
+    @inject('ICacheService')
+    private readonly cache: Pick<ICacheService, 'getOrLoad'>,
   ) {}
 
   async getOverview(): Promise<OverviewMetricsDto> {
     logger.info('Fetching overview analytics metrics');
-    return this.analyticsRepo.getOverviewMetrics();
+    // This and the top products read every paid order there is, so admins share the result.
+    return this.cache.getOrLoad('analytics:overview', REPORT_TTL_SECONDS, () =>
+      this.analyticsRepo.getOverviewMetrics(),
+    );
   }
 
   async getSales(startDateStr?: string, endDateStr?: string): Promise<SalesDataPointDto[]> {
@@ -42,7 +51,9 @@ export class AnalyticsService {
   async getTopProducts(limitNum?: number): Promise<TopProductDto[]> {
     const limit = limitNum && limitNum > 0 && limitNum <= 50 ? limitNum : 5;
     logger.info(`Fetching top ${limit} selling products`);
-    return this.analyticsRepo.getTopSellingProducts(limit);
+    return this.cache.getOrLoad(`analytics:top-products:${limit}`, REPORT_TTL_SECONDS, () =>
+      this.analyticsRepo.getTopSellingProducts(limit),
+    );
   }
 
   async getOrderStatus(): Promise<OrderStatusDto[]> {

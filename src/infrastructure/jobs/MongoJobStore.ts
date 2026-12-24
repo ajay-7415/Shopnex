@@ -81,7 +81,7 @@ export class MongoJobStore implements IJobStore {
         },
         $inc: { attempts: 1 },
       },
-      { sort: { runAt: 1 }, new: true },
+      { sort: { runAt: 1 }, returnDocument: 'after' },
     );
     return doc ? this.toEntity(doc) : null;
   }
@@ -118,7 +118,7 @@ export class MongoJobStore implements IJobStore {
     const doc = await JobModel.findOneAndUpdate(
       { _id: id, status: JobStatus.DEAD },
       { $set: { status: JobStatus.PENDING, attempts: 0, runAt: new Date(), lockedUntil: null } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     return doc ? this.toEntity(doc) : null;
   }

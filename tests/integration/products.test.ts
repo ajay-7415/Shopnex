@@ -167,6 +167,7 @@ describe('Product Endpoints (Integration Tests)', () => {
       await request(app).get('/api/v1/products?sortBy=price&sortOrder=asc').expect(200);
       expect(mockProductRepo.findAll).toHaveBeenLastCalledWith(
         expect.objectContaining({ sortBy: 'price', sortOrder: 'asc' }),
+        expect.any(Function),
       );
     });
 
@@ -208,6 +209,7 @@ describe('Product Endpoints (Integration Tests)', () => {
       expect(res.status).toBe(200);
       expect(mockProductRepo.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ storefrontOnly: true, status: ProductStatus.DRAFT }),
+        undefined,
       );
     });
 

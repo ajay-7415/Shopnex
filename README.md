@@ -273,6 +273,10 @@ Welcome, order confirmation, order status and password reset emails are not sent
 - Admins can see queue counts at `GET /api/v1/jobs/stats`, list dead jobs at `GET /api/v1/jobs/dead`, and run a dead job again with `POST /api/v1/jobs/:id/retry`.
 - Completed jobs have their payload cleared at once and are deleted after 7 days.
 
+## Performance and metrics
+
+[docs/PERFORMANCE.md](docs/PERFORMANCE.md) has the load test, its results on 50,000 products and 100,000 orders, the known limits, and the Prometheus metrics with suggested alerts. Set `METRICS_TOKEN` to turn on `GET /metrics`.
+
 ## Try the API in Postman
 
 To load sample products into your local Compose database, run:
@@ -291,6 +295,7 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `PORT`                     | HTTP port on which the server binds                                 | `3000`                              |   Yes    |
 | `HOST`                     | Interface IP binding                                                | `0.0.0.0`                           |    No    |
 | `MONGODB_URI`              | Connection URI for MongoDB cluster or replica set                   | `mongodb://localhost:27017/shopnex` |   Yes    |
+| `MONGODB_MAX_POOL_SIZE`    | MongoDB connections each instance may open                          | `10`                                |    No    |
 | `REDIS_HOST`               | Redis host for the cache and shared rate limits. `localhost` = none | `localhost`                         |   Yes    |
 | `REDIS_PORT`               | Port of the Redis caching instance                                  | `6379`                              |   Yes    |
 | `REDIS_PASSWORD`           | Password for Redis authentication (optional)                        | `""`                                |    No    |
@@ -316,6 +321,7 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `UNPAID_ORDER_TTL_MINUTES` | Minutes before an unpaid Stripe order is cancelled; `0` disables it | `0`                                 |    No    |
 | `PAYMENT_RECONCILIATION_INTERVAL_MINUTES` | Minutes between comparisons of payments with Stripe; `0` disables them | `0` | No |
 | `PAYMENT_RECONCILIATION_LOOKBACK_HOURS` | Hours that each comparison looks back | `72` | No |
+| `METRICS_TOKEN`            | Turns on `/metrics` for Prometheus; 16+ characters                  | `""`                                |    No    |
 | `LOG_LEVEL`                | Pino structured logger verbosity (`debug`, `info`, `warn`, `error`) | `info`                              |    No    |
 | `REQUIRE_VERIFIED_EMAIL`   | Block checkout until the customer confirms their email              | `false`                             |    No    |
 | `AUDIT_RETENTION_DAYS`     | Days to keep staff audit log entries                                | `365`                               |    No    |
@@ -343,6 +349,7 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `npm run audit:deps`    | Performs high-severity vulnerability audit on dependencies       |
 | `npm run seed`          | Seeds database with initial categories, products, and users      |
 | `npm run simulate:checkout` | Simulates many orders with failures and checks every one (`--help` lists the options) |
+| `npm run loadtest`      | Measures the API under load ([guide](docs/PERFORMANCE.md))       |
 
 ---
 

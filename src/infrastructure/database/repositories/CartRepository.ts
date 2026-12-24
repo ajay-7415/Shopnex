@@ -82,7 +82,7 @@ export class CartRepository implements ICartRepository {
     const updated = await CartModel.findOneAndUpdate(
       { userId: userIdObj },
       { $set: updateDoc },
-      { new: true, upsert: true },
+      { returnDocument: 'after', upsert: true },
     );
 
     return this.toEntity(updated);

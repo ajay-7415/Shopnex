@@ -19,7 +19,7 @@ export class PaymentRepository implements IPaymentRepository {
     const doc = await PaymentModel.findOneAndUpdate(
       { _id: orderId },
       { $setOnInsert: { ...data, orderId, userId: new mongoose.Types.ObjectId(data.userId) } },
-      { upsert: true, new: true, runValidators: true },
+      { upsert: true, returnDocument: 'after', runValidators: true },
     );
     if (!doc) throw new Error('Could not register payment');
     return this.toEntity(doc);
@@ -62,7 +62,7 @@ export class PaymentRepository implements IPaymentRepository {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return null;
     }
-    const doc = await PaymentModel.findByIdAndUpdate(id, data, { new: true });
+    const doc = await PaymentModel.findByIdAndUpdate(id, data, { returnDocument: 'after' });
     return doc ? this.toEntity(doc) : null;
   }
 

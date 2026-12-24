@@ -152,7 +152,11 @@ export class OrderRepository implements IOrderRepository {
       return null;
     }
 
-    const updated = await OrderModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    const updated = await OrderModel.findByIdAndUpdate(
+      id,
+      { $set: data },
+      { returnDocument: 'after' },
+    );
 
     return updated ? this.toEntity(updated) : null;
   }

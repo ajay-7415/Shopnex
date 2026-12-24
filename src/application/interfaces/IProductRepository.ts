@@ -11,7 +11,11 @@ export interface IProductRepository {
   findById(id: string): Promise<IProduct | null>;
   findBySlug(slug: string): Promise<IProduct | null>;
   findBySku(sku: string): Promise<IProduct | null>;
-  findAll(query: ProductQueryDto): Promise<{ products: IProduct[]; total: number }>;
+  /** Finds one page. `reuseTotal` receives the count of all matches and may skip running it. */
+  findAll(
+    query: ProductQueryDto,
+    reuseTotal?: (count: () => Promise<number>) => Promise<number>,
+  ): Promise<{ products: IProduct[]; total: number }>;
   /** Every active product at or below its low stock threshold, with only the stock fields. */
   findLowStock(): Promise<LowStockProduct[]>;
   findFeatured(limit?: number): Promise<IProduct[]>;

@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { AnalyticsService } from '../../../src/application/services/AnalyticsService';
 import { IAnalyticsRepository } from '../../../src/application/interfaces/IAnalyticsRepository';
+import { RedisCacheService } from '../../../src/infrastructure/cache/RedisCacheService';
 import { ValidationError } from '../../../src/shared/errors';
 
 describe('AnalyticsService (Unit Tests)', () => {
@@ -43,7 +44,7 @@ describe('AnalyticsService (Unit Tests)', () => {
       getOrderStatusDistribution: jest.fn().mockResolvedValue(mockOrderStatus),
     };
 
-    service = new AnalyticsService(mockRepo);
+    service = new AnalyticsService(mockRepo, new RedisCacheService());
   });
 
   describe('getOverview', () => {
@@ -53,6 +54,15 @@ describe('AnalyticsService (Unit Tests)', () => {
       expect(result).toEqual(mockOverview);
       expect(mockRepo.getOverviewMetrics).toHaveBeenCalled();
     });
+  });
+
+  it('runs the all-time reports once for admins who open the dashboard together', async () => {
+    await Promise.all([service.getOverview(), service.getOverview()]);
+    await Promise.all([service.getTopProducts(5), service.getTopProducts(5)]);
+    await service.getTopProducts(10);
+
+    expect(mockRepo.getOverviewMetrics).toHaveBeenCalledTimes(1);
+    expect(mockRepo.getTopSellingProducts.mock.calls).toEqual([[5], [10]]);
   });
 
   describe('getSales', () => {

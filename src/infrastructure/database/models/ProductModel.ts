@@ -190,7 +190,10 @@ const ProductSchema = new Schema<IProductDocument>(
 ProductSchema.index({ status: 1, isActive: 1, createdAt: -1 });
 ProductSchema.index({ status: 1, isActive: 1, price: 1 });
 ProductSchema.index({ status: 1, isActive: 1, averageRating: -1 });
+ProductSchema.index({ status: 1, isActive: 1, name: 1 });
 ProductSchema.index({ categoryId: 1, status: 1, isActive: 1, createdAt: -1 });
 ProductSchema.index({ isFeatured: 1, status: 1, isActive: 1, createdAt: -1 });
+// Admin lists include every status.
+ProductSchema.index({ createdAt: -1 });
 
 export const ProductModel = mongoose.model<IProductDocument>('Product', ProductSchema);

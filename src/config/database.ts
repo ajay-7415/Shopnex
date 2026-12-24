@@ -4,15 +4,17 @@ import { logger } from '../shared/logger/Logger';
 
 /**
  * Establishes a connection to MongoDB.
- * Uses connection pooling via Mongoose defaults.
+ * Requests share a pool of connections and wait when all of them are in use.
  */
 export async function connectDatabase(): Promise<void> {
   mongoose.set('strictQuery', true);
   mongoose.set('transactionAsyncLocalStorage', true);
 
   await mongoose.connect(env.MONGODB_URI, {
-    maxPoolSize: 10,
+    maxPoolSize: env.MONGODB_MAX_POOL_SIZE,
     minPoolSize: 2,
+    // Without a limit, requests pile up in memory when the database cannot keep up.
+    waitQueueTimeoutMS: 10_000,
     serverSelectionTimeoutMS: 5000,
     socketTimeoutMS: 45000,
   });

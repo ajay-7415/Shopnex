@@ -118,7 +118,11 @@ export class CouponRepository implements ICouponRepository {
       );
     }
 
-    const updated = await CouponModel.findByIdAndUpdate(id, { $set: updateDoc }, { new: true });
+    const updated = await CouponModel.findByIdAndUpdate(
+      id,
+      { $set: updateDoc },
+      { returnDocument: 'after' },
+    );
     return updated ? this.toEntity(updated) : null;
   }
 
@@ -144,7 +148,7 @@ export class CouponRepository implements ICouponRepository {
     const updated = await CouponModel.findByIdAndUpdate(
       id,
       { $inc: { usedCount: 1 } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     return updated ? this.toEntity(updated) : null;
   }

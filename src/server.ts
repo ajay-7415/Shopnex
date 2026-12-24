@@ -31,6 +31,10 @@ async function bootstrap(): Promise<void> {
 
   try {
     await connectDatabase();
+    if (env.METRICS_TOKEN) {
+      const { startMetrics } = await import('./infrastructure/metrics/startMetrics');
+      startMetrics();
+    }
 
     if (env.JOB_WORKER_ENABLED) {
       worker = container.resolve(EmailJobHandlers).registerOn(

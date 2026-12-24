@@ -1,7 +1,7 @@
 import { injectable, inject } from 'tsyringe';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { ILoginAttemptStore } from '../interfaces/ILoginAttemptStore';
 import { IUserRepository } from '../interfaces/IUserRepository';
 import {

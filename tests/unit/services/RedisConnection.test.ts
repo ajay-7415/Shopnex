@@ -6,11 +6,14 @@ class FakeRedis extends EventEmitter {
   static latest: FakeRedis;
   status = 'connecting';
   connect = jest.fn().mockRejectedValue(new Error('ECONNREFUSED'));
+  get = jest.fn();
   scan = jest.fn();
   unlink = jest.fn();
   disconnect = jest.fn();
 
-  constructor(readonly options: { retryStrategy: (attempt: number) => number | null }) {
+  constructor(
+    readonly options: { retryStrategy: (attempt: number) => number | null; commandTimeout: number },
+  ) {
     super();
     FakeRedis.latest = this;
   }
@@ -68,6 +71,15 @@ describe('RedisCacheService with a Redis server', () => {
     redis.status = 'reconnecting';
 
     await expect(cache.get('products:1')).resolves.toBeNull();
+  });
+
+  it('treats a Redis that does not answer in time as a miss', async () => {
+    redis.becomeReady();
+    // ioredis rejects a command like this once commandTimeout has passed.
+    expect(redis.options.commandTimeout).toBeLessThanOrEqual(500);
+    redis.get.mockRejectedValue(new Error('Command timed out'));
+
+    await expect(cache.get('totals')).resolves.toBeNull();
   });
 
   it('deletes matching keys in batches', async () => {

@@ -80,6 +80,45 @@ describe('RedisCacheService (Unit Tests)', () => {
     expect((await cacheService.isHealthy()).keysCount).toBe(1000);
   });
 
+  describe('getOrLoad', () => {
+    it('loads a missing value once for all concurrent callers', async () => {
+      const load = jest.fn(async () => ({ total: 3 }));
+
+      const values = await Promise.all(
+        Array.from({ length: 20 }, () => cacheService.getOrLoad('totals', 60, load)),
+      );
+      values.push(await cacheService.getOrLoad('totals', 60, load));
+
+      expect(values).toEqual(Array(21).fill({ total: 3 }));
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('tries again after a failed load', async () => {
+      const load = jest.fn().mockRejectedValueOnce(new Error('down')).mockResolvedValue(7);
+
+      await expect(cacheService.getOrLoad('totals', 60, load)).rejects.toThrow('down');
+      await expect(cacheService.getOrLoad('totals', 60, load)).resolves.toBe(7);
+    });
+
+    it.each([
+      ['del', () => cacheService.del('stock')],
+      ['delPattern', () => cacheService.delPattern('st*')],
+      ['flush', () => cacheService.flush()],
+    ])('does not cache a value that was read before a %s', async (_name, invalidate) => {
+      let finishRead = (_value: string): void => undefined;
+      const slowRead = new Promise<string>((resolve) => (finishRead = resolve));
+
+      const early = cacheService.getOrLoad('stock', 60, () => slowRead);
+      await new Promise(setImmediate);
+      await invalidate();
+      const late = await cacheService.getOrLoad('stock', 60, async () => 'new');
+      finishRead('old');
+
+      expect([await early, late]).toEqual(['old', 'new']);
+      expect(await cacheService.get('stock')).toBe('new');
+    });
+  });
+
   describe('flush', () => {
     it('should remove all keys from the cache store', async () => {
       await cacheService.set('k1', 'v1', 60);
