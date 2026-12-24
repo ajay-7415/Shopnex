@@ -18,6 +18,7 @@ import { InventoryController } from '../../src/presentation/controllers/Inventor
 import { JobController } from '../../src/presentation/controllers/JobController';
 import { OrderController } from '../../src/presentation/controllers/OrderController';
 import { PaymentController } from '../../src/presentation/controllers/PaymentController';
+import { PaymentReconciliationController } from '../../src/presentation/controllers/PaymentReconciliationController';
 import { ProductController } from '../../src/presentation/controllers/ProductController';
 import { ReturnController } from '../../src/presentation/controllers/ReturnController';
 import { ReviewController } from '../../src/presentation/controllers/ReviewController';
@@ -41,6 +42,7 @@ const CONTROLLERS: InjectionToken[] = [
   JobController,
   OrderController,
   PaymentController,
+  PaymentReconciliationController,
   ProductController,
   ReturnController,
   ReviewController,

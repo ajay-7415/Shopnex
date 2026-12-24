@@ -47,7 +47,6 @@ describe('Returns API (Integration)', () => {
       },
     });
     container.registerInstance('IOrderRepository', {
-      update: async () => null,
       findById: async () => ({
         id: orderId,
         orderNumber: 'ORD-77',
