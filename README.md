@@ -204,6 +204,12 @@ Run `docker compose down` to stop the stack and preserve local data.
 
 For `POST /api/v1/payments/:id/refund`, supply a unique `Idempotency-Key` for each refund and reuse it with the same amount when retrying. A retry can report the payment's updated status or remaining balance. Check the payment record before initiating another refund.
 
+## Payment reconciliation
+
+Set `PAYMENT_RECONCILIATION_INTERVAL_MINUTES` to compare payments and orders with Stripe regularly, for example to find a payment whose webhook never arrived. It is off by default and only reports: it never changes an order or moves money. Admins read the open mismatches at `GET /api/v1/payment-reconciliation` and compare a period of up to 7 days with `POST /api/v1/payment-reconciliation/runs`.
+
+[Checkout under failure](docs/checkout-under-failure.md) explains what can go wrong during checkout, how each case is handled, and how to replay the simulation that tests it.
+
 ## Cash on delivery
 
 Set the order's `paymentMethod` to `cod` at checkout. The order starts with payment pending and requires no Stripe session. Once the shipment arrives and payment has been collected, an admin records delivery through `PATCH /api/v1/orders/:id/status`. Recording delivery marks the COD payment as paid.
@@ -308,6 +314,8 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `RATE_LIMIT_WINDOW_MS`     | Sliding rate limit window duration in milliseconds                  | `900000`                            |    No    |
 | `RATE_LIMIT_MAX_REQUESTS`  | Maximum requests per window duration per IP                         | `100`                               |    No    |
 | `UNPAID_ORDER_TTL_MINUTES` | Minutes before an unpaid Stripe order is cancelled; `0` disables it | `0`                                 |    No    |
+| `PAYMENT_RECONCILIATION_INTERVAL_MINUTES` | Minutes between comparisons of payments with Stripe; `0` disables them | `0` | No |
+| `PAYMENT_RECONCILIATION_LOOKBACK_HOURS` | Hours that each comparison looks back | `72` | No |
 | `LOG_LEVEL`                | Pino structured logger verbosity (`debug`, `info`, `warn`, `error`) | `info`                              |    No    |
 | `REQUIRE_VERIFIED_EMAIL`   | Block checkout until the customer confirms their email              | `false`                             |    No    |
 | `AUDIT_RETENTION_DAYS`     | Days to keep staff audit log entries                                | `365`                               |    No    |
@@ -334,6 +342,7 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `npm run typecheck`     | Validates TypeScript types statically with `tsc --noEmit`        |
 | `npm run audit:deps`    | Performs high-severity vulnerability audit on dependencies       |
 | `npm run seed`          | Seeds database with initial categories, products, and users      |
+| `npm run simulate:checkout` | Simulates many orders with failures and checks every one (`--help` lists the options) |
 
 ---
 
@@ -359,6 +368,7 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 - **Email Notifications**: `POST /api/v1/emails/send`
 - **Cache Management**: `GET /api/v1/cache/stats`, `DELETE /api/v1/cache/flush`
 - **Returns**: `POST /api/v1/returns/orders/:orderId`, `GET /api/v1/returns`, `GET /api/v1/returns/:id`, `POST /api/v1/returns/:id/cancel`, admin `approve`, `reject`, `receive`, `refund`, `GET /api/v1/returns/admin/all`
+- **Payment Reconciliation (admin)**: `GET /api/v1/payment-reconciliation`, `POST /api/v1/payment-reconciliation/runs`
 - **Audit Log (admin)**: `GET /api/v1/audit-logs`
 - **Background Jobs (admin)**: `GET /api/v1/jobs/stats`, `GET /api/v1/jobs/dead`, `POST /api/v1/jobs/:id/retry`
 - **Health**: `GET /api/v1/health`, `GET /ready`

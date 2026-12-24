@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Payment reconciliation: a read-only comparison of payments and orders with Stripe, on a schedule (`PAYMENT_RECONCILIATION_INTERVAL_MINUTES`, off by default) or through `/api/v1/payment-reconciliation`.
+- `npm run simulate:checkout` runs buyers, staff and injected failures against the real services and checks every order. See `docs/checkout-under-failure.md`.
+- `POST /coupons/validate` accepts the cart's `items` and then previews the exact discount of a limited coupon.
 - Staff audit trail: every successful admin change is recorded with actor, route, record, request id and a redacted copy of the request body. Entries are immutable, searchable at `/api/v1/audit-logs`, and expire after `AUDIT_RETENTION_DAYS`.
 - Returns: customers request returns on delivered orders within 30 days; admins approve, reject, receive (with optional restock) and refund through Stripe or record a cash refund. Refunds share the order discount by line value, and each step emails the customer.
 - Device sessions with single-use refresh tokens: list and sign out devices, sign out everywhere, and automatic sign-out of all devices when a used refresh token is replayed. Password changes and resets revoke other sessions.
@@ -27,6 +30,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A coupon limited to products or categories discounts only the matching items instead of the whole order.
+- Two simultaneous requests can no longer return the same item twice.
+- A refund whose answer was lost can be repeated with its `Idempotency-Key` without paying twice, even after a webhook recorded it. A key reused for another amount is refused.
+- A refund that Stripe reports before its payment is no longer forgotten.
+- A checkout whose answer was lost continues in the same Stripe session, also from another device.
+- The reason of a refund is stored with the payment and shown to admins.
+- A background worker that lost its lease can no longer reopen a finished job, and a repeated dedupe key no longer aborts a transaction.
+- Return emails are queued in the same transaction as the status change.
 - Rate limits now cover change-password, checkout sessions, the Stripe webhook and uploads, keyed per account where the user is signed in.
 - One-per-customer coupons are enforced at checkout and in coupon validation.
 - Reviews are verified against delivered orders; other reviews wait for moderation.
@@ -70,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.1.0] - 2026-09-01
 
 ### Added
+
 - **Inventory Management Engine**: Dedicated Inventory domain service and controller for real-time stock tracking, low-stock threshold alert retrieval (`GET /api/v1/inventory/low-stock`), individual stock updates (`PATCH /api/v1/inventory/:id`), and bulk SKU adjustments (`POST /api/v1/inventory/bulk-update`).
 - **Inventory OpenAPI Specifications**: Complete OpenAPI 3.0 JSDoc annotations covering all inventory endpoints with request/response schemas in `swagger.schemas.ts`.
 - **Analytics & Admin Dashboard**: Executive telemetry, revenue aggregations, and order metrics endpoints (`/api/v1/analytics`).
@@ -79,6 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Automated Test Suite Expansion**: Comprehensive unit and integration tests across all modules (43 test suites, 406 tests with >94% coverage).
 
 ### Security
+
 - Hardened Helmet Content Security Policy (CSP), HSTS preloading, cross-origin resource policy, and referrer policy.
 - Dynamic CORS origin validation against allowed whitelist with regex matchers.
 - NoSQL injection prevention with query sanitization middleware.
@@ -86,6 +99,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.0] - 2026-08-31
 
 ### Added
+
 - **Core Architecture**: Layered clean architecture with presentation, application, domain, and infrastructure layers.
 - **Authentication**: JWT access token lifecycle, password hashing via bcrypt, user registration and login endpoints.
 - **User Management**: Profile retrieval, user updates, and role-based permissions (`ADMIN`, `USER`).
@@ -101,6 +115,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Enterprise Documentation**: Comprehensive `README.md`, `CONTRIBUTING.md`, and versioned `CHANGELOG.md`.
 
 ### Security
+
 - Integrated `helmet` security headers, strict CORS whitelist configuration, and rate limiting.
 - 100% boundary input validation using Zod schemas on all routes.
 - Centralized `AppError` exception hierarchy suppressing database error leaks in production.
