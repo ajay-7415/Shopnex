@@ -160,7 +160,8 @@ export class FakeStripe {
     const { object } = JSON.parse(payload).data as { object: Json };
     const intent = object.object === 'payment_intent' ? object.id : object.payment_intent;
     const session = [...this.sessions.values()].find(
-      ({ id, payment_intent }) => id === object.id || payment_intent === intent,
+      // A free order has no payment intent, so two missing ones say nothing.
+      ({ id, payment_intent }) => id === object.id || (!!intent && payment_intent === intent),
     );
     return session?.client_reference_id ?? '';
   }

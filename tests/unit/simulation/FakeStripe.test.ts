@@ -56,6 +56,28 @@ describe('FakeStripe behind the real provider', () => {
     await expect(refund(2)).rejects.toBeInstanceOf(Stripe.errors.StripeIdempotencyError);
   });
 
+  it('knows the order of an event, also when nothing had to be paid', async () => {
+    for (const [orderId, amount] of [
+      ['free-1', 0],
+      ['free-2', 0],
+      ['paid', 10],
+    ] as const) {
+      const { sessionId } = await provider.createCheckoutSession({
+        orderId,
+        orderNumber: '1',
+        amount,
+      });
+      stripe.pay(sessionId);
+    }
+
+    expect(stripe.events.map((event) => stripe.orderOf(event))).toEqual([
+      'free-1',
+      'free-2',
+      'paid',
+      'paid',
+    ]);
+  });
+
   it('changes nothing when the request never arrives or is rate limited', async () => {
     fates = ['unreachable', 'rate-limited'];
     await expect(checkout()).rejects.toBeInstanceOf(Stripe.errors.StripeConnectionError);
