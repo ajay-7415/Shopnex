@@ -3,6 +3,8 @@ import { IEmailService, OrderEmailData } from '../interfaces/IEmailService';
 import { IUserRepository } from '../interfaces/IUserRepository';
 import { IOrderRepository } from '../interfaces/IOrderRepository';
 import { IReturnRepository } from '../interfaces/IReturnRepository';
+import { AuthService } from '../services/AuthService';
+import { EmailVerificationService } from '../services/EmailVerificationService';
 import { IOrder } from '../../domain/entities/Order';
 import { IUser } from '../../domain/entities/User';
 import { JOB_TYPES, JobPayloads, PermanentJobError } from './jobTypes';
@@ -20,6 +22,9 @@ export class EmailJobHandlers {
     @inject('IUserRepository') private readonly users: Pick<IUserRepository, 'findById'>,
     @inject('IOrderRepository') private readonly orders: Pick<IOrderRepository, 'findById'>,
     @inject('IReturnRepository') private readonly returns: Pick<IReturnRepository, 'findById'>,
+    @inject(AuthService) private readonly auth: Pick<AuthService, 'createPasswordResetToken'>,
+    @inject(EmailVerificationService)
+    private readonly verification: Pick<EmailVerificationService, 'createLinkToken'>,
   ) {}
 
   registerOn(worker: JobWorker): JobWorker {
@@ -63,18 +68,20 @@ export class EmailJobHandlers {
 
   async passwordReset({
     email,
-    resetToken,
   }: JobPayloads[typeof JOB_TYPES.PASSWORD_RESET_EMAIL]): Promise<void> {
+    const resetToken = await this.auth.createPasswordResetToken(email);
+    // Anyone may ask for a reset of any address, so an unknown one is not a failure.
+    if (!resetToken) return;
     this.assertSent(await this.email.sendPasswordReset(email, resetToken));
   }
 
   async emailVerification({
     userId,
-    verificationToken,
   }: JobPayloads[typeof JOB_TYPES.EMAIL_VERIFICATION_EMAIL]): Promise<void> {
     const user = await this.requireUser(userId);
     // Nothing to do if the customer verified through an earlier email.
     if (user.isEmailVerified) return;
+    const verificationToken = await this.verification.createLinkToken(user.id);
     this.assertSent(
       await this.email.sendEmailVerification(user.email, this.fullName(user), verificationToken),
     );

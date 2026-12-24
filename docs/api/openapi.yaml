@@ -418,7 +418,7 @@ paths:
                 password:
                   type: string
                   minLength: 8
-                  maxLength: 128
+                  maxLength: 72
                   pattern: '^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)'
                 firstName:
                   type: string
@@ -530,7 +530,7 @@ paths:
                 password:
                   type: string
                   minLength: 8
-                  maxLength: 128
+                  maxLength: 72
                   pattern: '^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)'
               required:
                 - token
@@ -606,7 +606,7 @@ paths:
                 newPassword:
                   type: string
                   minLength: 8
-                  maxLength: 128
+                  maxLength: 72
                   pattern: '^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)'
               required:
                 - currentPassword
@@ -925,6 +925,14 @@ paths:
           required: false
           schema:
             type: string
+            enum:
+              - createdAt
+              - updatedAt
+              - email
+              - firstName
+              - lastName
+              - role
+              - isActive
         - name: order
           in: query
           required: false
@@ -3199,6 +3207,9 @@ paths:
           required: false
           schema:
             type: string
+            enum:
+              - products
+              - categories
       requestBody:
         required: true
         content:
@@ -3231,6 +3242,9 @@ paths:
           required: false
           schema:
             type: string
+            enum:
+              - products
+              - categories
       requestBody:
         required: true
         content:

@@ -24,17 +24,22 @@ export class EmailVerificationService {
     return crypto.createHash('sha256').update(token).digest('hex');
   }
 
-  /**
-   * Creates a fresh token, stores only its hash, and queues the email that
-   * carries the plain token. Any earlier link stops working.
-   */
+  /** Queues the email with the confirmation link. */
   async issue(userId: string): Promise<void> {
+    await this.notifications.verifyEmail(userId);
+  }
+
+  /**
+   * Creates the token for a link and stores only its hash. Any earlier link stops working.
+   * Called while the email is being sent, so the plain token is never stored in the job queue.
+   */
+  async createLinkToken(userId: string): Promise<string> {
     const token = crypto.randomBytes(32).toString('hex');
     await this.userRepository.update(userId, {
       emailVerificationToken: EmailVerificationService.hashToken(token),
       emailVerificationExpires: new Date(Date.now() + EmailVerificationService.TTL_MS),
     });
-    await this.notifications.verifyEmail(userId, token);
+    return token;
   }
 
   /** Confirms the address behind a verification link and queues the welcome email. */

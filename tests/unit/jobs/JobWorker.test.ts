@@ -31,11 +31,11 @@ describe('JobWorker', () => {
   it('runs a due job and clears its payload once done', async () => {
     const handler = jest.fn().mockResolvedValue(undefined);
     worker.register(JOB_TYPES.PASSWORD_RESET_EMAIL, handler);
-    await store.enqueue(JOB_TYPES.PASSWORD_RESET_EMAIL, { email: 'a@b.c', resetToken: 'secret' });
+    await store.enqueue(JOB_TYPES.PASSWORD_RESET_EMAIL, { email: 'a@b.c' });
     advance(1);
 
     expect(await worker.drain()).toBe(1);
-    expect(handler).toHaveBeenCalledWith({ email: 'a@b.c', resetToken: 'secret' });
+    expect(handler).toHaveBeenCalledWith({ email: 'a@b.c' });
 
     const [job] = store.all();
     expect(job.status).toBe(JobStatus.COMPLETED);

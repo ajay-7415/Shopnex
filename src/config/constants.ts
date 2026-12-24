@@ -18,13 +18,25 @@ export const CONSTANTS = {
   /** Password requirements */
   PASSWORD: {
     MIN_LENGTH: 8,
-    MAX_LENGTH: 128,
+    /** bcrypt ignores everything after this many bytes. */
+    MAX_BYTES: 72,
     SALT_ROUNDS: 12,
   },
 
-  /** Failed logins allowed before an account is locked, and for how long */
+  /** Most lines in one cart or order; each one is a write in the checkout transaction */
+  MAX_ORDER_ITEMS: 100,
+
+  /** Most saved addresses per customer */
+  MAX_ADDRESSES: 20,
+
+  /**
+   * Failed logins allowed for one account before signing in pauses, and for how long: from one
+   * network, and from all networks together. The second is high enough that keeping a customer
+   * out takes at least ten networks.
+   */
   LOGIN_LOCKOUT: {
     MAX_ATTEMPTS: 5,
+    MAX_ATTEMPTS_ALL_NETWORKS: 50,
     LOCK_MS: 15 * 60 * 1000,
   },
 

@@ -24,8 +24,6 @@ export interface UpdateUserData {
   passwordResetExpires?: Date | null;
   emailVerificationToken?: string | null;
   emailVerificationExpires?: Date | null;
-  loginAttempts?: number;
-  lockUntil?: Date | null;
 }
 
 export interface UserQueryFilters {
@@ -40,7 +38,7 @@ export interface PaginatedUsersResult {
 }
 
 /** Fields left out of a user record unless they are asked for. */
-export type UserCredential = 'password' | 'refreshToken' | 'passwordChangedAt';
+export type UserCredential = 'password' | 'passwordChangedAt';
 
 export interface IUserRepository {
   findById(id: string, credential?: UserCredential): Promise<IUser | null>;
@@ -55,6 +53,8 @@ export interface IUserRepository {
   create(data: CreateUserData): Promise<IUser>;
   update(id: string, data: UpdateUserData): Promise<IUser | null>;
   delete(id: string): Promise<boolean>;
+  /** Clears the stored refresh token only if it is still this one. Returns whether it was. */
+  consumeRefreshToken(id: string, token: string): Promise<boolean>;
   addAddress(userId: string, address: Omit<IUserAddress, 'id'>): Promise<IUserAddress[] | null>;
   updateAddress(
     userId: string,
@@ -63,6 +63,4 @@ export interface IUserRepository {
   ): Promise<IUserAddress[] | null>;
   deleteAddress(userId: string, addressId: string): Promise<IUserAddress[] | null>;
   setDefaultAddress(userId: string, addressId: string): Promise<IUserAddress[] | null>;
-  incrementLoginAttempts(id: string): Promise<void>;
-  resetLoginAttempts(id: string): Promise<void>;
 }

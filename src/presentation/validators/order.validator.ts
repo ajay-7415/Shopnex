@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PaymentMethod } from '../../domain/enums/PaymentMethod';
 import { OrderStatus } from '../../domain/enums/OrderStatus';
+import { CONSTANTS } from '../../config/constants';
 
 const ShippingAddressValidator = z.object({
   fullName: z.string().min(2, 'Full name must be at least 2 characters').max(100).trim(),
@@ -27,7 +28,10 @@ export const createOrderSchema = z.object({
           quantity: z.number().int().min(1, 'Quantity must be at least 1'),
         }),
       )
-      .max(100, 'An order can contain at most 100 items')
+      .max(
+        CONSTANTS.MAX_ORDER_ITEMS,
+        `An order can contain at most ${CONSTANTS.MAX_ORDER_ITEMS} items`,
+      )
       .optional(),
   }),
 });

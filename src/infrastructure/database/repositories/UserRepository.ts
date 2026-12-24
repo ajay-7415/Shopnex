@@ -11,7 +11,6 @@ import {
 } from '../../../application/interfaces/IUserRepository';
 import { IUser, IUserAddress } from '../../../domain/entities/User';
 import { UserModel, IUserDocument } from '../models/UserModel';
-import { CONSTANTS } from '../../../config/constants';
 import { PaginationQuery } from '../../../shared/utils/pagination';
 
 @injectable()
@@ -41,7 +40,6 @@ export class UserRepository implements IUserRepository {
     const entity = this.toEntity(user);
     if (credential === 'password') entity.password = user.password;
     if (credential === 'passwordChangedAt') entity.passwordChangedAt = user.passwordChangedAt;
-    if (credential === 'refreshToken') entity.refreshToken = user.refreshToken;
     return entity;
   }
 
@@ -113,6 +111,14 @@ export class UserRepository implements IUserRepository {
   async delete(id: string): Promise<boolean> {
     const result = await UserModel.findByIdAndDelete(id);
     return !!result;
+  }
+
+  async consumeRefreshToken(id: string, token: string): Promise<boolean> {
+    const { modifiedCount } = await UserModel.updateOne(
+      { _id: id, refreshToken: token },
+      { $set: { refreshToken: null } },
+    );
+    return modifiedCount === 1;
   }
 
   async addAddress(
@@ -193,51 +199,5 @@ export class UserRepository implements IUserRepository {
 
     await user.save();
     return this.toEntity(user).addresses || [];
-  }
-
-  async incrementLoginAttempts(id: string): Promise<void> {
-    const now = new Date();
-    const { MAX_ATTEMPTS, LOCK_MS } = CONSTANTS.LOGIN_LOCKOUT;
-    const lockExpired = { $lte: [{ $ifNull: ['$lockUntil', now] }, now] };
-    const hadLock = { $gt: ['$lockUntil', null] };
-
-    // One atomic update, so parallel guesses cannot overwrite each other's count.
-    // An expired lock starts a fresh count instead of locking on the next typo.
-    await UserModel.updateOne(
-      { _id: id },
-      [
-        {
-          $set: {
-            loginAttempts: {
-              $cond: [
-                { $and: [hadLock, lockExpired] },
-                1,
-                { $add: [{ $ifNull: ['$loginAttempts', 0] }, 1] },
-              ],
-            },
-            lockUntil: { $cond: [lockExpired, null, '$lockUntil'] },
-          },
-        },
-        {
-          $set: {
-            lockUntil: {
-              $cond: [
-                { $gte: ['$loginAttempts', MAX_ATTEMPTS] },
-                { $ifNull: ['$lockUntil', new Date(now.getTime() + LOCK_MS)] },
-                '$lockUntil',
-              ],
-            },
-          },
-        },
-      ],
-      { updatePipeline: true },
-    );
-  }
-
-  async resetLoginAttempts(id: string): Promise<void> {
-    await UserModel.findByIdAndUpdate(id, {
-      $set: { loginAttempts: 0 },
-      $unset: { lockUntil: 1 },
-    });
   }
 }

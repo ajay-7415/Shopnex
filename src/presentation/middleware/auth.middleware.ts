@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { container } from 'tsyringe';
 import { IUserRepository } from '../../application/interfaces/IUserRepository';
+import { ISessionRepository } from '../../application/interfaces/ISessionRepository';
 import { AuthenticationError } from '../../shared/errors';
 import { env } from '../../config/env';
 
@@ -47,9 +48,17 @@ export async function authenticate(
   }
 
   const users = container.resolve<Pick<IUserRepository, 'findById'>>('AccessUserRepository');
-  const user = await users.findById(userId, 'passwordChangedAt');
+  const sessions = container.resolve<Pick<ISessionRepository, 'findById'>>('ISessionRepository');
+  const [user, session] = await Promise.all([
+    users.findById(userId, 'passwordChangedAt'),
+    // Tokens from before device sessions carry no session and are only limited by their expiry.
+    sessionId ? sessions.findById(sessionId) : undefined,
+  ]);
   if (!user?.isActive) {
     return next(new AuthenticationError('Account is unavailable'));
+  }
+  if (sessionId && (session?.userId !== userId || session.revokedAt)) {
+    return next(new AuthenticationError('This device has been signed out. Please log in again.'));
   }
   // JWT timestamps have one-second resolution, so compare whole seconds.
   if (user.passwordChangedAt && issuedAt < Math.floor(user.passwordChangedAt.getTime() / 1000)) {

@@ -254,12 +254,12 @@ Every sign-in creates a device session. Access and refresh tokens carry the sess
 - `GET /api/v1/auth/sessions` lists the account's devices (browser, IP, last used) and marks the current one.
 - `DELETE /api/v1/auth/sessions/:id` signs one device out. `POST /api/v1/auth/logout` signs out the current device; `POST /api/v1/auth/logout-all` signs out all of them.
 - Changing the password signs out every other device; a password reset signs out all of them.
-- Access tokens stay valid until they expire (`JWT_ACCESS_EXPIRY`, 15 minutes by default), so keep that window short.
+- Signing a device out also stops its access token at once. Every request checks the session, which costs one indexed read.
 - Refresh tokens issued before this change are accepted once and moved onto a session, so nobody is signed out by the upgrade.
 
 ## Email verification
 
-New accounts get a confirmation link by email. The link holds a random token that is valid for 24 hours; only its SHA-256 hash is stored. The welcome email goes out once the address is confirmed.
+New accounts get a confirmation link by email. The link holds a random token that is valid for 24 hours; only its SHA-256 hash is stored. The token is created while the email is sent, so the job queue never holds it. The welcome email goes out once the address is confirmed.
 
 - `POST /api/v1/auth/verify-email` with `{ "token": "..." }` confirms the address.
 - `POST /api/v1/auth/resend-verification` (signed in) sends a new link and cancels the old one.
@@ -291,7 +291,7 @@ Import the [ShopNex collection](docs/api/ShopNex.postman_collection.json) and se
 | `PORT`                     | HTTP port on which the server binds                                 | `3000`                              |   Yes    |
 | `HOST`                     | Interface IP binding                                                | `0.0.0.0`                           |    No    |
 | `MONGODB_URI`              | Connection URI for MongoDB cluster or replica set                   | `mongodb://localhost:27017/shopnex` |   Yes    |
-| `REDIS_HOST`               | Hostname of the Redis caching instance                              | `localhost`                         |   Yes    |
+| `REDIS_HOST`               | Redis host for the cache and shared rate limits. `localhost` = none | `localhost`                         |   Yes    |
 | `REDIS_PORT`               | Port of the Redis caching instance                                  | `6379`                              |   Yes    |
 | `REDIS_PASSWORD`           | Password for Redis authentication (optional)                        | `""`                                |    No    |
 | `REDIS_TLS`                | Connect to Redis over TLS (managed Redis endpoints)                 | `false`                             |    No    |
@@ -364,7 +364,7 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 - **Wishlist**: `GET /api/v1/wishlist`, `POST /api/v1/wishlist/items`, `DELETE /api/v1/wishlist/items/:id`
 - **Inventory**: `GET /api/v1/inventory`, `GET /api/v1/inventory/low-stock`, `PATCH /api/v1/inventory/:id`, `POST /api/v1/inventory/bulk-update`
 - **Analytics**: `GET /api/v1/analytics/dashboard`, `GET /api/v1/analytics/revenue`, `GET /api/v1/analytics/orders`
-- **File Uploads**: `POST /api/v1/uploads/image`
+- **File Uploads** (admins): `POST /api/v1/uploads/image?folder=products` (or `categories`)
 - **Email Notifications**: `POST /api/v1/emails/send`
 - **Cache Management**: `GET /api/v1/cache/stats`, `DELETE /api/v1/cache/flush`
 - **Returns**: `POST /api/v1/returns/orders/:orderId`, `GET /api/v1/returns`, `GET /api/v1/returns/:id`, `POST /api/v1/returns/:id/cancel`, admin `approve`, `reject`, `receive`, `refund`, `GET /api/v1/returns/admin/all`
@@ -376,6 +376,8 @@ Interactive Swagger documentation is mounted at `/api/docs` and exported in Open
 ---
 
 ## 🛡️ Security & Enterprise Standards
+
+See [SECURITY.md](SECURITY.md) for the threat model, the tests behind each protection, known limits and how to report a problem.
 
 1. **Zero Hardcoded Secrets**: Strictly verified; all credentials injected dynamically via environment variables.
 2. **Strict Boundary Validation**: 100% of routes strictly validated using Zod schemas before hitting controllers.

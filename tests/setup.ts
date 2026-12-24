@@ -8,6 +8,7 @@ import { container } from '../src/container';
 import { UserRole } from '../src/domain/enums/UserRole';
 import { InMemoryJobStore } from '../src/infrastructure/jobs/InMemoryJobStore';
 import { InMemorySessionRepository } from '../src/infrastructure/sessions/InMemorySessionRepository';
+import { InMemoryLoginAttemptStore } from '../src/infrastructure/loginAttempts/InMemoryLoginAttemptStore';
 import { InMemoryAuditLogRepository } from '../src/infrastructure/audit/InMemoryAuditLogRepository';
 
 container.registerInstance('AccessUserRepository', {
@@ -27,6 +28,7 @@ container.registerInstance('AccessUserRepository', {
 // just because a service queues an email.
 container.registerInstance('IJobStore', new InMemoryJobStore());
 container.registerInstance('ISessionRepository', new InMemorySessionRepository());
+container.registerInstance('ILoginAttemptStore', new InMemoryLoginAttemptStore());
 container.registerInstance('IAuditLogRepository', new InMemoryAuditLogRepository());
 
 jest.setTimeout(60000);

@@ -2,6 +2,7 @@ import { injectable, inject } from 'tsyringe';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import { ILoginAttemptStore } from '../interfaces/ILoginAttemptStore';
 import { IUserRepository } from '../interfaces/IUserRepository';
 import {
   RegisterDTO,
@@ -21,6 +22,7 @@ import {
 } from '../../shared/errors';
 import { IUser } from '../../domain/entities/User';
 import { UserRole } from '../../domain/enums/UserRole';
+import { CONSTANTS } from '../../config/constants';
 import { NotificationService } from './NotificationService';
 import { SessionService } from './SessionService';
 import { EmailVerificationService } from './EmailVerificationService';
@@ -31,6 +33,11 @@ import { SessionContext } from '../../domain/entities/Session';
  * take as long to reject as wrong passwords. It is the hash of a random value.
  */
 const PLACEHOLDER_HASH = '$2b$12$MGRfe3MqFpWLXWVLELljnOticI8DrlouwD7nFNHBD.HCVuI6CmVQ6';
+
+const { MAX_ATTEMPTS, LOCK_MS } = CONSTANTS.LOGIN_LOCKOUT;
+
+/** Mentions the pause every time, because saying it only during one would give the account away. */
+const LOGIN_FAILED = `Invalid email or password. Sign-in pauses for ${LOCK_MS / 60_000} minutes after ${MAX_ATTEMPTS} failed attempts.`;
 
 const sha256 = (value: string): string => crypto.createHash('sha256').update(value).digest('hex');
 
@@ -47,6 +54,7 @@ export class AuthService {
       SessionService,
       'start' | 'decodeRefresh' | 'rotate' | 'end' | 'endAll'
     >,
+    @inject('ILoginAttemptStore') private readonly loginAttempts: ILoginAttemptStore,
   ) {}
 
   /**
@@ -92,42 +100,28 @@ export class AuthService {
 
   /**
    * Login user with email & password.
-   * Enforces 5 failed attempts lockout.
+   * Pauses after too many failed attempts; see ILoginAttemptStore.
    */
   async login(dto: LoginDTO, context: SessionContext = {}): Promise<AuthResponse> {
-    const user = await this.userRepository.findByEmail(dto.email);
-    if (!user) {
+    const [user, isAllowed] = await Promise.all([
+      this.userRepository.findByEmail(dto.email),
+      this.loginAttempts.reserve(dto.email, context.ip),
+    ]);
+
+    // An unknown email, too many attempts and a wrong password take as long to check and get the
+    // same answer. Otherwise anyone could tell which emails are registered.
+    if (!user?.password || !isAllowed) {
       await bcrypt.compare(dto.password, PLACEHOLDER_HASH);
-      throw new AuthenticationError('Invalid email or password');
+      throw new AuthenticationError(LOGIN_FAILED);
     }
-
-    // Check account lockout
-    if (user.lockUntil && new Date(user.lockUntil).getTime() > Date.now()) {
-      const remainingMinutes = Math.ceil(
-        (new Date(user.lockUntil).getTime() - Date.now()) / (60 * 1000),
-      );
-      throw new AuthenticationError(
-        `Account temporarily locked due to too many failed attempts. Try again in ${remainingMinutes} minutes.`,
-      );
+    if (!(await bcrypt.compare(dto.password, user.password))) {
+      throw new AuthenticationError(LOGIN_FAILED);
     }
-
-    const isPasswordValid = user.password
-      ? await bcrypt.compare(dto.password, user.password)
-      : false;
-
-    if (!isPasswordValid) {
-      await this.userRepository.incrementLoginAttempts(user.id);
-      throw new AuthenticationError('Invalid email or password');
-    }
+    await this.loginAttempts.succeed(dto.email, context.ip);
 
     // Reveal the account state only to someone who knows the password.
     if (!user.isActive) {
       throw new AuthenticationError('Your account has been deactivated. Please contact support.');
-    }
-
-    // Reset login attempts on successful login
-    if (user.loginAttempts && user.loginAttempts > 0) {
-      await this.userRepository.resetLoginAttempts(user.id);
     }
 
     const tokens = await this.sessions.start(user, context);
@@ -141,7 +135,7 @@ export class AuthService {
   async refreshToken(dto: RefreshTokenDTO, context: SessionContext = {}): Promise<AuthTokens> {
     const claims = this.sessions.decodeRefresh(dto.refreshToken);
     const userId = claims?.id ?? this.legacyUserId(dto.refreshToken);
-    const user = await this.userRepository.findById(userId, 'refreshToken');
+    const user = await this.userRepository.findById(userId);
     if (!user) {
       throw new AuthenticationError('Invalid or expired refresh token');
     }
@@ -155,10 +149,9 @@ export class AuthService {
 
     // Tokens issued before device sessions existed: accept the one stored on
     // the user once, then move the device onto a session.
-    if (!user.refreshToken || user.refreshToken !== dto.refreshToken) {
+    if (!(await this.userRepository.consumeRefreshToken(user.id, dto.refreshToken))) {
       throw new AuthenticationError('Invalid or expired refresh token');
     }
-    await this.userRepository.update(user.id, { refreshToken: null });
     return this.sessions.start(user, context);
   }
 
@@ -189,14 +182,21 @@ export class AuthService {
   }
 
   /**
-   * Request password reset token.
+   * Queues a password reset email. The account is only looked up when the email is sent,
+   * so neither the answer nor its timing shows whether the address is registered.
    */
   async forgotPassword(dto: ForgotPasswordDTO): Promise<{ message: string }> {
-    const user = await this.userRepository.findByEmail(dto.email);
-    if (!user) {
-      // Return generic success to avoid email enumeration
-      return { message: 'If that email is registered, a password reset link has been sent.' };
-    }
+    await this.notifications.passwordReset(dto.email);
+    return { message: 'If that email is registered, a password reset link has been sent.' };
+  }
+
+  /**
+   * Creates the token for a reset link and stores only its hash. Any earlier link stops working.
+   * Called while the email is being sent, so the plain token is never stored in the job queue.
+   */
+  async createPasswordResetToken(email: string): Promise<string | null> {
+    const user = await this.userRepository.findByEmail(email);
+    if (!user) return null;
 
     const resetToken = crypto.randomBytes(32).toString('hex');
     const hashedToken = sha256(resetToken);
@@ -207,8 +207,7 @@ export class AuthService {
       passwordResetExpires: expires,
     });
 
-    await this.notifications.passwordReset(user.email, resetToken);
-    return { message: 'If that email is registered, a password reset link has been sent.' };
+    return resetToken;
   }
 
   /**
@@ -227,9 +226,8 @@ export class AuthService {
       passwordResetToken: null,
       passwordResetExpires: null,
       refreshToken: null,
-      loginAttempts: 0,
-      lockUntil: null,
     });
+    await this.loginAttempts.clear(user.email);
     // A reset means the password may have leaked: sign every device out.
     await this.sessions.endAll(user.id, 'password_changed');
   }
@@ -258,6 +256,9 @@ export class AuthService {
     await this.userRepository.update(userId, {
       password: dto.newPassword,
       refreshToken: null,
+      // A reset link that is still in a mailbox must not undo this change.
+      passwordResetToken: null,
+      passwordResetExpires: null,
     });
     // Keep the device that made the change signed in; sign out the rest.
     await this.sessions.endAll(userId, 'password_changed', currentSessionId);

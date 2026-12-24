@@ -1,20 +1,28 @@
 import { z } from 'zod';
 import { CONSTANTS } from '../../config/constants';
 
+/** The rules for every password that is being set. Login must not apply them to older passwords. */
+const newPassword = (label: string) =>
+  z
+    .string()
+    .min(
+      CONSTANTS.PASSWORD.MIN_LENGTH,
+      `${label} must be at least ${CONSTANTS.PASSWORD.MIN_LENGTH} characters`,
+    )
+    .max(CONSTANTS.PASSWORD.MAX_BYTES, `${label} is too long`)
+    .refine(
+      (password) => Buffer.byteLength(password) <= CONSTANTS.PASSWORD.MAX_BYTES,
+      `${label} is too long`,
+    )
+    .regex(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
+      `${label} must contain at least one uppercase letter, one lowercase letter, and one number`,
+    );
+
 export const registerSchema = z.object({
   body: z.object({
     email: z.string().email('Invalid email address').trim().toLowerCase(),
-    password: z
-      .string()
-      .min(
-        CONSTANTS.PASSWORD.MIN_LENGTH,
-        `Password must be at least ${CONSTANTS.PASSWORD.MIN_LENGTH} characters`,
-      )
-      .max(CONSTANTS.PASSWORD.MAX_LENGTH, 'Password is too long')
-      .regex(
-        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
-        'Password must contain at least one uppercase letter, one lowercase letter, and one number',
-      ),
+    password: newPassword('Password'),
     firstName: z.string().min(1, 'First name is required').max(50).trim(),
     lastName: z.string().min(1, 'Last name is required').max(50).trim(),
   }),
@@ -42,34 +50,14 @@ export const forgotPasswordSchema = z.object({
 export const resetPasswordSchema = z.object({
   body: z.object({
     token: z.string().min(1, 'Reset token is required'),
-    password: z
-      .string()
-      .min(
-        CONSTANTS.PASSWORD.MIN_LENGTH,
-        `Password must be at least ${CONSTANTS.PASSWORD.MIN_LENGTH} characters`,
-      )
-      .max(CONSTANTS.PASSWORD.MAX_LENGTH, 'Password is too long')
-      .regex(
-        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
-        'Password must contain at least one uppercase letter, one lowercase letter, and one number',
-      ),
+    password: newPassword('Password'),
   }),
 });
 
 export const changePasswordSchema = z.object({
   body: z.object({
     currentPassword: z.string().min(1, 'Current password is required'),
-    newPassword: z
-      .string()
-      .min(
-        CONSTANTS.PASSWORD.MIN_LENGTH,
-        `New password must be at least ${CONSTANTS.PASSWORD.MIN_LENGTH} characters`,
-      )
-      .max(CONSTANTS.PASSWORD.MAX_LENGTH, 'Password is too long')
-      .regex(
-        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
-        'New password must contain at least one uppercase letter, one lowercase letter, and one number',
-      ),
+    newPassword: newPassword('New password'),
   }),
 });
 

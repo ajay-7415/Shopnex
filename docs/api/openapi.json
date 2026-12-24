@@ -598,7 +598,7 @@
                   "password": {
                     "type": "string",
                     "minLength": 8,
-                    "maxLength": 128,
+                    "maxLength": 72,
                     "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)"
                   },
                   "firstName": {
@@ -764,7 +764,7 @@
                   "password": {
                     "type": "string",
                     "minLength": 8,
-                    "maxLength": 128,
+                    "maxLength": 72,
                     "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)"
                   }
                 },
@@ -888,7 +888,7 @@
                   "newPassword": {
                     "type": "string",
                     "minLength": 8,
-                    "maxLength": 128,
+                    "maxLength": 72,
                     "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)"
                   }
                 },
@@ -1395,7 +1395,16 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "updatedAt",
+                "email",
+                "firstName",
+                "lastName",
+                "role",
+                "isActive"
+              ]
             }
           },
           {
@@ -4913,7 +4922,11 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "products",
+                "categories"
+              ]
             }
           }
         ],
@@ -4966,7 +4979,11 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "products",
+                "categories"
+              ]
             }
           }
         ],

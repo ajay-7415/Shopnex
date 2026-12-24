@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { inject, injectable } from 'tsyringe';
 import { ReturnService } from '../../application/services/ReturnService';
-import { UserRole } from '../../domain/enums/UserRole';
+import { isAdminRole } from '../../domain/enums/UserRole';
 import { AuthenticationError } from '../../shared/errors';
 import { sendCreated, sendSuccess } from '../../shared/utils/apiResponse';
 
@@ -40,7 +40,7 @@ export class ReturnController {
     const found = await this.returns.getForUser(
       user.id,
       String(req.params.id),
-      user.role === UserRole.ADMIN,
+      isAdminRole(user.role),
     );
     sendSuccess(res, found, 'Return retrieved');
   };

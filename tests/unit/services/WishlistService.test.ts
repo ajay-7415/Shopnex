@@ -128,6 +128,27 @@ describe('WishlistService (Unit Tests)', () => {
         NotFoundError,
       );
     });
+
+    it.each([
+      ['a draft', { status: ProductStatus.DRAFT }],
+      ['an archived product', { status: ProductStatus.ARCHIVED }],
+      ['an inactive product', { isActive: false }],
+    ])('treats %s as missing, so its details stay private', async (_name, hidden) => {
+      mockProductRepo.findById.mockResolvedValue({ ...mockProduct, ...hidden });
+
+      await expect(wishlistService.addToWishlist(userId, productId)).rejects.toThrow(NotFoundError);
+      expect(mockWishlistRepo.addItem).not.toHaveBeenCalled();
+    });
+
+    it('accepts a product that is out of stock', async () => {
+      mockProductRepo.findById.mockResolvedValue({
+        ...mockProduct,
+        status: ProductStatus.OUT_OF_STOCK,
+      });
+
+      await wishlistService.addToWishlist(userId, productId);
+      expect(mockWishlistRepo.addItem).toHaveBeenCalledWith(userId, productId);
+    });
   });
 
   describe('removeFromWishlist', () => {

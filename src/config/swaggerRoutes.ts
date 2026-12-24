@@ -105,9 +105,6 @@ function describeOperation(path: string, method: string, tag: string, handles: o
           : { images: { type: 'array', maxItems: 5, items: image } },
       }
     : (properties.body ?? (path === '/payments/webhook' ? { type: 'object' } : undefined));
-  if (multipart) {
-    parameters.push({ name: 'folder', in: 'query', required: false, schema: { type: 'string' } });
-  }
 
   const authenticated = handles.includes(authenticate);
   const status =

@@ -56,7 +56,7 @@ describe('Upload Endpoints (Integration Tests)', () => {
     it('should upload a single image with authentication (201)', async () => {
       const response = await request(app)
         .post('/api/v1/uploads/image')
-        .set('Authorization', `Bearer ${customerToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .attach('image', jpeg, 'test-image.jpg');
 
       expect(response.status).toBe(201);
@@ -78,7 +78,7 @@ describe('Upload Endpoints (Integration Tests)', () => {
       async (content) => {
         const response = await request(app)
           .post('/api/v1/uploads/image')
-          .set('Authorization', `Bearer ${customerToken}`)
+          .set('Authorization', `Bearer ${adminToken}`)
           .attach('image', Buffer.from(content), 'photo.png');
 
         expect(response.status).toBe(400);
@@ -89,7 +89,7 @@ describe('Upload Endpoints (Integration Tests)', () => {
     it('returns 413 for a file over the size limit', async () => {
       const response = await request(app)
         .post('/api/v1/uploads/image')
-        .set('Authorization', `Bearer ${customerToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .attach('image', Buffer.concat([jpeg, Buffer.alloc(5 * 1024 * 1024)]), 'big.jpg');
 
       expect(response.status).toBe(413);
@@ -98,7 +98,7 @@ describe('Upload Endpoints (Integration Tests)', () => {
     it('returns 400 for a file in an unexpected field', async () => {
       const response = await request(app)
         .post('/api/v1/uploads/image')
-        .set('Authorization', `Bearer ${customerToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .attach('avatar', jpeg, 'photo.jpg');
 
       expect(response.status).toBe(400);
@@ -107,7 +107,7 @@ describe('Upload Endpoints (Integration Tests)', () => {
     it('should reject non-image file formats (400)', async () => {
       const response = await request(app)
         .post('/api/v1/uploads/image')
-        .set('Authorization', `Bearer ${customerToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .attach('image', Buffer.from('console.log("hello")'), 'script.js');
 
       expect(response.status).toBe(400);
@@ -117,7 +117,7 @@ describe('Upload Endpoints (Integration Tests)', () => {
     it('rejects a script sent with an image Content-Type (400)', async () => {
       const response = await request(app)
         .post('/api/v1/uploads/image')
-        .set('Authorization', `Bearer ${customerToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .attach('image', Buffer.from('<html><script>alert(1)</script></html>'), {
           filename: 'evil.png',
           contentType: 'image/png',
@@ -132,7 +132,7 @@ describe('Upload Endpoints (Integration Tests)', () => {
     it('should upload multiple images (201)', async () => {
       const response = await request(app)
         .post('/api/v1/uploads/images')
-        .set('Authorization', `Bearer ${customerToken}`)
+        .set('Authorization', `Bearer ${adminToken}`)
         .attach('images', png, 'image1.png')
         .attach('images', png, 'image2.png');
 
@@ -140,6 +140,41 @@ describe('Upload Endpoints (Integration Tests)', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data.count).toBe(2);
     });
+  });
+
+  it.each(['image', 'images'])('lets only admins upload to /uploads/%s (403)', async (path) => {
+    await request(app)
+      .post(`/api/v1/uploads/${path}`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .attach(path, jpeg, 'photo.jpg')
+      .expect(403);
+
+    expect(mockStorageProvider.upload).not.toHaveBeenCalled();
+  });
+
+  describe('folder', () => {
+    const uploadTo = (query: string) =>
+      request(app)
+        .post(`/api/v1/uploads/image${query}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .attach('image', jpeg, 'photo.jpg');
+
+    it.each([
+      ['', 'products'],
+      ['?folder=products', 'products'],
+      ['?folder=categories', 'categories'],
+    ])('%j stores the image in %s', async (query, folder) => {
+      await uploadTo(query).expect(201);
+      expect(mockStorageProvider.upload).toHaveBeenCalledWith(expect.anything(), folder);
+    });
+
+    it.each(['?folder=anything', '?folder=products/../x', '?folder=products&folder=categories'])(
+      '%s is refused (400)',
+      async (query) => {
+        await uploadTo(query).expect(400);
+        expect(mockStorageProvider.upload).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('DELETE /api/v1/uploads/:publicId', () => {

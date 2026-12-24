@@ -1,10 +1,19 @@
 import { z } from 'zod';
+import { isTrustedUrl } from '../../config/frontendUrl';
+
+/** Stripe sends the shopper here from its own page, so a foreign link would be a trusted-looking redirect. */
+const returnUrl = (label: string) =>
+  z
+    .string()
+    .url({ message: `Invalid ${label} URL`, abort: true })
+    .refine(isTrustedUrl, `The ${label} URL must lead to the storefront`)
+    .optional();
 
 export const createCheckoutSessionSchema = z.object({
   body: z.object({
     orderId: z.string().min(1, 'Order ID is required').trim(),
-    successUrl: z.string().url('Invalid success URL').optional(),
-    cancelUrl: z.string().url('Invalid cancel URL').optional(),
+    successUrl: returnUrl('success'),
+    cancelUrl: returnUrl('cancel'),
   }),
 });
 

@@ -3,6 +3,7 @@ import { IWishlistRepository } from '../interfaces/IWishlistRepository';
 import { IProductRepository } from '../interfaces/IProductRepository';
 import { CartService } from './CartService';
 import { WishlistResponseDto } from '../dtos/wishlist.dto';
+import { STOREFRONT_PRODUCT_STATUSES } from '../../domain/enums/ProductStatus';
 import { NotFoundError } from '../../shared/errors';
 import { logger } from '../../shared/logger/Logger';
 
@@ -61,7 +62,8 @@ export class WishlistService {
 
   async addToWishlist(userId: string, productId: string): Promise<WishlistResponseDto> {
     const product = await this.productRepository.findById(productId);
-    if (!product) {
+    // The wishlist shows the name, price and stock, which must stay private before a launch.
+    if (!product?.isActive || !STOREFRONT_PRODUCT_STATUSES.includes(product.status)) {
       throw new NotFoundError('Product');
     }
 

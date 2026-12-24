@@ -2,6 +2,7 @@ import { inject, injectable } from 'tsyringe';
 import { ICartRepository } from '../interfaces/ICartRepository';
 import { IProductRepository } from '../interfaces/IProductRepository';
 import { ITransactionRunner } from '../interfaces/ITransactionRunner';
+import { CONSTANTS } from '../../config/constants';
 import { ICart, ICartItem } from '../../domain/entities/Cart';
 import { AddToCartDto, UpdateCartItemQuantityDto } from '../dtos/cart.dto';
 import { NotFoundError, ValidationError } from '../../shared/errors';
@@ -127,6 +128,11 @@ export class CartService {
       cart.items[existingIndex].price = itemPrice;
       cart.items[existingIndex].itemTotal = itemTotal;
     } else {
+      if (cart.items.length >= CONSTANTS.MAX_ORDER_ITEMS) {
+        throw new ValidationError(
+          `A cart can hold at most ${CONSTANTS.MAX_ORDER_ITEMS} different items`,
+        );
+      }
       cart.items.push({
         productId: dto.productId,
         variantId: dto.variantId || null,

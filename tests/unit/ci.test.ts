@@ -43,6 +43,20 @@ describe('CI/CD Pipeline Specifications (Unit Tests)', () => {
     });
   });
 
+  it('gives workflows read access only, runs pinned actions and leaves no token behind', () => {
+    const content = fs.readFileSync(ciWorkflowPath, 'utf-8').replace(/\r\n/g, '\n');
+    const actions = content.match(/uses: .+/g) ?? [];
+
+    // A tag can be moved to other code at any time; a commit hash cannot.
+    expect(actions).not.toHaveLength(0);
+    expect(actions.filter((line) => !/@[0-9a-f]{40} # v\d+\.\d+\.\d+$/.test(line))).toEqual([]);
+    expect(content).toMatch(/^permissions:\n {2}contents: read\n\n/m);
+    expect(content).not.toMatch(/^ +permissions:|: write/m);
+    expect(content.match(/persist-credentials: false/g)).toHaveLength(
+      content.match(/actions\/checkout@/g)!.length,
+    );
+  });
+
   describe('Package.json CI Scripts', () => {
     it('should declare format:check, typecheck, and audit:deps scripts', () => {
       const pkg = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));

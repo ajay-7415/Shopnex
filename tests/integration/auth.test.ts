@@ -11,6 +11,7 @@ import { UserModel } from '../../src/infrastructure/database/models/UserModel';
 import { UserRepository } from '../../src/infrastructure/database/repositories/UserRepository';
 import { AuthService } from '../../src/application/services/AuthService';
 import { SessionService } from '../../src/application/services/SessionService';
+import { InMemoryLoginAttemptStore } from '../../src/infrastructure/loginAttempts/InMemoryLoginAttemptStore';
 import { InMemorySessionRepository } from '../../src/infrastructure/sessions/InMemorySessionRepository';
 
 describe('Auth Endpoints (Integration Tests)', () => {
@@ -40,12 +41,11 @@ describe('Auth Endpoints (Integration Tests)', () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      consumeRefreshToken: jest.fn(),
       addAddress: jest.fn(),
       updateAddress: jest.fn(),
       deleteAddress: jest.fn(),
       setDefaultAddress: jest.fn(),
-      incrementLoginAttempts: jest.fn(),
-      resetLoginAttempts: jest.fn(),
     };
 
     container.registerInstance('UserRepository', mockUserRepo);
@@ -77,6 +77,7 @@ describe('Auth Endpoints (Integration Tests)', () => {
       { passwordReset: async () => undefined },
       { issue: async () => undefined },
       new SessionService(new InMemorySessionRepository()),
+      new InMemoryLoginAttemptStore(),
     );
 
     const { tokens } = await auth.login({ email: mockUser.email, password });
@@ -138,6 +139,21 @@ describe('Auth Endpoints (Integration Tests)', () => {
       expect(res.body.success).toBe(false);
       expect(res.body.message).toBe('Validation failed');
     });
+  });
+
+  it('refuses a new password that bcrypt would cut short', async () => {
+    const setPassword = async (password: string) => {
+      const res = await request(app)
+        .post('/api/v1/auth/reset-password')
+        .send({ token: 'unknown', password });
+      expect(res.status).toBe(400);
+      return res.body.message;
+    };
+
+    expect(await setPassword(`Aa1${'x'.repeat(69)}`)).toMatch(/token/i);
+    expect(await setPassword(`Aa1${'x'.repeat(70)}`)).toBe('Validation failed');
+    // 38 characters, but 73 bytes.
+    expect(await setPassword(`Aa1${'é'.repeat(35)}`)).toBe('Validation failed');
   });
 
   describe('POST /api/v1/auth/login', () => {

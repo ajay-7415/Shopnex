@@ -70,12 +70,11 @@ describe('User Endpoints (Integration Tests)', () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      consumeRefreshToken: jest.fn(),
       addAddress: jest.fn(),
       updateAddress: jest.fn(),
       deleteAddress: jest.fn(),
       setDefaultAddress: jest.fn(),
-      incrementLoginAttempts: jest.fn(),
-      resetLoginAttempts: jest.fn(),
     };
 
     container.registerInstance('IUserRepository', mockUserRepo);
@@ -232,6 +231,20 @@ describe('User Endpoints (Integration Tests)', () => {
       expect(res.body.data).toHaveLength(2);
       expect(res.body.meta.total).toBe(2);
       expect(res.body.meta.page).toBe(1);
+    });
+
+    it('sorts users only by fields that the list shows', async () => {
+      mockUserRepo.findWithPagination.mockResolvedValue({ users: [], total: 0 });
+      const list = (sort: string) =>
+        request(app)
+          .get('/api/v1/users')
+          .query({ sort })
+          .set('Authorization', `Bearer ${adminToken}`);
+
+      await list('email').expect(200);
+      for (const field of ['password', 'passwordResetToken', '$where', '__proto__']) {
+        await list(field).expect(400);
+      }
     });
 
     it('GET /api/v1/users/:id should return user details for admin', async () => {

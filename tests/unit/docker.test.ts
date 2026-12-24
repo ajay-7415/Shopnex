@@ -21,11 +21,14 @@ describe('Docker & Compose Infrastructure (Unit Tests)', () => {
       expect(content).toContain('FROM node:24-alpine AS production');
     });
 
-    it('should enforce non-root unprivileged runner (USER node) for security', () => {
+    it('runs as an unprivileged user that cannot change the application files', () => {
       const content = fs.readFileSync(dockerfilePath, 'utf-8');
+      const production = content.slice(content.indexOf('AS production'));
 
-      expect(content).toMatch(/USER node/);
-      expect(content).toContain('--chown=node:node');
+      expect(production).toMatch(/^USER node\r?$/m);
+      // Without --chown, copied files belong to root, whatever USER says.
+      expect(production.match(/^COPY .+/gm)).toHaveLength(3);
+      expect(production).not.toContain('--chown');
     });
 
     it('should expose port 3000 and run dist/server.js', () => {
@@ -57,6 +60,22 @@ describe('Docker & Compose Infrastructure (Unit Tests)', () => {
       expect(content).toContain('mongosh');
       expect(content).toContain('redis-cli');
       expect(content).toContain('condition: service_healthy');
+    });
+
+    it('gives no container new privileges, and the API no capabilities or writable files', () => {
+      const content = fs.readFileSync(composePath, 'utf-8').replace(/\r\n/g, '\n');
+      const services = content
+        .split(/^volumes:$/m)[0]
+        .split(/^ {2}(?=\w+:$)/m)
+        .slice(1);
+      const locked = '    security_opt:\n      - no-new-privileges:true\n';
+
+      expect(services).toHaveLength(3);
+      for (const service of services) expect(service).toContain(locked);
+      const api = services.find((service) => service.startsWith('api:'));
+      expect(api).toContain('    read_only: true\n    tmpfs:\n      - /tmp\n');
+      expect(api).toContain('    cap_drop:\n      - ALL\n');
+      expect(api).not.toContain('cap_add');
     });
 
     it('should declare persistent named volumes', () => {

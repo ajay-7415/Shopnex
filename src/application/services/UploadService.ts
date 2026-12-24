@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { inject, injectable } from 'tsyringe';
 import { IStorageProvider } from '../interfaces/IStorageProvider';
-import { UploadedFileResponseDto, UploadMultipleResponseDto } from '../dtos/upload.dto';
+import {
+  UploadedFileResponseDto,
+  UploadFolder,
+  UploadMultipleResponseDto,
+} from '../dtos/upload.dto';
 import { ValidationError } from '../../shared/errors';
 import { logger } from '../../shared/logger/Logger';
 import { detectImageType } from '../../shared/utils/imageSignature';
@@ -37,7 +41,7 @@ export class UploadService {
 
   async uploadImage(
     file?: Express.Multer.File,
-    folder: string = 'products',
+    folder: UploadFolder = 'products',
   ): Promise<UploadedFileResponseDto> {
     if (!file) {
       throw new ValidationError('Please provide an image file to upload');
@@ -50,7 +54,7 @@ export class UploadService {
 
   async uploadImages(
     files?: Express.Multer.File[],
-    folder: string = 'products',
+    folder: UploadFolder = 'products',
   ): Promise<UploadMultipleResponseDto> {
     if (!files || files.length === 0) {
       throw new ValidationError('Please provide at least one image file to upload');
