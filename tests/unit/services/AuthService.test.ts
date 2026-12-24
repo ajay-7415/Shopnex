@@ -179,7 +179,9 @@ describe('AuthService (Unit Tests)', () => {
       mockUserRepo.findByEmail.mockResolvedValue({ ...mockUser, password });
 
       for (let signIn = 0; signIn < 7; signIn++) {
-        await authService.login({ email: mockUser.email, password: 'Password123!' });
+        await expect(
+          authService.login({ email: mockUser.email, password: 'Password123!' }),
+        ).resolves.toMatchObject({ user: { id: mockUser.id } });
       }
     });
 
