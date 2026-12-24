@@ -25,6 +25,18 @@ Measured on 24 December 2026 with `npm run loadtest -- --seconds 8`: 32 visitors
 
 **How far to trust this.** The tables are one run per version, base first. A second pair and the start of a third were made while the machine was busy: before the third, file synchronisation and other test suites already used about 40% of the processor. They do not confirm the tables: product lists were faster in both, but product pages, carts and checkouts were slower with the new version, at a fraction of the usual processor use. Both versions varied by up to ten times between runs. Treat the size of each gain as open until both versions are measured in turns on a quiet machine. The number of index keys and documents a query reads does not depend on load, and `npm run loadtest:queries` shows it.
 
+**A later comparison in turns.** With nothing else running, versions took turns on the same data, three
+rounds of 4 to 5 seconds each. Averages, with 32 visitors:
+
+| Compared | Product pages/s | Orders/s |
+| -------- | --------------- | -------- |
+| Before the performance and checkout work | 265 | 93 |
+| With both | 294 | 68 |
+
+The slower orders come from the checkout protections, not from the performance work: a version with only
+those protections placed about 61 orders per second in a second comparison, and this version about 70.
+Correct orders were worth more here than faster ones. The table below is the earlier, less reliable run.
+
 | Scenario   | Request            | Requests/s   | p50 ms          | p95 ms          | p99 ms          |
 | ---------- | ------------------ | ------------ | --------------- | --------------- | --------------- |
 | browse     | list               | 30.8 → 74.6  | 575.1 → 183.3   | 750.9 → 337.4   | 857.6 → 445.5   |
