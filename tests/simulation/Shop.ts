@@ -40,6 +40,19 @@ import { stockKey, Violation } from './invariants';
 const JOB_LEASE_MS = 60 * 60_000;
 const YEAR_MS = 365 * 24 * 60 * 60_000;
 
+/**
+ * Leaves out the line that buyers of one product form inside a process. Everyone acts as if on a
+ * server of their own, so only the database keeps them apart.
+ */
+const conflictingTransactions: ITransactionRunner = {
+  run: (operation) => new MongoTransactionRunner().run(operation),
+};
+
+/** Nobody registers or resets a password in the simulation, so such an email would be a bug. */
+const accountEmail = async (): Promise<never> => {
+  throw new Error('The simulation has no account emails');
+};
+
 /** Real parts of the shop that a test can replace, to prove that their protection matters. */
 export interface ShopParts {
   transactions: ITransactionRunner;
@@ -92,7 +105,7 @@ export class Shop {
     env.STRIPE_WEBHOOK_SECRET = `whsec_${randomUUID()}`;
 
     const standard: ShopParts = {
-      transactions: new MongoTransactionRunner(),
+      transactions: conflictingTransactions,
       webhookReceipts: new MongoWebhookReceiptStore(),
       orders: new OrderRepository(),
       products: new ProductRepository(),
@@ -160,6 +173,8 @@ export class Shop {
       new UserRepository(),
       orders,
       returns,
+      { createPasswordResetToken: accountEmail },
+      { createLinkToken: accountEmail },
     );
   }
 

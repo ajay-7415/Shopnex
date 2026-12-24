@@ -58,7 +58,8 @@ idempotency keys.
 
 Eight customers, two staff members, two webhook deliveries, two job workers and the expiry job work in
 one small shop. They stop before every database and Stripe call, and a seeded scheduler decides who
-moves next. The clock is simulated as well, so a seed always replays the same run. At any stop the
+moves next. Everyone acts as if on a server of their own: buyers of one product do not take turns, so
+only the database keeps them apart. The clock is simulated as well, so a seed always replays the same run. At any stop the
 seed can also inject a fault:
 
 - a crash, including before and after a commit and before and after a Stripe call;
