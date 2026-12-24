@@ -155,6 +155,16 @@ export class FakeStripe {
     return true;
   }
 
+  /** The order that an event is about. */
+  orderOf({ payload }: StripeEvent): string {
+    const { object } = JSON.parse(payload).data as { object: Json };
+    const intent = object.object === 'payment_intent' ? object.id : object.payment_intent;
+    const session = [...this.sessions.values()].find(
+      ({ id, payment_intent }) => id === object.id || payment_intent === intent,
+    );
+    return session?.client_reference_id ?? '';
+  }
+
   /** Slow refunds go through in the end. */
   finishRefunds(): void {
     for (const refund of this.refunds) refund.status = 'succeeded';

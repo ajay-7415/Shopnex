@@ -75,7 +75,7 @@ export class Customer {
     const submit = () =>
       faults.attempt('order cart', () => shop.orderService.createOrder(this.cartAccount, terms));
     for (;;) {
-      const outcomes = random.chance(0.4)
+      const outcomes = random.chance(this.run.doubleClicks)
         ? await scheduler.together([submit, submit])
         : [await submit()];
       const placed = outcomes.find((outcome) => outcome.status === 'done');
@@ -136,7 +136,7 @@ export class Customer {
     };
 
     for (let tries = random.between(1, 3); tries > 0; tries--) {
-      if (random.chance(0.25)) await scheduler.together([openPage, openPage]);
+      if (random.chance(this.run.doubleClicks)) await scheduler.together([openPage, openPage]);
       else await openPage();
       if (random.chance(0.15)) {
         await scheduler.together([pay, () => this.cancel(order)]);

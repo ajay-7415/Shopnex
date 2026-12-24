@@ -19,6 +19,8 @@ interface Totals {
   charges: number;
   refunds: number;
   returns: number;
+  lostWebhooks: number;
+  reportedOrders: number;
   brokenShops: number;
   faults: Record<string, number>;
 }
@@ -34,6 +36,8 @@ export class Progress {
     charges: 0,
     refunds: 0,
     returns: 0,
+    lostWebhooks: 0,
+    reportedOrders: 0,
     brokenShops: 0,
     faults: {},
   };
@@ -80,7 +84,8 @@ export class Progress {
 
   describeFaults(): string {
     const faults = Object.entries(this.totals.faults).map(([name, count]) => `${name} ${count}`);
-    return `Injected faults: ${faults.join(', ')}`;
+    const { lostWebhooks, reportedOrders } = this.totals;
+    return `Injected faults: ${faults.join(', ')}\n${lostWebhooks} webhooks never arrived, and reconciliation reported ${reportedOrders} orders because of them`;
   }
 
   private count(result: ShopResult): void {
@@ -90,6 +95,8 @@ export class Progress {
     this.totals.charges += result.charges;
     this.totals.refunds += result.refunds;
     this.totals.returns += result.returns;
+    this.totals.lostWebhooks += result.lostWebhooks;
+    this.totals.reportedOrders += result.reportedOrders;
     if (result.violations.length > 0) this.totals.brokenShops++;
     for (const [name, count] of Object.entries(result.faults)) {
       this.totals.faults[name] = (this.totals.faults[name] ?? 0) + count;

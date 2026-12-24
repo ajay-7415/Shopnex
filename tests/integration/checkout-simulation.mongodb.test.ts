@@ -20,10 +20,18 @@ const ORDERS = 40;
 
 type Evidence = SimulationReport['evidence'];
 
-/** First element that fits, replaced by a changed copy. */
+/** Thrown when a shop happens to have nothing that a corruption could change. */
+class NothingToCorrupt extends Error {}
+
+function first<T>(items: Iterable<T>): T {
+  for (const item of items) return item;
+  throw new NothingToCorrupt();
+}
+
+/** Replaces the first element that fits by a changed copy. */
 function change<T>(list: T[], fits: (item: T) => boolean, changes: Partial<T>): void {
   const index = list.findIndex(fits);
-  if (index < 0) throw new Error('The simulated shop has nothing to corrupt here');
+  if (index < 0) throw new NothingToCorrupt();
   list[index] = { ...list[index], ...changes };
 }
 
@@ -44,34 +52,33 @@ const corruptions: Record<string, (evidence: Evidence) => void> = {
   'coupon-limit': ({ state }) =>
     change(state.coupons, ({ code }) => code === 'SAVE10', { usageLimit: 0.5 }),
   'charged-twice': ({ stripe }) => {
-    const [charge] = stripe.charges.values();
+    const charge = first(stripe.charges.values());
     stripe.charges.set('ch_again', { ...charge, id: 'ch_again' });
   },
   'wrong-amount': ({ stripe }) => {
-    const [charge] = stripe.charges.values();
+    const charge = first(stripe.charges.values());
     stripe.charges.set(charge.id, { ...charge, amount: charge.amount + 1 });
   },
   'payment-unaccounted': ({ state }) =>
     change(state.orders, isKeptCardOrder, { orderStatus: OrderStatus.CANCELLED }),
   'paid-without-charge': ({ state, stripe }) => {
-    const paid = state.orders.find(isKeptCardOrder);
+    const paid = first(state.orders.filter(isKeptCardOrder));
     for (const [id, session] of stripe.sessions) {
-      if (session.client_reference_id === String(paid?._id)) stripe.sessions.delete(id);
+      if (session.client_reference_id === String(paid._id)) stripe.sessions.delete(id);
     }
   },
   'refund-exceeds-payment': ({ stripe }) => {
-    stripe.refunds.push({ ...stripe.refunds[0], id: 're_more', amount: 10_000_000 });
+    stripe.refunds.push({ ...first(stripe.refunds), id: 're_more', amount: 10_000_000 });
   },
   'refund-not-as-requested': ({ stripe }) => {
-    stripe.refunds.push({ ...stripe.refunds[0], id: 're_again' });
+    stripe.refunds.push({ ...first(stripe.refunds), id: 're_again' });
   },
   'refund-not-recorded': ({ state }) =>
     change(state.payments, ({ refundAmount }) => !!refundAmount, { refundAmount: 0 }),
   'status-mismatch': ({ state }) =>
     change(state.orders, isKeptCardOrder, { orderStatus: OrderStatus.PENDING }),
   'returned-too-many': ({ state }) => {
-    const accepted = state.returns.find(({ status }) => status === ReturnStatus.REFUNDED);
-    if (!accepted) throw new Error('The simulated shop has no finished return');
+    const accepted = first(state.returns.filter(({ status }) => status === ReturnStatus.REFUNDED));
     state.returns.push(accepted, accepted);
   },
   'email-missing': ({ state }) => void state.jobs.pop(),
@@ -79,7 +86,7 @@ const corruptions: Record<string, (evidence: Evidence) => void> = {
     change(state.jobs, () => true, { dedupeKey: 'order-status:unknown:SHIPPED' }),
   'email-queued-twice': ({ state }) => void state.jobs.push(state.jobs[0]),
   'cart-ordered-wrongly': ({ expected }) => {
-    const [[customer, carts]] = expected.submittedCarts;
+    const [customer, carts] = first(expected.submittedCarts);
     expected.submittedCarts = new Map([[customer, carts + 1]]);
   },
 };
@@ -100,7 +107,7 @@ function copy({ state, stripe, expected }: Evidence): Evidence {
 }
 
 describeWithReplicaSet('Checkout under failures', () => {
-  let firstRun: SimulationReport;
+  let reports: SimulationReport[];
 
   beforeAll(async () => {
     mongoose.set('transactionAsyncLocalStorage', true);
@@ -112,8 +119,9 @@ describeWithReplicaSet('Checkout under failures', () => {
     });
     // An index build blocks writes made while a transaction is open, so finish them all first.
     await Promise.all(Object.values(mongoose.connection.models).map((model) => model.init()));
-    firstRun = await simulate({ seed: SEEDS[0], orders: ORDERS });
-  }, 120_000);
+    reports = [];
+    for (const seed of SEEDS) reports.push(await simulate({ seed, orders: ORDERS }));
+  }, 300_000);
 
   afterAll(async () => {
     try {
@@ -123,34 +131,59 @@ describeWithReplicaSet('Checkout under failures', () => {
     }
   });
 
-  it.each(SEEDS)('keeps every rule in the shop with seed %s', async (seed) => {
-    const report = seed === firstRun.seed ? firstRun : await simulate({ seed, orders: ORDERS });
+  it.each(SEEDS)('keeps every rule in the shop with seed %s', (seed) => {
+    const report = reports[SEEDS.indexOf(seed)];
     expect(report.violations).toEqual([]);
     // A shop where little happened would prove little.
     expect(report.orders).toBeGreaterThan(ORDERS / 2);
     expect(report.charges).toBeGreaterThan(0);
-    expect(Object.keys(report.faults)).toEqual(
-      expect.arrayContaining(['crash', 'transientError', 'stripeAnswerLost']),
-    );
+  });
+
+  it('meets every kind of fault', () => {
+    const kinds = new Set(reports.flatMap(({ faults }) => Object.keys(faults)));
+    expect([...kinds].sort()).toEqual([
+      'crash',
+      'stripeAnswerLost',
+      'stripeRateLimited',
+      'stripeUnreachable',
+      'transientError',
+    ]);
+    expect(reports.reduce((sum, { reportedOrders }) => sum + reportedOrders, 0)).toBeGreaterThan(0);
   });
 
   it('replays a seed exactly', async () => {
     const replay = await simulate({ seed: SEEDS[0], orders: ORDERS });
-    expect(replay.fingerprint).toBe(firstRun.fingerprint);
+    expect(replay.fingerprint).toBe(reports[0].fingerprint);
   });
 
   it.each(Object.keys(corruptions))('would notice corrupted data: %s', (rule) => {
-    const { state, stripe, expected } = copy(firstRun.evidence);
-    expect(checkSettledState(state, stripe, expected)).toEqual([]);
-
-    const corrupted = copy(firstRun.evidence);
-    corruptions[rule](corrupted);
-    const broken = checkSettledState(corrupted.state, corrupted.stripe, corrupted.expected);
-    expect(broken.map((violation) => violation.rule)).toContain(rule);
+    for (const { evidence } of reports) {
+      const corrupted = copy(evidence);
+      try {
+        corruptions[rule](corrupted);
+      } catch (error) {
+        if (error instanceof NothingToCorrupt) continue;
+        throw error;
+      }
+      const broken = checkSettledState(corrupted.state, corrupted.stripe, corrupted.expected);
+      expect(broken.map((violation) => violation.rule)).toContain(rule);
+      return;
+    }
+    throw new Error('No simulated shop has anything to corrupt here');
   });
 
-  it.each(Object.entries(sabotages))('would notice the loss of %s', async (_name, sabotage) => {
-    const report = await simulate({ seed: sabotage.seed, orders: 30, customize: sabotage.remove });
-    expect(report.violations.map(({ rule }) => rule)).toContain(sabotage.breaks);
-  });
+  // A gap shows only when two requests meet at the wrong moment, so a few shops may miss it.
+  it.each(Object.entries(sabotages))(
+    'would notice the loss of %s',
+    async (_name, { remove, breaks }) => {
+      const broken = new Set<string>();
+      for (let shop = 1; shop <= 8 && !broken.has(breaks); shop++) {
+        const seed = `sabotage-${shop}`;
+        const report = await simulate({ seed, orders: 25, isRushed: true, customize: remove });
+        for (const { rule } of report.violations) broken.add(rule);
+      }
+      expect([...broken]).toContain(breaks);
+    },
+    240_000,
+  );
 });

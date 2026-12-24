@@ -7,6 +7,7 @@ import { Clock } from './Clock';
 import { Customer } from './Customer';
 import { FakeStripe, StripeEvent } from './FakeStripe';
 import { FaultRates, Faults } from './Faults';
+import { checkReconciliation, findReportedOrders } from './reconciliation';
 import { Random } from './Random';
 import { Run } from './Run';
 import { Scheduler } from './Scheduler';
@@ -30,12 +31,15 @@ const DEFAULT_FAULTS: FaultRates = {
 };
 const CUSTOMERS = 8;
 const STEPS_BETWEEN_CHECKS = 500;
+const HOUR_MS = 60 * 60_000;
 
 export interface SimulationOptions {
   seed: string;
   /** Orders to place before the shop closes. */
   orders: number;
   faults?: FaultRates;
+  /** Makes requests for the same thing collide as often as possible. */
+  isRushed?: boolean;
   customize?: Customize;
 }
 
@@ -48,6 +52,9 @@ export interface SimulationReport {
   charges: number;
   refunds: number;
   returns: number;
+  lostWebhooks: number;
+  /** Orders that reconciliation reported because of them. */
+  reportedOrders: number;
   faults: Record<string, number>;
   violations: Violation[];
   /** For checking the checker itself. */
@@ -70,11 +77,13 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
 }
 
 async function runShop(options: SimulationOptions, clock: Clock): Promise<SimulationReport> {
-  const { seed, orders } = options;
+  const { seed, orders, isRushed = false } = options;
   const random = new Random(seed);
   const violations: Violation[] = [];
-  const scheduler = new Scheduler(random, random.next() * 0.9, async (step) => {
-    clock.tick();
+  // Each shop has its own pace: in some, requests often finish before the next one starts.
+  const stickiness = isRushed ? 0 : random.next() * 0.9;
+  const scheduler = new Scheduler(random, stickiness, async (step) => {
+    clock.advance(1);
     if (step % STEPS_BETWEEN_CHECKS !== 0 || violations.length > 0) return;
     violations.push(...(await checkCommitted(shop)));
   });
@@ -92,9 +101,11 @@ async function runShop(options: SimulationOptions, clock: Clock): Promise<Simula
     faults,
     random,
     scheduler,
+    doubleClicks: isRushed ? 1 : 0.3,
     openOrders: [],
     placedOrders: 0,
     submittedCarts: new Map(),
+    lostEvents: [],
     staffRefunds: new Map(),
   };
   const staff = new Staff(run);
@@ -130,11 +141,25 @@ async function runShop(options: SimulationOptions, clock: Clock): Promise<Simula
     submittedCarts: run.submittedCarts,
     reportedOrders: new Set(),
   };
+  // Longer than reconciliation waits for a webhook that may still be on its way.
+  clock.advance(HOUR_MS);
+  const reconciliation = await checkReconciliation(shop, run.lostEvents, expected);
+  violations.push(...reconciliation.violations);
+
+  // Someone replays the lost webhooks from the Stripe dashboard, and nothing is left to report.
+  stripe.events.push(...run.lostEvents);
+  await settle(run, staff);
+  clock.advance(HOUR_MS);
+  const stillReported = await findReportedOrders(shop);
   const state = await readStoredState();
   violations.push(
     ...faults.surprises,
     ...shop.violations,
     ...checkSettledState(state, stripe, expected),
+    ...[...stillReported].map((orderId) => ({
+      rule: 'false-alarm',
+      detail: `order ${orderId} is still reported after everything was settled`,
+    })),
   );
 
   return {
@@ -145,6 +170,8 @@ async function runShop(options: SimulationOptions, clock: Clock): Promise<Simula
     charges: stripe.charges.size,
     refunds: stripe.refunds.length,
     returns: state.returns.length,
+    lostWebhooks: run.lostEvents.length,
+    reportedOrders: reconciliation.reported,
     faults: faults.injected,
     violations,
     evidence: { state, stripe, expected },
@@ -164,7 +191,7 @@ async function checkCommitted(shop: Shop): Promise<Violation[]> {
   );
 }
 
-/** Delivers events late, in any order, more than once, and again after a failure. */
+/** Delivers events late, in any order, more than once, again after a failure, or never. */
 async function deliverEvents(run: Run, isOpen: () => boolean): Promise<void> {
   const { shop, faults, random } = run;
   while (isOpen()) {
@@ -174,6 +201,10 @@ async function deliverEvents(run: Run, isOpen: () => boolean): Promise<void> {
     const event = random.pick(events);
     const isDuplicate = random.chance(0.1);
     if (!isDuplicate) events.splice(events.indexOf(event), 1);
+    if (!isDuplicate && random.chance(0.08)) {
+      run.lostEvents.push(event);
+      continue;
+    }
     const accepted = await deliver(run, event);
     if (!accepted && !isDuplicate) events.push(event);
   }

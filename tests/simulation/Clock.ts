@@ -8,8 +8,8 @@ const OPENING = Date.UTC(2050, 0, 1);
 export class Clock {
   private now = OPENING;
 
-  tick(): void {
-    this.now++;
+  advance(ms: number): void {
+    this.now += ms;
   }
 
   /** Makes `Date` read this clock. Returns a function that restores it. */

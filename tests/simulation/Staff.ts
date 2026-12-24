@@ -127,7 +127,9 @@ export class Staff {
           request.key,
         ),
       );
-    const outcomes = await scheduler.together(random.chance(0.3) ? [send, send] : [send]);
+    const outcomes = await scheduler.together(
+      random.chance(this.run.doubleClicks) ? [send, send] : [send],
+    );
     if (outcomes.some(({ status }) => status === 'done')) {
       recordRefund(this.run, request.orderId, request.cents);
     } else if (!outcomes.every(isDefiniteNo)) this.unsettledRefunds.push(request);
@@ -157,9 +159,11 @@ export class Staff {
         await faults.attempt('reject', () => shop.returnService.reject(returnId, 'Worn'));
       } else await scheduler.together(random.chance(0.2) ? [approve, withdraw] : [approve]);
     } else if (status === ReturnStatus.APPROVED) {
-      await scheduler.together(random.chance(0.3) ? [receive, receive] : [receive]);
+      await scheduler.together(
+        random.chance(this.run.doubleClicks) ? [receive, receive] : [receive],
+      );
     } else if (status === ReturnStatus.RECEIVED) {
-      await scheduler.together(random.chance(0.3) ? [refund, refund] : [refund]);
+      await scheduler.together(random.chance(this.run.doubleClicks) ? [refund, refund] : [refund]);
     }
   }
 
@@ -185,6 +189,8 @@ async function requestReturn(run: Run, order: IOrder): Promise<string[]> {
         reason: ReturnReason.NO_LONGER_NEEDED,
       }),
     );
-  const outcomes = random.chance(0.4) ? await scheduler.together([ask, ask]) : [await ask()];
+  const outcomes = random.chance(run.doubleClicks)
+    ? await scheduler.together([ask, ask])
+    : [await ask()];
   return outcomes.flatMap((outcome) => (outcome.status === 'done' ? [outcome.value.id] : []));
 }

@@ -10,6 +10,7 @@ import { CartService } from '../../src/application/services/CartService';
 import { NotificationService } from '../../src/application/services/NotificationService';
 import { OrderCancellationService } from '../../src/application/services/OrderCancellationService';
 import { OrderService } from '../../src/application/services/OrderService';
+import { PaymentReconciliationService } from '../../src/application/services/PaymentReconciliationService';
 import { PaymentService } from '../../src/application/services/PaymentService';
 import { ReturnService } from '../../src/application/services/ReturnService';
 import { UnpaidOrderExpiryService } from '../../src/application/services/UnpaidOrderExpiryService';
@@ -22,12 +23,14 @@ import { UserModel } from '../../src/infrastructure/database/models/UserModel';
 import { CartRepository } from '../../src/infrastructure/database/repositories/CartRepository';
 import { CouponRepository } from '../../src/infrastructure/database/repositories/CouponRepository';
 import { OrderRepository } from '../../src/infrastructure/database/repositories/OrderRepository';
+import { PaymentReconciliationRepository } from '../../src/infrastructure/database/repositories/PaymentReconciliationRepository';
 import { PaymentRepository } from '../../src/infrastructure/database/repositories/PaymentRepository';
 import { ProductRepository } from '../../src/infrastructure/database/repositories/ProductRepository';
 import { ReturnRepository } from '../../src/infrastructure/database/repositories/ReturnRepository';
 import { UserRepository } from '../../src/infrastructure/database/repositories/UserRepository';
 import { JobModel } from '../../src/infrastructure/jobs/JobModel';
 import { MongoJobStore } from '../../src/infrastructure/jobs/MongoJobStore';
+import { StripePaymentLedger } from '../../src/infrastructure/payment/StripePaymentLedger';
 import { StripeProvider } from '../../src/infrastructure/payment/StripeProvider';
 import { FakeStripe } from './FakeStripe';
 import { Faults } from './Faults';
@@ -73,6 +76,7 @@ export class Shop {
   readonly paymentService: PaymentService;
   readonly returnService: ReturnService;
   readonly expiryService: UnpaidOrderExpiryService;
+  readonly reconciliation: PaymentReconciliationService;
   private readonly emailHandlers: EmailJobHandlers;
   private readonly jobs: MongoJobStore;
   private readonly finishedJobs = new Set<string>();
@@ -147,6 +151,10 @@ export class Shop {
       notifications,
     );
     this.expiryService = new UnpaidOrderExpiryService(orders, cancellation, transactions);
+    this.reconciliation = new PaymentReconciliationService(
+      new StripePaymentLedger({ client: () => client }),
+      new PaymentReconciliationRepository(),
+    );
     this.emailHandlers = new EmailJobHandlers(
       this.createMailServer(),
       new UserRepository(),

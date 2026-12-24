@@ -7,8 +7,6 @@ interface Sabotage {
   remove: (parts: ShopParts, stripe: FakeStripe) => Partial<ShopParts>;
   /** The rule that must then break. */
   breaks: string;
-  /** A small shop where it does. Search for another one if a change to the simulation hides it. */
-  seed: string;
 }
 
 /** `target` with some methods replaced. The original stays as it is. */
@@ -27,7 +25,6 @@ export const sabotages: Record<string, Sabotage> = {
       webhookReceipts: { processOnce: (_eventId, operation) => operation() },
     }),
     breaks: 'stock-not-conserved',
-    seed: '0',
   },
   'idempotency keys at Stripe': {
     remove: (_parts, stripe) => {
@@ -35,7 +32,6 @@ export const sabotages: Record<string, Sabotage> = {
       return {};
     },
     breaks: 'refund-not-as-requested',
-    seed: '6',
   },
   'the write that makes two requests for one order conflict': {
     remove: ({ orders }) => ({
@@ -45,6 +41,5 @@ export const sabotages: Record<string, Sabotage> = {
       }),
     }),
     breaks: 'returned-too-many',
-    seed: '0',
   },
 };

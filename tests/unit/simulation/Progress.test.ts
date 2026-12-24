@@ -18,6 +18,8 @@ describe('Progress of a long simulation', () => {
     charges: 6,
     refunds: 2,
     returns: 1,
+    lostWebhooks: 1,
+    reportedOrders: 1,
     faults: { crash: 3 },
     violations,
     durationMs: 5,
